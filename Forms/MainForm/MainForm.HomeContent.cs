@@ -27,7 +27,7 @@ public partial class MainForm
 				_navigationHistory.Clear();
 				Debug.WriteLine("[Navigation] 加载主页，清空导航历史");
 			}
-			ViewLoadRequest request = new ViewLoadRequest("homepage", "主页", "正在加载主页骨架...", !skipSave);
+			ViewLoadRequest request = new ViewLoadRequest("homepage", L.T("Home"), L.T("Loading home page…"), !skipSave);
 			ViewLoadResult<HomePageViewData?> loadResult = await RunViewLoadAsync(request, delegate(CancellationToken viewToken)
 			{
 				CancellationTokenSource linkedCts = null;
@@ -41,13 +41,13 @@ public partial class MainForm
 				{
 					linkedCts?.Dispose();
 				}
-			}, "加载主页已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Canceled loading the home page")).ConfigureAwait(continueOnCapturedContext: true);
 			if (loadResult.IsCanceled)
 			{
 				return false;
 			}
 			HomePageViewData data = loadResult.Value ?? BuildHomePageSkeletonViewData();
-			DisplayListItems(data.Items, "homepage", "主页");
+			DisplayListItems(data.Items, "homepage", L.T("Home"));
 			_currentSongs.Clear();
 			_currentPlaylists.Clear();
 			_currentAlbums.Clear();
@@ -63,7 +63,7 @@ public partial class MainForm
 		}
 		catch (OperationCanceledException)
 		{
-			UpdateStatusBar("加载主页已取消");
+			UpdateStatusBar(L.T("Canceled loading the home page"));
 			return false;
 		}
 		catch (Exception ex2)
@@ -73,9 +73,9 @@ public partial class MainForm
 			Debug.WriteLine($"[HomePage] 加载失败: {ex4}");
 			if (showErrorDialog)
 			{
-				MessageBox.Show("加载主页失败: " + ex4.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				MessageBox.Show(L.F($"Could not load the home page. {ex4.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
-			UpdateStatusBar("加载主页失败");
+			UpdateStatusBar(L.T("Could not load home page"));
 			return false;
 		}
 	}
@@ -302,41 +302,41 @@ public partial class MainForm
 					Debug.WriteLine("[Home] 获取云盘摘要失败: " + ex15.Message);
 				}
 				int? likedCount = _userLikedPlaylist?.TrackCount ?? likedPlaylist?.TrackCount;
-				string dailyDescription = ((dailyRecommendSongCount + dailyRecommendPlaylistCount > 0) ? $"歌曲 {dailyRecommendSongCount} 首 / 歌单 {dailyRecommendPlaylistCount} 个" : "每日 6:00 更新");
-				string personalizedDescription = ((personalizedPlaylistCount + personalizedSongCount > 0) ? $"歌单 {personalizedPlaylistCount} 个 / 歌曲 {personalizedSongCount} 首" : "为你推荐歌单和新歌");
-				string cloudDescription = ((cloudSummary != null) ? ("已用 " + FormatSize(_cloudUsedSize) + " / " + FormatSize(_cloudMaxSize)) : "上传和管理您的私人音乐");
-				homeItems.Add(BuildHomeCategoryItem("user_liked_songs", "喜欢的音乐", likedCount, "您收藏的所有歌曲"));
-				homeItems.Add(BuildHomeCategoryItem("recent_listened", "最近听过", null, BuildRecentListenedDescription()));
-				homeItems.Add(BuildHomeCategoryItem("user_playlists", "创建和收藏的歌单", userPlaylistCount));
-				homeItems.Add(BuildHomeCategoryItem("user_albums", "收藏的专辑", userAlbumCount));
-				homeItems.Add(BuildHomeCategoryItem("artist_favorites", "收藏的歌手", artistFavoritesCount));
-				homeItems.Add(BuildHomeCategoryItem("user_podcasts", "收藏的播客", podcastFavoritesCount));
-				homeItems.Add(BuildHomeCategoryItem(PersonalFmCategoryId, PersonalFmAccessibleName, null, "专属于你的连续推荐电台"));
-				homeItems.Add(BuildHomeCategoryItem("user_cloud", "云盘", _cloudTotalCount, cloudDescription));
-				homeItems.Add(BuildHomeCategoryItem("daily_recommend", "每日推荐", null, dailyDescription));
-				homeItems.Add(BuildHomeCategoryItem("personalized", "为您推荐", null, personalizedDescription));
-				homeItems.Add(BuildHomeCategoryItem("highquality_playlists", "精品歌单", (highQualityCount > 0) ? highQualityCount : (int?)null));
-				homeItems.Add(BuildHomeCategoryItem("new_songs", "新歌速递", 5));
-				homeItems.Add(BuildHomeCategoryItem("new_albums", "新碟上架", newAlbumCount));
-				homeItems.Add(BuildHomeCategoryItem("new_album_categories", "新碟分类", albumCategoryTypeCount));
-				homeItems.Add(BuildHomeCategoryItem("playlist_category", "歌单分类", playlistCategoryCount));
-				homeItems.Add(BuildHomeCategoryItem("podcast_categories", "播客分类", podcastCategoryCount));
-				homeItems.Add(BuildHomeCategoryItem("artist_categories", "歌手分类", artistCategoryTypeCount));
-				homeItems.Add(BuildHomeCategoryItem("toplist", "官方排行榜", toplistCount));
+				string dailyDescription = ((dailyRecommendSongCount + dailyRecommendPlaylistCount > 0) ? L.F($"Songs: {dailyRecommendSongCount} / Playlists: {dailyRecommendPlaylistCount}") : L.T("Updated daily at 6 AM"));
+				string personalizedDescription = ((personalizedPlaylistCount + personalizedSongCount > 0) ? L.F($"Playlists: {personalizedPlaylistCount} / Songs: {personalizedSongCount}") : L.T("Recommended playlists and new songs"));
+				string cloudDescription = ((cloudSummary != null) ? (L.F($"Used {FormatSize(_cloudUsedSize)} of {FormatSize(_cloudMaxSize)}")) : L.T("Upload and manage your personal music"));
+				homeItems.Add(BuildHomeCategoryItem("user_liked_songs", L.T("Liked songs"), likedCount, L.T("All your liked songs")));
+				homeItems.Add(BuildHomeCategoryItem("recent_listened", L.T("Listening history"), null, BuildRecentListenedDescription()));
+				homeItems.Add(BuildHomeCategoryItem("user_playlists", L.T("Created and saved playlists"), userPlaylistCount));
+				homeItems.Add(BuildHomeCategoryItem("user_albums", L.T("Saved albums"), userAlbumCount));
+				homeItems.Add(BuildHomeCategoryItem("artist_favorites", L.T("Artists you follow"), artistFavoritesCount));
+				homeItems.Add(BuildHomeCategoryItem("user_podcasts", L.T("Saved podcasts"), podcastFavoritesCount));
+				homeItems.Add(BuildHomeCategoryItem(PersonalFmCategoryId, PersonalFmAccessibleName, null, L.T("A continuous stream of songs picked for you")));
+				homeItems.Add(BuildHomeCategoryItem("user_cloud", L.T("Cloud drive"), _cloudTotalCount, cloudDescription));
+				homeItems.Add(BuildHomeCategoryItem("daily_recommend", L.T("Daily recommendations"), null, dailyDescription));
+				homeItems.Add(BuildHomeCategoryItem("personalized", L.T("For you"), null, personalizedDescription));
+				homeItems.Add(BuildHomeCategoryItem("highquality_playlists", L.T("Featured playlists"), (highQualityCount > 0) ? highQualityCount : (int?)null));
+				homeItems.Add(BuildHomeCategoryItem("new_songs", L.T("New songs"), 5));
+				homeItems.Add(BuildHomeCategoryItem("new_albums", L.T("New albums"), newAlbumCount));
+				homeItems.Add(BuildHomeCategoryItem("new_album_categories", L.T("New album categories"), albumCategoryTypeCount));
+				homeItems.Add(BuildHomeCategoryItem("playlist_category", L.T("Playlist categories"), playlistCategoryCount));
+				homeItems.Add(BuildHomeCategoryItem("podcast_categories", L.T("Podcast categories"), podcastCategoryCount));
+				homeItems.Add(BuildHomeCategoryItem("artist_categories", L.T("Artist categories"), artistCategoryTypeCount));
+				homeItems.Add(BuildHomeCategoryItem("toplist", L.T("Official charts"), toplistCount));
 			}
 			else
 			{
 				_cloudTotalCount = 0;
 				_cloudUsedSize = 0L;
 				_cloudMaxSize = 0L;
-				homeItems.Add(BuildHomeCategoryItem("highquality_playlists", "精品歌单", (highQualityCount > 0) ? highQualityCount : (int?)null));
-				homeItems.Add(BuildHomeCategoryItem("new_songs", "新歌速递", 5));
-				homeItems.Add(BuildHomeCategoryItem("new_albums", "新碟上架", newAlbumCount));
-				homeItems.Add(BuildHomeCategoryItem("new_album_categories", "新碟分类", albumCategoryTypeCount));
-				homeItems.Add(BuildHomeCategoryItem("playlist_category", "歌单分类", playlistCategoryCount));
-				homeItems.Add(BuildHomeCategoryItem("podcast_categories", "播客分类", podcastCategoryCount));
-				homeItems.Add(BuildHomeCategoryItem("artist_categories", "歌手分类", artistCategoryTypeCount));
-				homeItems.Add(BuildHomeCategoryItem("toplist", "官方排行榜", toplistCount));
+				homeItems.Add(BuildHomeCategoryItem("highquality_playlists", L.T("Featured playlists"), (highQualityCount > 0) ? highQualityCount : (int?)null));
+				homeItems.Add(BuildHomeCategoryItem("new_songs", L.T("New songs"), 5));
+				homeItems.Add(BuildHomeCategoryItem("new_albums", L.T("New albums"), newAlbumCount));
+				homeItems.Add(BuildHomeCategoryItem("new_album_categories", L.T("New album categories"), albumCategoryTypeCount));
+				homeItems.Add(BuildHomeCategoryItem("playlist_category", L.T("Playlist categories"), playlistCategoryCount));
+				homeItems.Add(BuildHomeCategoryItem("podcast_categories", L.T("Podcast categories"), podcastCategoryCount));
+				homeItems.Add(BuildHomeCategoryItem("artist_categories", L.T("Artist categories"), artistCategoryTypeCount));
+				homeItems.Add(BuildHomeCategoryItem("toplist", L.T("Official charts"), toplistCount));
 			}
 			_homeCachedToplistCount = toplistCount;
 			_homeCachedNewAlbumCount = newAlbumCount;
@@ -364,7 +364,7 @@ public partial class MainForm
 				_homeCachedPersonalizedPlaylistCount = null;
 				_homeCachedPersonalizedSongCount = null;
 			}
-			string statusText = (isLoggedIn ? $"主页加载完成，共 {homeItems.Count} 个入口" : "欢迎访问主页，登录后可查看更多内容");
+			string statusText = (isLoggedIn ? L.F($"Home page loaded. Items: {homeItems.Count}") : L.T("Welcome to YTPlayer. Sign in for more content."));
 			return new HomePageViewData(homeItems, statusText);
 		}
 		void ThrowIfHomeLoadCancelled()
@@ -422,6 +422,12 @@ public partial class MainForm
                                 await PlaySong(listItem.PodcastEpisode.Song);
                         }
                         break;
+		case ListItemType.Listener:
+			if (listItem.ListenerId > 0)
+			{
+				TryOpenLinkInDefaultBrowser("https://music.163.com/#/user/home?id=" + listItem.Id, L.T("Opened the listener’s profile in the browser"));
+			}
+			break;
 		case ListItemType.Category:
 			await LoadCategoryContent(listItem.CategoryId);
 			break;
@@ -462,7 +468,7 @@ public partial class MainForm
 			ArtistDetail detail = artistDetail;
 			if (detail == null)
 			{
-				MessageBox.Show("暂时无法获取该歌手的详细介绍。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				MessageBox.Show(L.T("Artist biography unavailable."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 				return;
 			}
 			if (string.IsNullOrWhiteSpace(detail.Name))
@@ -480,7 +486,7 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			MessageBox.Show("加载歌手介绍失败: " + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			MessageBox.Show(L.F($"Could not load the artist’s biography. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 		}
 	}
 
@@ -505,7 +511,7 @@ public partial class MainForm
 			if (offsetClamped)
 			{
 				int page = (normalizedOffset / HighQualityPlaylistsPageSize) + 1;
-				UpdateStatusBar($"页码过大，已跳到第 {page} 页");
+				UpdateStatusBar(L.F($"Page number too high. Moved to page {page}."));
 			}
 			offset = normalizedOffset;
 			if (!skipSave)
@@ -515,14 +521,14 @@ public partial class MainForm
 			int requestFocusIndex = (pendingFocusIndex >= 0) ? pendingFocusIndex : 0;
 			string viewSource = BuildHighQualityViewSource(offset);
 			int page2 = (offset / HighQualityPlaylistsPageSize) + 1;
-			ViewLoadRequest request = new ViewLoadRequest(viewSource, "精品歌单", "正在加载精品歌单...", !skipSave, requestFocusIndex);
+			ViewLoadRequest request = new ViewLoadRequest(viewSource, L.T("Featured playlists"), L.T("Loading featured playlists…"), !skipSave, requestFocusIndex);
 			ViewLoadResult<SearchViewData<PlaylistInfo>> loadResult = await RunViewLoadAsync(request, delegate
 			{
 				using (WorkScopes.BeginSkeleton("HighQualityPlaylists", request.ViewSource))
 				{
-					return Task.FromResult(BuildSearchSkeletonViewData("精品歌单", "歌单", page2, offset + 1, _currentPlaylists));
+					return Task.FromResult(BuildSearchSkeletonViewData(L.T("Featured playlists"), "歌单", page2, offset + 1, _currentPlaylists));
 				}
-			}, "加载精品歌单已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Canceled loading featured playlists")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				SearchViewData<PlaylistInfo> skeleton = loadResult.Value;
@@ -538,11 +544,11 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (!TryHandleOperationCancelled(ex3, "加载精品歌单已取消"))
+			if (!TryHandleOperationCancelled(ex3, L.T("Canceled loading featured playlists")))
 			{
 				Debug.WriteLine($"[LoadHighQualityPlaylists] 异常: {ex3}");
-				MessageBox.Show("加载精品歌单失败: " + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("加载失败");
+				MessageBox.Show(L.F($"Could not load featured playlists. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Loading failed"));
 			}
 		}
 	}
@@ -558,14 +564,14 @@ public partial class MainForm
 			int requestFocusIndex = (pendingFocusIndex >= 0) ? pendingFocusIndex : 0;
 			const int page = 1;
 			const int startIndex = 1;
-			ViewLoadRequest request = new ViewLoadRequest("highquality_playlists", "精品歌单", "正在加载精品歌单...", !skipSave, requestFocusIndex);
+			ViewLoadRequest request = new ViewLoadRequest("highquality_playlists", L.T("Featured playlists"), L.T("Loading featured playlists…"), !skipSave, requestFocusIndex);
 			ViewLoadResult<SearchViewData<PlaylistInfo>> loadResult = await RunViewLoadAsync(request, delegate
 			{
 				using (WorkScopes.BeginSkeleton("HighQualityPlaylistsAll", request.ViewSource))
 				{
-					return Task.FromResult(BuildSearchSkeletonViewData("精品歌单", "歌单", page, startIndex, _currentPlaylists));
+					return Task.FromResult(BuildSearchSkeletonViewData(L.T("Featured playlists"), "歌单", page, startIndex, _currentPlaylists));
 				}
-			}, "加载精品歌单已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Canceled loading featured playlists")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				SearchViewData<PlaylistInfo> skeleton = loadResult.Value;
@@ -581,11 +587,11 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (!TryHandleOperationCancelled(ex3, "加载精品歌单已取消"))
+			if (!TryHandleOperationCancelled(ex3, L.T("Canceled loading featured playlists")))
 			{
 				Debug.WriteLine($"[LoadHighQualityPlaylistsAll] 异常: {ex3}");
-				MessageBox.Show("加载精品歌单失败: " + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("加载失败");
+				MessageBox.Show(L.F($"Could not load featured playlists. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Loading failed"));
 			}
 		}
 	}
@@ -611,7 +617,7 @@ public partial class MainForm
 					{
 						SafeInvoke(delegate
 						{
-							UpdateStatusBar($"加载精品歌单失败，正在重试（第 {attempt} 次）...");
+							UpdateStatusBar(L.F($"Could not load featured playlists. Retrying (attempt {attempt})…"));
 						});
 					}).ConfigureAwait(continueOnCapturedContext: false);
 					List<PlaylistInfo> pageItems = result.Items ?? new List<PlaylistInfo>();
@@ -647,7 +653,7 @@ public partial class MainForm
 							{
 								FocusListAfterEnrich(pendingFocusIndex, viewSource);
 							}
-							UpdateStatusBar(currentHasMore ? $"精品歌单：已加载 {_currentPlaylists.Count} 个，正在自动加载更多" : $"精品歌单：{_currentPlaylists.Count} 个");
+							UpdateStatusBar(currentHasMore ? L.F($"Featured playlists: {_currentPlaylists.Count} loaded. Loading more…") : L.F($"Featured playlists: {_currentPlaylists.Count}"));
 						}
 					}).ConfigureAwait(continueOnCapturedContext: false);
 					firstApplied = true;
@@ -663,8 +669,8 @@ public partial class MainForm
 					{
 						if (!ShouldAbortViewRender(viewToken, "加载精品歌单"))
 						{
-							MessageBox.Show("暂无精品歌单", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-							UpdateStatusBar("暂无精品歌单");
+							MessageBox.Show(L.T("No featured playlists"), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+							UpdateStatusBar(L.T("No featured playlists"));
 						}
 					}).ConfigureAwait(continueOnCapturedContext: false);
 				}
@@ -673,7 +679,7 @@ public partial class MainForm
 			catch (Exception ex)
 			{
 				Exception ex2 = ex;
-				if (TryHandleOperationCancelled(ex2, "加载精品歌单已取消"))
+				if (TryHandleOperationCancelled(ex2, L.T("Canceled loading featured playlists")))
 				{
 					return;
 				}
@@ -682,8 +688,8 @@ public partial class MainForm
 				{
 					if (!ShouldAbortViewRender(viewToken, "加载精品歌单"))
 					{
-						MessageBox.Show("加载精品歌单失败: " + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						UpdateStatusBar("加载失败");
+						MessageBox.Show(L.F($"Could not load featured playlists. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+						UpdateStatusBar(L.T("Loading failed"));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}
@@ -716,7 +722,7 @@ public partial class MainForm
 					{
 						SafeInvoke(delegate
 						{
-							UpdateStatusBar($"加载精品歌单失败，正在重试（第 {attempt} 次）...");
+							UpdateStatusBar(L.F($"Could not load featured playlists. Retrying (attempt {attempt})…"));
 						});
 					}).ConfigureAwait(continueOnCapturedContext: false);
 					playlists = result.Items ?? new List<PlaylistInfo>();
@@ -769,14 +775,14 @@ public partial class MainForm
 						FocusListAfterEnrich(pendingFocusIndex, viewSource);
 						if (_currentPlaylists.Count == 0)
 						{
-							MessageBox.Show("暂无精品歌单", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-							UpdateStatusBar("暂无精品歌单");
+							MessageBox.Show(L.T("No featured playlists"), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+							UpdateStatusBar(L.T("No featured playlists"));
 						}
 						else
 						{
 							int page = (offset / pageSize) + 1;
 							int loadedCount = offset + _currentPlaylists.Count;
-							UpdateStatusBar(hasMore ? $"精品歌单：已加载 {loadedCount} 个，还有更多" : $"精品歌单：已加载 {loadedCount} 个");
+							UpdateStatusBar(hasMore ? L.F($"Featured playlists: {loadedCount} loaded. More available.") : L.F($"Featured playlists: {loadedCount} loaded"));
 						}
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
@@ -790,7 +796,7 @@ public partial class MainForm
 				{
 					return;
 				}
-				if (TryHandleOperationCancelled(ex2, "加载精品歌单已取消"))
+				if (TryHandleOperationCancelled(ex2, L.T("Canceled loading featured playlists")))
 				{
 					return;
 				}
@@ -799,8 +805,8 @@ public partial class MainForm
 				{
 					if (!ShouldAbortViewRender(viewToken, "加载精品歌单"))
 					{
-						MessageBox.Show("加载精品歌单失败: " + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						UpdateStatusBar("加载失败");
+						MessageBox.Show(L.F($"Could not load featured playlists. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+						UpdateStatusBar(L.T("Loading failed"));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}
@@ -853,7 +859,7 @@ public partial class MainForm
 				{
 					SafeInvoke(delegate
 					{
-						UpdateStatusBar($"加载精品歌单失败，正在重试（第 {attempt} 次）...");
+						UpdateStatusBar(L.F($"Could not load featured playlists. Retrying (attempt {attempt})…"));
 					});
 				}).ConfigureAwait(continueOnCapturedContext: false);
 				List<PlaylistInfo> pageItems = result.Items ?? new List<PlaylistInfo>();
@@ -919,75 +925,75 @@ public partial class MainForm
 	{
 		try
 		{
-			UpdateStatusBar("正在加载新歌速递...");
+			UpdateStatusBar(L.T("Loading new songs…"));
 			List<ListItemInfo> items = new List<ListItemInfo>
 			{
 				new ListItemInfo
 				{
 					Type = ListItemType.Category,
 					CategoryId = "new_songs_all",
-					CategoryName = "全部"
+					CategoryName = L.T("All")
 				},
 				new ListItemInfo
 				{
 					Type = ListItemType.Category,
 					CategoryId = "new_songs_chinese",
-					CategoryName = "华语"
+					CategoryName = L.T("Chinese", "music category")
 				},
 				new ListItemInfo
 				{
 					Type = ListItemType.Category,
 					CategoryId = "new_songs_western",
-					CategoryName = "欧美"
+					CategoryName = L.T("Western")
 				},
 				new ListItemInfo
 				{
 					Type = ListItemType.Category,
 					CategoryId = "new_songs_japan",
-					CategoryName = "日本"
+					CategoryName = L.T("Japanese", "music category")
 				},
 				new ListItemInfo
 				{
 					Type = ListItemType.Category,
 					CategoryId = "new_songs_korea",
-					CategoryName = "韩国"
+					CategoryName = L.T("Korean", "music category")
 				}
 			};
-			DisplayListItems(items, "new_songs", "新歌速递分类");
-			UpdateStatusBar("请选择地区");
+			DisplayListItems(items, "new_songs", L.T("New song categories"));
+			UpdateStatusBar(L.T("Select a region"));
 		}
 		catch (Exception ex)
 		{
 			Debug.WriteLine($"[LoadNewSongs] 异常: {ex}");
-			MessageBox.Show("加载新歌速递失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("加载失败");
+			MessageBox.Show(L.F($"Could not load new songs. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Loading failed"));
 		}
 		return Task.CompletedTask;
 	}
 
 	private Task LoadNewSongsAll(int offset = 0, bool skipSave = false, int pendingFocusIndex = -1)
 	{
-		return LoadNewSongsByArea(0, "全部", "new_songs_all", offset, skipSave, pendingFocusIndex);
+		return LoadNewSongsByArea(0, L.T("All"), "new_songs_all", offset, skipSave, pendingFocusIndex);
 	}
 
 	private Task LoadNewSongsChinese(int offset = 0, bool skipSave = false, int pendingFocusIndex = -1)
 	{
-		return LoadNewSongsByArea(7, "华语", "new_songs_chinese", offset, skipSave, pendingFocusIndex);
+		return LoadNewSongsByArea(7, L.T("Chinese", "music category"), "new_songs_chinese", offset, skipSave, pendingFocusIndex);
 	}
 
 	private Task LoadNewSongsWestern(int offset = 0, bool skipSave = false, int pendingFocusIndex = -1)
 	{
-		return LoadNewSongsByArea(96, "欧美", "new_songs_western", offset, skipSave, pendingFocusIndex);
+		return LoadNewSongsByArea(96, L.T("Western"), "new_songs_western", offset, skipSave, pendingFocusIndex);
 	}
 
 	private Task LoadNewSongsJapan(int offset = 0, bool skipSave = false, int pendingFocusIndex = -1)
 	{
-		return LoadNewSongsByArea(8, "日本", "new_songs_japan", offset, skipSave, pendingFocusIndex);
+		return LoadNewSongsByArea(8, L.T("Japanese", "music category"), "new_songs_japan", offset, skipSave, pendingFocusIndex);
 	}
 
 	private Task LoadNewSongsKorea(int offset = 0, bool skipSave = false, int pendingFocusIndex = -1)
 	{
-		return LoadNewSongsByArea(16, "韩国", "new_songs_korea", offset, skipSave, pendingFocusIndex);
+		return LoadNewSongsByArea(16, L.T("Korean", "music category"), "new_songs_korea", offset, skipSave, pendingFocusIndex);
 	}
 
 	private async Task LoadNewSongsByArea(int areaType, string areaName, string viewSource, int offset = 0, bool skipSave = false, int pendingFocusIndex = -1)
@@ -1010,7 +1016,7 @@ public partial class MainForm
 				if (offsetClamped)
 				{
 					int page = (normalizedOffset / NewSongsPageSize) + 1;
-					UpdateStatusBar($"页码过大，已跳到第 {page} 页");
+					UpdateStatusBar(L.F($"Page number too high. Moved to page {page}."));
 				}
 			}
 			offset = 0;
@@ -1021,14 +1027,14 @@ public partial class MainForm
 			string requestViewSource = BuildNewSongsViewSource(areaType, offset);
 			const int page2 = 1;
 			int requestFocusIndex = (pendingFocusIndex >= 0) ? pendingFocusIndex : 0;
-			ViewLoadRequest request = new ViewLoadRequest(requestViewSource, areaName + "新歌速递", "正在加载" + areaName + "新歌...", !skipSave, requestFocusIndex);
+			ViewLoadRequest request = new ViewLoadRequest(requestViewSource, L.F($"New releases · {areaName}"), L.F($"Loading new songs · {areaName}…"), !skipSave, requestFocusIndex);
 			ViewLoadResult<SearchViewData<SongInfo>> loadResult = await RunViewLoadAsync(request, delegate
 			{
 				using (WorkScopes.BeginSkeleton("NewSongs", request.ViewSource))
 				{
-					return Task.FromResult(BuildSearchSkeletonViewData(areaName + "新歌", "歌曲", page2, offset + 1, _currentSongs));
+					return Task.FromResult(BuildSearchSkeletonViewData(L.F($"New songs · {areaName}"), "歌曲", page2, offset + 1, _currentSongs));
 				}
-			}, "加载" + areaName + "新歌已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.F($"Canceled loading new songs for {areaName}")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				SearchViewData<SongInfo> skeleton = loadResult.Value;
@@ -1045,11 +1051,11 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (!TryHandleOperationCancelled(ex3, "加载" + areaName + "新歌已取消"))
+			if (!TryHandleOperationCancelled(ex3, L.F($"Canceled loading new songs for {areaName}")))
 			{
 				Debug.WriteLine($"[LoadNewSongsByArea] 异常: {ex3}");
-				MessageBox.Show("加载" + areaName + "新歌失败: " + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("加载失败");
+				MessageBox.Show(L.F($"Could not load new songs for {areaName}. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Loading failed"));
 			}
 		}
 	}
@@ -1074,7 +1080,7 @@ public partial class MainForm
 					{
 						SafeInvoke(delegate
 						{
-							UpdateStatusBar($"加载新歌失败，正在重试（第 {attempt} 次）...");
+							UpdateStatusBar(L.F($"Could not load new songs. Retrying (attempt {attempt})…"));
 						});
 					}).ConfigureAwait(continueOnCapturedContext: true);
 					songs ??= new List<SongInfo>();
@@ -1112,11 +1118,11 @@ public partial class MainForm
 						FocusListAfterEnrich(pendingFocusIndex, viewSource);
 						if (_currentSongs.Count == 0)
 						{
-							UpdateStatusBar(areaName + "新歌速递");
+							UpdateStatusBar(L.F($"New releases · {areaName}"));
 						}
 						else
 						{
-							UpdateStatusBar($"{areaName}新歌速递：{_currentSongs.Count} 首");
+							UpdateStatusBar(L.F($"New songs · {areaName}: {_currentSongs.Count}"));
 						}
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
@@ -1126,7 +1132,7 @@ public partial class MainForm
 			catch (Exception ex)
 			{
 				Exception ex2 = ex;
-				if (TryHandleOperationCancelled(ex2, "加载" + areaName + "新歌已取消"))
+				if (TryHandleOperationCancelled(ex2, L.F($"Canceled loading new songs for {areaName}")))
 				{
 					return;
 				}
@@ -1135,8 +1141,8 @@ public partial class MainForm
 				{
 					if (!ShouldAbortViewRender(viewToken, "加载新歌速递"))
 					{
-						MessageBox.Show("加载" + areaName + "新歌失败: " + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						UpdateStatusBar("加载失败");
+						MessageBox.Show(L.F($"Could not load new songs for {areaName}. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+						UpdateStatusBar(L.T("Loading failed"));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}
@@ -1148,14 +1154,14 @@ public partial class MainForm
 		try
 		{
 			int requestFocusIndex = (pendingFocusIndex >= 0) ? pendingFocusIndex : 0;
-			ViewLoadRequest request = new ViewLoadRequest("personalized_newsong", "推荐新歌", "正在加载推荐新歌...", cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
+			ViewLoadRequest request = new ViewLoadRequest("personalized_newsong", L.T("Recommended new songs"), L.T("Loading new song recommendations…"), cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
 			if (!(await RunViewLoadAsync(request, delegate
 			{
 				using (WorkScopes.BeginSkeleton("PersonalizedNewSong", request.ViewSource))
 				{
 					return Task.FromResult(result: true);
 				}
-			}, "加载推荐新歌已取消").ConfigureAwait(continueOnCapturedContext: true)).IsCanceled)
+			}, L.T("Canceled loading new song recommendations")).ConfigureAwait(continueOnCapturedContext: true)).IsCanceled)
 			{
 				UpdateStatusBar(request.LoadingText);
 				EnrichPersonalizedNewSongAsync(request.ViewSource, request.AccessibleName, request.PendingFocusIndex);
@@ -1165,11 +1171,11 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (!TryHandleOperationCancelled(ex3, "加载推荐新歌已取消"))
+			if (!TryHandleOperationCancelled(ex3, L.T("Canceled loading new song recommendations")))
 			{
 				Debug.WriteLine($"[LoadPersonalizedNewSong] 异常: {ex3}");
-				MessageBox.Show("加载推荐新歌失败: " + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("加载失败");
+				MessageBox.Show(L.F($"Could not load recommended new songs. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Loading failed"));
 			}
 		}
 	}
@@ -1186,7 +1192,7 @@ public partial class MainForm
 				{
 					SafeInvoke(delegate
 					{
-						UpdateStatusBar($"加载推荐新歌失败，正在重试（第 {attempt} 次）...");
+						UpdateStatusBar(L.F($"Could not load recommended new songs. Retrying (attempt {attempt})…"));
 					});
 				}).ConfigureAwait(continueOnCapturedContext: true)) ?? new List<SongInfo>();
 				_dailyRecommendSongsCache = CloneList(songsResult);
@@ -1204,12 +1210,12 @@ public partial class MainForm
 						FocusListAfterEnrich(pendingFocusIndex, viewSource);
 						if (songsResult.Count == 0)
 						{
-							MessageBox.Show("暂无推荐新歌", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-							UpdateStatusBar("暂无推荐新歌");
+							MessageBox.Show(L.T("No recommended new songs"), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+							UpdateStatusBar(L.T("No recommended new songs"));
 						}
 						else
 						{
-							UpdateStatusBar($"加载完成，共 {songsResult.Count} 首推荐新歌");
+							UpdateStatusBar(L.F($"New song recommendations loaded: {songsResult.Count}"));
 						}
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
@@ -1219,7 +1225,7 @@ public partial class MainForm
 			catch (Exception ex)
 			{
 				Exception ex2 = ex;
-				if (TryHandleOperationCancelled(ex2, "加载推荐新歌已取消"))
+				if (TryHandleOperationCancelled(ex2, L.T("Canceled loading new song recommendations")))
 				{
 					return;
 				}
@@ -1228,33 +1234,36 @@ public partial class MainForm
 				{
 					if (!ShouldAbortViewRender(viewToken, "推荐新歌"))
 					{
-						MessageBox.Show("加载推荐新歌失败: " + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						UpdateStatusBar("加载失败");
+						MessageBox.Show(L.F($"Could not load recommended new songs. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+						UpdateStatusBar(L.T("Loading failed"));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}
 		}
 	}
 
+    private static string PlaylistCategoryDisplayName(string key) =>
+        _homePlaylistCategoryPresets.FirstOrDefault(category => category.Cat == key).DisplayName ?? key;
+
 	private Task LoadPlaylistCategory()
 	{
 		try
 		{
-			UpdateStatusBar("正在加载歌单分类...");
+			UpdateStatusBar(L.T("Loading playlist categories…"));
 			List<ListItemInfo> items = _homePlaylistCategoryPresets.Select(((string Cat, string DisplayName, string Description) preset) => new ListItemInfo
 			{
 				Type = ListItemType.Category,
 				CategoryId = "playlist_cat_" + preset.Cat,
 				CategoryName = preset.DisplayName
 			}).ToList();
-			DisplayListItems(items, "playlist_category", "歌单分类");
-			UpdateStatusBar("请选择歌单分类");
+			DisplayListItems(items, "playlist_category", L.T("Playlist categories"));
+			UpdateStatusBar(L.T("Select a playlist category"));
 		}
 		catch (Exception ex)
 		{
 			Debug.WriteLine($"[LoadPlaylistCategory] 异常: {ex}");
-			MessageBox.Show("加载歌单分类失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("加载失败");
+			MessageBox.Show(L.F($"Could not load playlist categories. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Loading failed"));
 		}
 		return Task.CompletedTask;
 	}
@@ -1269,7 +1278,7 @@ public partial class MainForm
 			if (offsetClamped)
 			{
 				int page = (normalizedOffset / PlaylistCategoryPageSize) + 1;
-				UpdateStatusBar($"页码过大，已跳到第 {page} 页");
+				UpdateStatusBar(L.F($"Page number too high. Moved to page {page}."));
 			}
 			offset = normalizedOffset;
 			if (!skipSave)
@@ -1279,14 +1288,14 @@ public partial class MainForm
 			string viewSource = BuildPlaylistCategoryViewSource(cat, offset);
 			int page2 = (offset / PlaylistCategoryPageSize) + 1;
 			int requestFocusIndex = (pendingFocusIndex >= 0) ? pendingFocusIndex : 0;
-			ViewLoadRequest request = new ViewLoadRequest(viewSource, cat + "歌单", "正在加载" + cat + "歌单...", !skipSave, requestFocusIndex);
+			ViewLoadRequest request = new ViewLoadRequest(viewSource, L.F($"{PlaylistCategoryDisplayName(cat)} playlists"), L.F($"Loading playlists · {PlaylistCategoryDisplayName(cat)}…"), !skipSave, requestFocusIndex);
 			ViewLoadResult<SearchViewData<PlaylistInfo>> loadResult = await RunViewLoadAsync(request, delegate
 			{
 				using (WorkScopes.BeginSkeleton("PlaylistCategory", viewSource))
 				{
 					return Task.FromResult(BuildSearchSkeletonViewData(cat, "歌单", page2, offset + 1, _currentPlaylists));
 				}
-			}, "加载" + cat + "歌单已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.F($"Canceled loading playlists for {PlaylistCategoryDisplayName(cat)}")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				SearchViewData<PlaylistInfo> skeleton = loadResult.Value;
@@ -1302,11 +1311,11 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (!TryHandleOperationCancelled(ex3, "加载" + cat + "歌单已取消"))
+			if (!TryHandleOperationCancelled(ex3, L.F($"Canceled loading playlists for {PlaylistCategoryDisplayName(cat)}")))
 			{
 				Debug.WriteLine($"[LoadPlaylistsByCat] 异常: {ex3}");
-				MessageBox.Show("加载" + cat + "歌单失败: " + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("加载失败");
+				MessageBox.Show(L.F($"Could not load playlists for {PlaylistCategoryDisplayName(cat)}. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Loading failed"));
 			}
 		}
 	}
@@ -1334,7 +1343,7 @@ public partial class MainForm
 					{
 						SafeInvoke(delegate
 						{
-							UpdateStatusBar($"加载歌单分类失败，正在重试（第 {attempt} 次）...");
+							UpdateStatusBar(L.F($"Could not load playlist categories. Retrying (attempt {attempt})…"));
 						});
 					}).ConfigureAwait(continueOnCapturedContext: false);
 					List<PlaylistInfo> pageItems = result.Items ?? new List<PlaylistInfo>();
@@ -1368,7 +1377,7 @@ public partial class MainForm
 							{
 								FocusListAfterEnrich(pendingFocusIndex, viewSource);
 							}
-							UpdateStatusBar(currentHasMore ? $"{cat}歌单：已加载 {_currentPlaylists.Count} 个，正在自动加载更多" : $"{cat}歌单：{_currentPlaylists.Count} 个");
+							UpdateStatusBar(currentHasMore ? L.F($"{PlaylistCategoryDisplayName(cat)} playlists: {_currentPlaylists.Count} loaded. Loading more…") : L.F($"{PlaylistCategoryDisplayName(cat)} playlists: {_currentPlaylists.Count}"));
 						}
 					}).ConfigureAwait(continueOnCapturedContext: false);
 					firstApplied = true;
@@ -1384,7 +1393,7 @@ public partial class MainForm
 					{
 						if (!ShouldAbortViewRender(viewToken, "加载歌单分类"))
 						{
-							UpdateStatusBar("暂无" + cat + "歌单");
+							UpdateStatusBar(L.F($"No playlists in {PlaylistCategoryDisplayName(cat)}"));
 						}
 					}).ConfigureAwait(continueOnCapturedContext: false);
 				}
@@ -1398,7 +1407,7 @@ public partial class MainForm
 				{
 					return;
 				}
-				if (TryHandleOperationCancelled(ex2, "加载" + cat + "歌单已取消"))
+				if (TryHandleOperationCancelled(ex2, L.F($"Canceled loading playlists for {PlaylistCategoryDisplayName(cat)}")))
 				{
 					return;
 				}
@@ -1407,8 +1416,8 @@ public partial class MainForm
 				{
 					if (!ShouldAbortViewRender(viewToken, "加载歌单分类"))
 					{
-						MessageBox.Show("加载" + cat + "歌单失败: " + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						UpdateStatusBar("加载失败");
+						MessageBox.Show(L.F($"Could not load playlists for {PlaylistCategoryDisplayName(cat)}. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+						UpdateStatusBar(L.T("Loading failed"));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}
@@ -1419,13 +1428,13 @@ public partial class MainForm
 	{
 		try
 		{
-			ViewLoadRequest request = new ViewLoadRequest("podcast_categories", "播客分类", "正在加载播客分类...");
+			ViewLoadRequest request = new ViewLoadRequest("podcast_categories", L.T("Podcast categories"), L.T("Loading podcast categories…"));
 			ViewLoadResult<List<PodcastCategoryInfo>?> loadResult = await RunViewLoadAsync(request, async delegate(CancellationToken token)
 			{
 				List<PodcastCategoryInfo> categories2 = await _apiClient.GetPodcastCategoriesAsync(token).ConfigureAwait(continueOnCapturedContext: false);
 				token.ThrowIfCancellationRequested();
 				return categories2 ?? new List<PodcastCategoryInfo>();
-			}, "加载播客分类已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Canceled loading podcast categories")).ConfigureAwait(continueOnCapturedContext: true);
 			if (loadResult.IsCanceled)
 			{
 				return;
@@ -1455,20 +1464,20 @@ public partial class MainForm
 			DisplayListItems(items, request.ViewSource, request.AccessibleName);
 			if (items.Count == 0)
 			{
-				MessageBox.Show("暂时没有可用的播客分类。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("暂无播客分类");
+				MessageBox.Show(L.T("No podcast categories are available right now."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("No podcast categories"));
 				return;
 			}
-			UpdateStatusBar($"共 {items.Count} 个播客分类");
+			UpdateStatusBar(L.F($"Podcast categories: {items.Count}"));
 		}
 		catch (Exception ex)
 		{
 			Exception ex2 = ex;
-			if (!TryHandleOperationCancelled(ex2, "加载播客分类已取消"))
+			if (!TryHandleOperationCancelled(ex2, L.T("Canceled loading podcast categories")))
 			{
 				Debug.WriteLine($"[LoadPodcastCategories] 异常: {ex2}");
-				MessageBox.Show("加载播客分类失败: " + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("加载失败");
+				MessageBox.Show(L.F($"Could not load podcast categories. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Loading failed"));
 			}
 		}
 	}
@@ -1477,16 +1486,16 @@ public partial class MainForm
 	{
 		if (categoryId <= 0)
 		{
-			MessageBox.Show("无法识别播客分类。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot identify the podcast category."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		checked
 		{
 			string viewSource = string.Empty;
-			string accessibleName = "播客列表";
+			string accessibleName = L.T("Podcasts");
 			try
 			{
-				UpdateStatusBar("正在加载播客...");
+				UpdateStatusBar(L.T("Loading podcasts…"));
 				if (!skipSave)
 				{
 					SaveNavigationState();
@@ -1498,7 +1507,7 @@ public partial class MainForm
 				if (offsetClamped)
 				{
 					int page = (normalizedOffset / PodcastCategoryPageSize) + 1;
-					UpdateStatusBar($"页码过大，已跳到第 {page} 页");
+					UpdateStatusBar(L.F($"Page number too high. Moved to page {page}."));
 				}
 				offset = normalizedOffset;
 				if (offset == 0 && !skipSave)
@@ -1507,14 +1516,14 @@ public partial class MainForm
 				}
 				string categoryName = ResolvePodcastCategoryName(categoryId);
 				viewSource = $"podcast_cat_{categoryId}:offset{offset}";
-				accessibleName = (string.IsNullOrWhiteSpace(categoryName) ? "播客列表" : (categoryName + " 播客"));
+				accessibleName = (string.IsNullOrWhiteSpace(categoryName) ? L.T("Podcasts") : (L.F($"{categoryName} podcasts")));
 				int logicalOffset = offset;
 				int fetchOffsetSeed = ResolvePodcastCategoryFetchOffset(categoryId, logicalOffset);
-				ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, "正在加载播客...");
+				ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, L.T("Loading podcasts…"));
 				ViewLoadResult<(List<PodcastRadioInfo> Items, bool HasMore, int TotalCount, int FetchOffsetStart, int FetchOffsetNext)> loadResult = await RunViewLoadAsync(request, async delegate(CancellationToken token)
 				{
 					return await FetchPodcastCategoryPageAsync(categoryId, fetchOffsetSeed, token).ConfigureAwait(continueOnCapturedContext: false);
-				}, "加载播客已取消").ConfigureAwait(continueOnCapturedContext: true);
+				}, L.T("Canceled loading podcasts")).ConfigureAwait(continueOnCapturedContext: true);
 				if (loadResult.IsCanceled)
 				{
 					return;
@@ -1550,11 +1559,11 @@ public partial class MainForm
 					DisplayPodcasts(podcasts, showPagination: false, hasNextPage: false, logicalOffset + 1, preserveSelection: false, viewSource, accessibleName);
 					if (podcasts.Count == 0)
 					{
-						MessageBox.Show("该分类暂时没有播客。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-						UpdateStatusBar("暂无播客");
+						MessageBox.Show(L.T("No podcasts in this category yet."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+						UpdateStatusBar(L.T("No podcasts"));
 						return;
 					}
-					UpdateStatusBar(hasMoreFinal ? $"{accessibleName}：已加载 {podcasts.Count} 个，正在自动加载更多" : $"{accessibleName}：{podcasts.Count} 个");
+					UpdateStatusBar(hasMoreFinal ? L.F($"{accessibleName}: {podcasts.Count} loaded. Loading more…") : L.F($"{accessibleName}: {podcasts.Count} podcasts"));
 				});
 				if (hasMoreFinal && podcasts.Count > 0)
 				{
@@ -1568,11 +1577,11 @@ public partial class MainForm
 				{
 					return;
 				}
-				if (!TryHandleOperationCancelled(ex, "加载播客已取消"))
+				if (!TryHandleOperationCancelled(ex, L.T("Canceled loading podcasts")))
 				{
 					Debug.WriteLine($"[LoadPodcastsByCategory] 异常: {ex}");
-					MessageBox.Show("加载播客失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					UpdateStatusBar("加载失败");
+					MessageBox.Show(L.F($"Could not load podcasts. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					UpdateStatusBar(L.T("Loading failed"));
 				}
 			}
 		}
@@ -1632,7 +1641,7 @@ public partial class MainForm
 				{
 					return;
 				}
-				UpdateStatusBar("正在自动加载更多播客...");
+				UpdateStatusBar(L.T("Loading more podcasts…"));
 				var page = await FetchPodcastCategoryPageAsync(categoryId, fetchOffset, viewToken).ConfigureAwait(continueOnCapturedContext: false);
 				List<PodcastRadioInfo> pageItems = page.Items ?? new List<PodcastRadioInfo>();
 				if (pageItems.Count == 0)
@@ -1660,7 +1669,7 @@ public partial class MainForm
 						_currentPodcastCategoryHasMore = false;
 						_currentPodcastCategoryTotalCount = baseLogicalOffset + all.Count + (currentHasMore ? 1 : 0);
 						PatchPodcasts(all, baseLogicalOffset + 1, showPagination: false, hasPreviousPage: false, hasNextPage: false, pendingFocusIndex: -1, allowSelection: false);
-						UpdateStatusBar(currentHasMore ? $"{accessibleName}：已加载 {_currentPodcasts.Count} 个，正在自动加载更多" : $"{accessibleName}：{_currentPodcasts.Count} 个");
+						UpdateStatusBar(currentHasMore ? L.F($"{accessibleName}: {_currentPodcasts.Count} loaded. Loading more…") : L.F($"{accessibleName}: {_currentPodcasts.Count} podcasts"));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 				safety++;
@@ -1669,14 +1678,14 @@ public partial class MainForm
 		}
 		catch (Exception ex)
 		{
-			if (!TryHandleOperationCancelled(ex, "加载播客已取消"))
+			if (!TryHandleOperationCancelled(ex, L.T("Canceled loading podcasts")))
 			{
 				Debug.WriteLine($"[LoadPodcastsByCategory] 自动加载更多失败: {ex}");
 				await ExecuteOnUiThreadAsync(delegate
 				{
 					if (!viewToken.IsCancellationRequested && string.Equals(_currentViewSource, viewSource, StringComparison.OrdinalIgnoreCase))
 					{
-						UpdateStatusBar("加载更多播客失败，请稍后刷新重试");
+						UpdateStatusBar(L.T("Could not load more podcasts. Refresh to retry."));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}
@@ -1687,18 +1696,18 @@ public partial class MainForm
 	{
 		try
 		{
-			ViewLoadRequest request = new ViewLoadRequest("new_albums", "新碟上架", "正在加载新碟上架...");
+			ViewLoadRequest request = new ViewLoadRequest("new_albums", L.T("New albums"), L.T("Loading new album releases…"));
 			ViewLoadResult<List<AlbumInfo>?> loadResult = await RunViewLoadAsync(request, async delegate(CancellationToken token)
 			{
 				List<AlbumInfo> albums = await _apiClient.GetNewAlbumsAsync().ConfigureAwait(continueOnCapturedContext: false);
 				token.ThrowIfCancellationRequested();
 				return albums ?? new List<AlbumInfo>();
-			}, "加载新碟上架已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Canceled loading new albums")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				List<AlbumInfo> albumsResult = loadResult.Value ?? new List<AlbumInfo>();
 				DisplayAlbums(albumsResult, preserveSelection: false, request.ViewSource, request.AccessibleName);
-				UpdateStatusBar((albumsResult.Count == 0) ? "新碟上架" : $"加载完成，共 {albumsResult.Count} 个新专辑");
+				UpdateStatusBar((albumsResult.Count == 0) ? L.T("New albums") : L.F($"New albums loaded: {albumsResult.Count}"));
 				Debug.WriteLine($"[LoadNewAlbums] 成功加载 {albumsResult.Count} 个新专辑");
 			}
 		}
@@ -1706,11 +1715,11 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (!TryHandleOperationCancelled(ex3, "加载新碟上架已取消"))
+			if (!TryHandleOperationCancelled(ex3, L.T("Canceled loading new albums")))
 			{
 				Debug.WriteLine($"[LoadNewAlbums] 异常: {ex3}");
-				MessageBox.Show("加载新碟上架失败: " + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("加载失败");
+				MessageBox.Show(L.F($"Could not load new albums. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Loading failed"));
 			}
 		}
 	}

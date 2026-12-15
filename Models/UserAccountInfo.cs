@@ -34,11 +34,11 @@ namespace YTPlayer.Models
                 switch (VipType)
                 {
                     case 11:
-                        return "黑胶VIP";
+                        return L.T("Vinyl VIP");
                     case 1:
                         return "VIP";
                     default:
-                        return "免费用户";
+                        return L.T("Free account");
                 }
             }
         }
@@ -60,11 +60,11 @@ namespace YTPlayer.Models
                 switch (Gender)
                 {
                     case 1:
-                        return "男";
+                        return L.T("Male");
                     case 2:
-                        return "女";
+                        return L.T("Female");
                     default:
-                        return "保密";
+                        return L.T("Private");
                 }
             }
         }
@@ -112,11 +112,11 @@ namespace YTPlayer.Models
                 switch (UserType)
                 {
                     case 4:
-                        return "音乐人";
+                        return L.T("Musician");
                     case 0:
-                        return "普通用户";
+                        return L.T("Standard account");
                     default:
-                        return $"类型{UserType}";
+                        return L.F($"Type {UserType}");
                 }
             }
         }

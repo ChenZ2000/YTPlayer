@@ -76,8 +76,8 @@ namespace YTPlayer.Core.Playback
             {
                 if (!command.CancellationToken.IsCancellationRequested)
                 {
-                    OnCommandStateChanged(command, CommandState.Failed, "Command timeout");
-                    return CommandResult.Error("Command timeout");
+                    OnCommandStateChanged(command, CommandState.Failed, L.T("Playback command timed out"));
+                    return CommandResult.Error(L.T("Playback command timed out"));
                 }
 
                 OnCommandStateChanged(command, CommandState.Cancelled);
@@ -116,19 +116,19 @@ namespace YTPlayer.Core.Playback
                     case CommandType.Play:
                         if (command.Payload is not SongInfo song)
                         {
-                            return CommandResult.Error("播放命令缺少有效歌曲信息");
+                            return CommandResult.Error(L.T("Playback command has no valid song details"));
                         }
 
                         bool playSuccess = await _orchestrator.PlayAsync(song, ct).ConfigureAwait(false);
-                        return playSuccess ? CommandResult.Success : CommandResult.Error("播放失败");
+                        return playSuccess ? CommandResult.Success : CommandResult.Error(L.T("Playback failed"));
 
                     case CommandType.Pause:
                         bool pauseSuccess = await _orchestrator.PauseAsync(15, ct).ConfigureAwait(false);
-                        return pauseSuccess ? CommandResult.Success : CommandResult.Error("暂停失败");
+                        return pauseSuccess ? CommandResult.Success : CommandResult.Error(L.T("Could not pause"));
 
                     case CommandType.Resume:
                         bool resumeSuccess = await _orchestrator.ResumeAsync(15, ct).ConfigureAwait(false);
-                        return resumeSuccess ? CommandResult.Success : CommandResult.Error("恢复失败");
+                        return resumeSuccess ? CommandResult.Success : CommandResult.Error(L.T("Could not resume playback"));
 
                     case CommandType.Seek:
                         double position = command.Payload is double value
@@ -137,10 +137,10 @@ namespace YTPlayer.Core.Playback
                                 ? f
                                 : command.Payload is TimeSpan span
                                     ? span.TotalSeconds
-                                    : throw new ArgumentException("跳转命令缺少有效位置参数", nameof(command));
+                                    : throw new ArgumentException(L.T("The seek command has no valid position."), nameof(command));
 
                         bool seekSuccess = await _orchestrator.SeekAsync(position, 15, ct).ConfigureAwait(false);
-                        return seekSuccess ? CommandResult.Success : CommandResult.Error("跳转失败");
+                        return seekSuccess ? CommandResult.Success : CommandResult.Error(L.T("Could not jump to the requested position"));
 
                     case CommandType.Next:
                         // 调用 MainForm 的下一曲逻辑
@@ -148,7 +148,7 @@ namespace YTPlayer.Core.Playback
                         {
                             return await OnExecuteNext(command, ct).ConfigureAwait(false);
                         }
-                        return CommandResult.Error("下一曲回调未设置");
+                        return CommandResult.Error(L.T("No handler for next track"));
 
                     case CommandType.Previous:
                         // 调用 MainForm 的上一曲逻辑
@@ -156,14 +156,14 @@ namespace YTPlayer.Core.Playback
                         {
                             return await OnExecutePrevious(command, ct).ConfigureAwait(false);
                         }
-                        return CommandResult.Error("上一曲回调未设置");
+                        return CommandResult.Error(L.T("No handler for previous track"));
 
                     case CommandType.Stop:
                         bool stopSuccess = await _orchestrator.StopAsync().ConfigureAwait(false);
-                        return stopSuccess ? CommandResult.Success : CommandResult.Error("停止失败");
+                        return stopSuccess ? CommandResult.Success : CommandResult.Error(L.T("Could not stop playback"));
 
                     default:
-                        return CommandResult.Error($"未知命令类型: {command.Type}");
+                        return CommandResult.Error(L.F($"Unknown command type: {command.Type}"));
                 }
             }
             catch (OperationCanceledException)
@@ -292,14 +292,14 @@ namespace YTPlayer.Core.Playback
         public string? ErrorMessage { get; private set; }
 
         public static CommandResult Success { get; } = new CommandResult { IsSuccess = true };
-        public static CommandResult Cancelled { get; } = new CommandResult { IsSuccess = false, ErrorMessage = "已取消" };
+        public static CommandResult Cancelled => new CommandResult { IsSuccess = false, ErrorMessage = L.T("Canceled") };
 
         public static CommandResult Error(string? message)
         {
             return new CommandResult
             {
                 IsSuccess = false,
-                ErrorMessage = string.IsNullOrWhiteSpace(message) ? "发生未知错误" : message
+                ErrorMessage = string.IsNullOrWhiteSpace(message) ? L.T("An unknown error occurred") : message
             };
         }
 
@@ -307,7 +307,7 @@ namespace YTPlayer.Core.Playback
 
         public override string ToString()
         {
-            return IsSuccess ? "Success" : $"Failed: {ErrorMessage ?? "未知错误"}";
+            return IsSuccess ? "Success" : $"Failed: {ErrorMessage ?? L.T("Unknown error")}";
         }
     }
 

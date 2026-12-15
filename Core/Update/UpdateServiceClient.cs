@@ -67,7 +67,7 @@ namespace YTPlayer.Update
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && timeoutCts.IsCancellationRequested)
             {
-                throw new UpdateServiceException($"检查更新超时（超过 {UpdateConstants.DefaultCheckTimeout.TotalSeconds:0} 秒）");
+                throw new UpdateServiceException(L.F($"Update check timed out after {UpdateConstants.DefaultCheckTimeout.TotalSeconds:0} seconds"));
             }
 
             using (response)
@@ -79,7 +79,7 @@ namespace YTPlayer.Update
 
                 if (!response.IsSuccessStatusCode)
                 {
-                    throw new UpdateServiceException($"检查更新失败 ({(int)response.StatusCode})", response.StatusCode, payload);
+                    throw new UpdateServiceException(L.F($"Update check failed ({(int)response.StatusCode})"), response.StatusCode, payload);
                 }
 
                 UpdateCheckResponse? parsed = null;
@@ -89,18 +89,18 @@ namespace YTPlayer.Update
                 }
                 catch (JsonException ex)
                 {
-                    throw new UpdateServiceException($"解析更新响应失败: {ex.Message}", response.StatusCode, payload);
+                    throw new UpdateServiceException(L.F($"Could not read the update response. {ex.Message}"), response.StatusCode, payload);
                 }
 
                 if (parsed == null)
                 {
-                    throw new UpdateServiceException("更新服务器返回了空响应");
+                    throw new UpdateServiceException(L.T("The update server returned an empty response."));
                 }
 
                 if (string.Equals(parsed.Status, "error", StringComparison.OrdinalIgnoreCase))
                 {
-                    string errorMessage = parsed.Error?.Message ?? parsed.Message ?? "未知错误";
-                    throw new UpdateServiceException($"更新服务返回错误: {errorMessage}");
+                    string errorMessage = parsed.Error?.Message ?? parsed.Message ?? L.T("Unknown error");
+                    throw new UpdateServiceException(L.F($"Update service error. {errorMessage}"));
                 }
 
                 return new UpdateCheckResult(parsed, headerProgress);
@@ -127,7 +127,7 @@ namespace YTPlayer.Update
             if (!response.IsSuccessStatusCode)
             {
                 string errorPayload = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                throw new UpdateServiceException($"下载更新包失败 ({(int)response.StatusCode})", response.StatusCode, errorPayload);
+                throw new UpdateServiceException(L.F($"Could not download update package ({(int)response.StatusCode})"), response.StatusCode, errorPayload);
             }
 
             long? contentLength = response.Content.Headers.ContentLength;

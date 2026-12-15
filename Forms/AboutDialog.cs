@@ -81,7 +81,7 @@ namespace YTPlayer.Forms
 
             if (fallbackButton is null)
             {
-                var button = CreateButton(ButtonSpec.Close("关闭"));
+                var button = CreateButton(ButtonSpec.Close(L.T("Close")));
                 buttonPanel.Controls.Add(button);
                 acceptButton = button;
                 fallbackButton = button;
@@ -128,7 +128,7 @@ namespace YTPlayer.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"无法打开链接：{ex.Message}", "错误",
+                MessageBox.Show(L.F($"Could not open this link. {ex.Message}"), L.T("Error"),
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
@@ -161,20 +161,20 @@ namespace YTPlayer.Forms
             {
                 try
                 {
-                    var markdown = DocumentationLoader.ReadMarkdown("Docs.About.md");
+                    var markdown = DocumentationLoader.ReadMarkdown("About.md");
                     return Parse(markdown);
                 }
                 catch (Exception ex)
                 {
                     return new AboutDocument(
-                        "关于易听",
+                        L.T("About YTPlayer"),
                         new[]
                         {
-                            "易听 (YTPlayer)",
-                            "无法加载关于文档。",
+                            L.T("YTPlayer", "product title"),
+                            L.T("Could not load the About document."),
                             ex.Message
                         },
-                        new[] { ButtonSpec.Close("关闭") });
+                        new[] { ButtonSpec.Close(L.T("Close")) });
                 }
             }
 
@@ -188,7 +188,7 @@ namespace YTPlayer.Forms
                 var replacements = BuildReplacements(metadata);
                 var bodyLines = new List<string>();
                 var buttons = new List<ButtonSpec>();
-                var heading = "关于易听";
+                var heading = L.T("About YTPlayer");
                 var inButtonsSection = false;
 
                 for (var i = startIndex; i < lines.Count; i++)
@@ -232,13 +232,13 @@ namespace YTPlayer.Forms
 
                 if (bodyLines.Count == 0)
                 {
-                    bodyLines.Add("易听 (YTPlayer)");
-                    bodyLines.Add("无障碍的网易云音乐桌面客户端");
+                    bodyLines.Add(L.T("YTPlayer", "product title"));
+                    bodyLines.Add(L.T("An accessible desktop client for NetEase Cloud Music"));
                 }
 
                 if (buttons.Count == 0)
                 {
-                    buttons.Add(ButtonSpec.Close("关闭"));
+                    buttons.Add(ButtonSpec.Close(L.T("Close")));
                 }
 
                 return new AboutDocument(heading, bodyLines, buttons);

@@ -42,7 +42,7 @@ namespace YTPlayer.Core
             {
                 EnsurePhoneLoginSession(phone, ctcode);
                 var result = await _phoneLogin!.SendCaptchaAsync(phone, ctcode, cancellationToken).ConfigureAwait(false);
-                if (result.Value<int?>("code") != 200) throw new InvalidOperationException(LoginFailure(result, "发送验证码失败"));
+                if (result.Value<int?>("code") != 200) throw new InvalidOperationException(LoginFailure(result, L.T("Could not send verification code")));
                 return true;
             }
             finally { _phoneLoginGate.Release(); }
@@ -58,7 +58,7 @@ namespace YTPlayer.Core
                 EnsurePhoneLoginSession(phone, ctcode);
                 var result = await _phoneLogin!.LoginAsync(phone, captcha, ctcode, cancellationToken).ConfigureAwait(false);
                 if (result.Value<int?>("code") != 200) return new LoginResult
-                { Code = result.Value<int?>("code") ?? -1, Message = LoginFailure(result, "手机号登录失败") };
+                { Code = result.Value<int?>("code") ?? -1, Message = LoginFailure(result, L.T("Phone sign-in failed")) };
                 var login = await AcceptVerifiedLoginAsync(_phoneLogin, cancellationToken).ConfigureAwait(false);
                 _phoneLoginCompleted = true;
                 return login;
@@ -115,9 +115,9 @@ namespace YTPlayer.Core
                         result.Login = await AcceptVerifiedLoginAsync(client, cancellationToken).ConfigureAwait(false);
                     }
                     catch (System.Net.Http.HttpRequestException)
-                    { throw new InvalidOperationException("微信已确认，但授权回调或账号验证遇到网络错误。授权码只能使用一次，请刷新二维码后重试。"); }
+                    { throw new InvalidOperationException(L.T("Connection lost after WeChat confirmation. The code works only once. Refresh the QR code and try again.")); }
                     catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-                    { throw new InvalidOperationException("微信已确认，但授权回调或账号验证超时。请刷新二维码后重试。"); }
+                    { throw new InvalidOperationException(L.T("Verification timed out after WeChat confirmation. Refresh the QR code and try again.")); }
                 }
                 return result;
             }
@@ -127,7 +127,7 @@ namespace YTPlayer.Core
         private LoginProtocolClient RequireWeChatSession(WeChatLoginSession session)
         {
             if (session == null || !ReferenceEquals(session, _activeWeChatSession) || _weChatLogin == null)
-                throw new InvalidOperationException("微信二维码已刷新，请扫描当前二维码。");
+                throw new InvalidOperationException(L.T("WeChat QR code refreshed. Scan the new code."));
             return _weChatLogin;
         }
 
@@ -141,7 +141,7 @@ namespace YTPlayer.Core
             var result = new LoginResult
             {
                 Code = 200, UserId = (profile?["userId"] ?? account?["id"])?.ToString() ?? "",
-                Nickname = profile?.Value<string>("nickname") ?? "网易云用户",
+                Nickname = profile?.Value<string>("nickname") ?? L.T("NetEase Cloud Music user"),
                 AvatarUrl = profile?.Value<string>("avatarUrl"), VipType = profile?.Value<int?>("vipType") ?? 0,
                 Cookie = FinalizeLoginCookies(client.CookieSnapshot())
             };
@@ -151,10 +151,10 @@ namespace YTPlayer.Core
         private static string LoginFailure(JObject result, string prefix)
         {
             int code = result.Value<int?>("code") ?? -1;
-            string message = result.Value<string>("message") ?? result.Value<string>("msg") ?? "服务器拒绝了请求";
+            string message = result.Value<string>("message") ?? result.Value<string>("msg") ?? L.T("The server rejected the request");
             if (code == -462 || code == 415 || code == 8821 || code == 10004)
-                message += "。请使用网页登录查看官方要求的后续验证；本次请求的脱敏诊断已记录";
-            return prefix + "：" + message + "（" + code + "）";
+                message += L.T(". Use web sign-in to complete any verification required by the service. Redacted diagnostics were recorded.");
+            return L.F($"{prefix}: {message} ({code})");
         }
     }
 }

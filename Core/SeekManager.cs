@@ -745,7 +745,7 @@ namespace YTPlayer.Core
 
             try
             {
-                Debug.WriteLine($"[SeekManager] ?? ????????: {targetSeconds:F1}s");
+                Debug.WriteLine($"[SeekManager] 等待目标位置的缓存数据: {targetSeconds:F1}s");
                 long targetBytes = _audioEngine.GetEstimatedFileOffset(targetSeconds);
                 wasPlaying = _audioEngine.IsPlaying;
 
@@ -773,7 +773,7 @@ namespace YTPlayer.Core
                     bool ready = await cacheManager.WaitForCacheReadyAsync(targetBytes, true, waitCts.Token).ConfigureAwait(false);
                     if (!ready)
                     {
-                        Debug.WriteLine($"[SeekManager] ?? ??????: {targetSeconds:F1}s");
+                        Debug.WriteLine($"[SeekManager] 缓存尚未就绪: {targetSeconds:F1}s");
                         return false;
                     }
                 }
@@ -799,7 +799,9 @@ namespace YTPlayer.Core
                     }
                 }
 
-                Debug.WriteLine($"[SeekManager] ? ???????????: {targetSeconds:F1}s");
+                token.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(cacheManager, _audioEngine.CurrentCacheManager)) return false;
+                Debug.WriteLine($"[SeekManager] 缓存已就绪，正在跳转到: {targetSeconds:F1}s");
                 bool setSuccess = _audioEngine.SetPosition(targetSeconds);
                 if (!setSuccess)
                 {
@@ -814,12 +816,12 @@ namespace YTPlayer.Core
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[SeekManager] ? ??Seek??: {ex.Message}");
+                Debug.WriteLine($"[SeekManager] 延迟跳转异常: {ex.Message}");
                 return false;
             }
             finally
             {
-                if (pausedBySeek && wasPlaying && !token.IsCancellationRequested)
+                if (pausedBySeek && wasPlaying && !token.IsCancellationRequested && ReferenceEquals(cacheManager, _audioEngine.CurrentCacheManager))
                 {
                     try
                     {
@@ -830,7 +832,7 @@ namespace YTPlayer.Core
                     }
                     catch (Exception ex)
                     {
-                        Debug.WriteLine($"[SeekManager] ??????: {ex.Message}");
+                        Debug.WriteLine($"[SeekManager] 恢复播放失败: {ex.Message}");
                     }
                 }
             }

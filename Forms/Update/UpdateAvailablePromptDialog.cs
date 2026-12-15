@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using YTPlayer.Utils;
 using MessageBox = YTPlayer.MessageBox;
-using System.ComponentModel;
+using System.ComponentModel;
 using System.Windows.Forms;
 using YTPlayer.Update;
 
@@ -23,7 +23,7 @@ namespace YTPlayer.Forms
                 ? UpdateFormatting.FormatVersionLabel(plan, null)
                 : versionLabel!;
 
-            summaryLabel.Text = $"发现新版本 {_versionLabel}";
+            summaryLabel.Text = L.F($"New version available: {_versionLabel}");
             resultView.SetDocument(BuildSummaryDocument());
         }
 
@@ -35,28 +35,28 @@ namespace YTPlayer.Forms
         {
             var lines = new List<string>
             {
-                $"当前版本：v{VersionInfo.Version}",
-                $"最新版本：{_versionLabel}",
-                $"更新包：{_plan.AssetName}（{UpdateFormatting.FormatSize(_plan.AssetSize)}）"
+                L.F($"Current version: v{VersionInfo.Version}"),
+                L.F($"Latest version: {_versionLabel}"),
+                L.F($"Update package: {_plan.AssetName} ({UpdateFormatting.FormatSize(_plan.AssetSize)})")
             };
 
             if (!string.IsNullOrWhiteSpace(_plan.ReleaseTitle))
             {
-                lines.Add($"标题：{_plan.ReleaseTitle}");
+                lines.Add(L.F($"Title: {_plan.ReleaseTitle}"));
             }
 
             if (_plan.PublishedAt.HasValue)
             {
-                lines.Add($"发布时间：{_plan.PublishedAt:yyyy-MM-dd HH:mm}");
+                lines.Add(L.F($"Published: {_plan.PublishedAt:yyyy-MM-dd HH:mm}"));
             }
 
             if (!string.IsNullOrWhiteSpace(_plan.ReleasePage))
             {
-                lines.Add($"发布页：{_plan.ReleasePage}");
+                lines.Add(L.F($"Release page: {_plan.ReleasePage}"));
             }
 
-            return new SemanticDocumentBuilder("更新信息").List(lines)
-                .Paragraph("选择“立即更新”将启动更新程序，或点击“关闭”稍后再说。").Build();
+            return new SemanticDocumentBuilder(L.T("Update details")).List(lines)
+                .Paragraph(L.T("Select “Update now” to start the updater or “Close” to update later.")).Build();
         }
 
         private void updateButton_Click(object sender, EventArgs e)
@@ -74,7 +74,7 @@ namespace YTPlayer.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, $"启动更新失败：{ex.Message}", "更新失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, L.F($"Could not start the update. {ex.Message}"), L.T("Update failed"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 

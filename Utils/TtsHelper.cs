@@ -16,6 +16,8 @@ namespace YTPlayer.Utils
 
         private static DateTime _lastBoyCheckAt = DateTime.MinValue;
         private static bool _isBoyRunningCached = false;
+        private static long _nextZdsrCheck;
+        private static bool _isZdsrRunning;
         private const int BoyCheckIntervalMs = 1000;
         private const string BoyCtrlDllName = "BoyCtrl.dll";
         private const string NvdaControllerDllName64 = "nvdaControllerClient64.dll";
@@ -31,13 +33,35 @@ namespace YTPlayer.Utils
         [DllImport("nvdaControllerClient64.dll", EntryPoint = "nvdaController_cancelSpeech")]
         private static extern int NvdaControllerCancelSpeech();
 
+        [DllImport("nvdaControllerClient64.dll", EntryPoint = "nvdaController_speakText", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        private static extern int NvdaControllerSpeakText(string message);
+
+        internal static bool TrySpeakNvdaLyric(string message)
+        {
+            try
+            {
+                return DllExists(NvdaControllerDllName64) && NvdaControllerTestIfRunning() == 0 && NvdaControllerSpeakText(message) == 0;
+            }
+            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
+            {
+                return false;
+            }
+        }
+
         [DllImport("nvdaControllerClient64.dll", EntryPoint = "nvdaController_testIfRunning")]
         private static extern int NvdaControllerTestIfRunning();
 
         /// <summary>
         /// Speak text using BoyPCReader when running, otherwise UIA announcements.
         /// </summary>
-        public static bool SpeakText(string text, bool interrupt = true, bool suppressGlobalInterrupt = false)
+        public static bool SpeakText(string text, bool interrupt = true, bool suppressGlobalInterrupt = false) =>
+            SpeakCore(text, interrupt, suppressGlobalInterrupt, null);
+
+        internal static bool SpeakLyric(string text, Func<string, bool> notify, Func<string, bool>? globalSpeaker) =>
+            SpeakCore(text, false, false, notify, globalSpeaker);
+
+        private static bool SpeakCore(string text, bool interrupt, bool suppressGlobalInterrupt, Func<string, bool>? notifyLyric,
+            Func<string, bool>? globalSpeaker = null)
         {
             if (string.IsNullOrWhiteSpace(text))
             {
@@ -52,13 +76,21 @@ namespace YTPlayer.Utils
 
                     if (IsBoyPcReaderRunningCached())
                     {
-                        if (TryBoyCtrl(text, interrupt, asyncMode: false))
+                        if (TryBoyCtrl(text, interrupt, asyncMode: notifyLyric != null))
                         {
                             _ttsInitialized = true;
                             return true;
                         }
                     }
 
+                    // NVDA ignores UIA notifications from background applications even when
+                    // Windows reports success. A desktop lyric gets exactly one successful
+                    // delivery, regardless of which application has keyboard focus.
+                    if (globalSpeaker?.Invoke(text) == true || notifyLyric?.Invoke(text) == true)
+                    {
+                        _ttsInitialized = true;
+                        return true;
+                    }
                     if (NarratorFallbackSpeaker == null)
                     {
                         _ttsInitialized = false;
@@ -118,7 +150,7 @@ namespace YTPlayer.Utils
             {
                 try
                 {
-                    if (TryBoyCtrl(text, interrupt: true, asyncMode: true))
+                    if (IsBoyPcReaderRunningCached() && TryBoyCtrl(text, interrupt: true, asyncMode: true))
                     {
                         _ttsInitialized = true;
                         return true;
@@ -162,10 +194,10 @@ namespace YTPlayer.Utils
             {
                 if (!_ttsInitialized)
                 {
-                    return "?????????";
+                    return L.T("Not initialized");
                 }
 
-                return IsBoyPcReaderRunningCached() ? "????" : "UIA ??";
+                return IsBoyPcReaderRunningCached() ? L.T("Boy PC Reader") : L.T("UIA notifications");
             }
         }
 
@@ -216,6 +248,17 @@ namespace YTPlayer.Utils
             }
         }
 
+        internal static bool IsZdsrActive()
+        {
+            long now = Environment.TickCount64;
+            if (now >= _nextZdsrCheck)
+            {
+                _isZdsrRunning = IsReaderInCurrentSession("ZDSR", prefix: true);
+                _nextZdsrCheck = now + 1000;
+            }
+            return _isZdsrRunning;
+        }
+
         public static bool IsBoyPcReaderActive()
         {
             return IsBoyPcReaderRunningCached();
@@ -233,30 +276,34 @@ namespace YTPlayer.Utils
             return _isBoyRunningCached;
         }
 
-        private static bool IsBoyPcReaderRunning()
+        private static bool IsBoyPcReaderRunning() => IsReaderInCurrentSession("BoyPCReader", prefix: true);
+
+        internal static bool IsReaderInCurrentSession(string name, bool prefix = false)
         {
             try
             {
-                foreach (Process process in Process.GetProcesses())
+                using var current = Process.GetCurrentProcess();
+                int session = current.SessionId;
+                Process[] candidates = prefix ? Process.GetProcesses() : Process.GetProcessesByName(name);
+                try
                 {
-                    string name = process.ProcessName ?? string.Empty;
-                    if (name.Length == 0)
+                    foreach (var process in candidates)
                     {
-                        continue;
-                    }
-                    if (name.Equals("BoyPCReader", StringComparison.OrdinalIgnoreCase)
-                        || name.Equals("BoyPcReader", StringComparison.OrdinalIgnoreCase)
-                        || name.StartsWith("BoyPCReader", StringComparison.OrdinalIgnoreCase)
-                        || name.StartsWith("BoyPcReader", StringComparison.OrdinalIgnoreCase))
-                    {
-                        return true;
+                        try
+                        {
+                            // A system service can stay alive without any reader
+                            // on the user's desktop (notably ZDSRService).
+                            if ((!prefix || process.ProcessName.StartsWith(name, StringComparison.OrdinalIgnoreCase)) &&
+                                !process.ProcessName.EndsWith("Service", StringComparison.OrdinalIgnoreCase) &&
+                                process.SessionId == session) return true;
+                        }
+                        catch (InvalidOperationException) { } // process exited during enumeration
+                        catch (System.ComponentModel.Win32Exception) { }
                     }
                 }
+                finally { foreach (var process in candidates) process.Dispose(); }
             }
-            catch
-            {
-                return false;
-            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
             return false;
         }
 

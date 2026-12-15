@@ -73,7 +73,7 @@ namespace YTPlayer.Core.Download
         {
             if (string.IsNullOrWhiteSpace(filePath))
             {
-                throw new ArgumentException("文件路径不能为空", nameof(filePath));
+                throw new ArgumentException(L.T("The file path cannot be empty"), nameof(filePath));
             }
 
             if (song == null)
@@ -184,7 +184,7 @@ namespace YTPlayer.Core.Download
             }
 
             // 注释（包含歌曲ID和来源信息）
-            tag.Comment = $"网易云音乐 ID: {song.Id}\n来源: 易听 YTPlayer\n下载时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss}";
+            tag.Comment = L.F($"NetEase Cloud Music ID: {song.Id}\nSource: YTPlayer\nDownloaded: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
 
             DebugLogger.Log(
                 DebugLogger.LogLevel.Info,

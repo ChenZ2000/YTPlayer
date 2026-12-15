@@ -18,8 +18,8 @@ namespace YTPlayer
 {
 public partial class MainForm
 {
-	private const string CurrentPlayingMenuCaptionBaseText = "当前播放";
-	private const string ViewSourceMenuCaptionBaseText = "查看来源";
+	private static string CurrentPlayingMenuCaptionBaseText => L.T("Current track");
+	private static string ViewSourceMenuCaptionBaseText => L.T("Go to source");
 
 	private readonly ConcurrentDictionary<string, string> _currentPlayingMenuCaptionCache = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 	private readonly ConcurrentDictionary<string, string> _viewSourceMenuCaptionCache = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -32,12 +32,12 @@ public partial class MainForm
 
 	private static string BuildCurrentPlayingMenuCaption(string payload)
 	{
-		return string.IsNullOrWhiteSpace(payload) ? CurrentPlayingMenuCaptionBaseText : (CurrentPlayingMenuCaptionBaseText + "：" + payload.Trim());
+		return string.IsNullOrWhiteSpace(payload) ? CurrentPlayingMenuCaptionBaseText : L.F($"{CurrentPlayingMenuCaptionBaseText}: {payload.Trim()}");
 	}
 
 	private static string BuildViewSourceMenuCaption(string payload)
 	{
-		return string.IsNullOrWhiteSpace(payload) ? ViewSourceMenuCaptionBaseText : (ViewSourceMenuCaptionBaseText + "：" + payload.Trim());
+		return string.IsNullOrWhiteSpace(payload) ? ViewSourceMenuCaptionBaseText : L.F($"{ViewSourceMenuCaptionBaseText}: {payload.Trim()}");
 	}
 
 	private void InvalidateCurrentPlayingMenuCaptionRequests()
@@ -513,7 +513,7 @@ public partial class MainForm
 			return string.Empty;
 		}
 		string text = rawText.Trim();
-		if (string.Equals(text, BaseWindowTitle, StringComparison.OrdinalIgnoreCase) || string.Equals(text, "播放/暂停", StringComparison.OrdinalIgnoreCase))
+		if (string.Equals(text, BaseWindowTitle, StringComparison.OrdinalIgnoreCase) || string.Equals(text, L.T("Play or pause"), StringComparison.OrdinalIgnoreCase))
 		{
 			return string.Empty;
 		}
@@ -540,7 +540,7 @@ public partial class MainForm
 				text = text.Substring(0, albumSeparator).Trim();
 			}
 		}
-		if (string.Equals(text, BaseWindowTitle, StringComparison.OrdinalIgnoreCase) || string.Equals(text, "播放/暂停", StringComparison.OrdinalIgnoreCase))
+		if (string.Equals(text, BaseWindowTitle, StringComparison.OrdinalIgnoreCase) || string.Equals(text, L.T("Play or pause"), StringComparison.OrdinalIgnoreCase))
 		{
 			return string.Empty;
 		}
@@ -831,37 +831,37 @@ public partial class MainForm
 			string prefix = normalized.StartsWith("artist_top:", StringComparison.OrdinalIgnoreCase) ? "artist_top:" : "artist_songs_top:";
 			long artistId2 = ParseArtistIdFromViewSource(normalized, prefix);
 			string artistName2 = ResolveArtistNameForViewSourceFromState(artistId2, song?.Artist);
-			return string.IsNullOrWhiteSpace(artistName2) ? null : (artistName2 + " 热门 50 首");
+			return string.IsNullOrWhiteSpace(artistName2) ? null : (L.F($"Top 50 by {artistName2}"));
 		}
 		if (normalized.StartsWith("artist_songs:", StringComparison.OrdinalIgnoreCase))
 		{
 			ParseArtistListViewSource(normalized, out var artistId3, out var _, out var _);
 			string artistName3 = ResolveArtistNameForViewSourceFromState(artistId3, song?.Artist);
-			return string.IsNullOrWhiteSpace(artistName3) ? null : (artistName3 + " 的歌曲");
+			return string.IsNullOrWhiteSpace(artistName3) ? null : (L.F($"Songs by {artistName3}"));
 		}
 		if (normalized.StartsWith("artist_albums:", StringComparison.OrdinalIgnoreCase))
 		{
 			ParseArtistListViewSource(normalized, out var artistId4, out var _, out var _, "latest");
 			string artistName4 = ResolveArtistNameForViewSourceFromState(artistId4, song?.Artist);
-			return string.IsNullOrWhiteSpace(artistName4) ? null : (artistName4 + " 的专辑");
+			return string.IsNullOrWhiteSpace(artistName4) ? null : (L.F($"Albums by {artistName4}"));
 		}
 		if (normalized.StartsWith("artist_top_", StringComparison.OrdinalIgnoreCase))
 		{
 			long artistId5 = ParseArtistIdFromSuffix(normalized, "artist_top_");
 			string artistName5 = ResolveArtistNameForViewSourceFromState(artistId5, song?.Artist);
-			return string.IsNullOrWhiteSpace(artistName5) ? null : (artistName5 + " 热门 50 首");
+			return string.IsNullOrWhiteSpace(artistName5) ? null : (L.F($"Top 50 by {artistName5}"));
 		}
 		if (normalized.StartsWith("artist_songs_", StringComparison.OrdinalIgnoreCase))
 		{
 			long artistId6 = ParseArtistIdFromSuffix(normalized, "artist_songs_");
 			string artistName6 = ResolveArtistNameForViewSourceFromState(artistId6, song?.Artist);
-			return string.IsNullOrWhiteSpace(artistName6) ? null : (artistName6 + " 的歌曲");
+			return string.IsNullOrWhiteSpace(artistName6) ? null : (L.F($"Songs by {artistName6}"));
 		}
 		if (normalized.StartsWith("artist_albums_", StringComparison.OrdinalIgnoreCase))
 		{
 			long artistId7 = ParseArtistIdFromSuffix(normalized, "artist_albums_");
 			string artistName7 = ResolveArtistNameForViewSourceFromState(artistId7, song?.Artist);
-			return string.IsNullOrWhiteSpace(artistName7) ? null : (artistName7 + " 的专辑");
+			return string.IsNullOrWhiteSpace(artistName7) ? null : (L.F($"Albums by {artistName7}"));
 		}
 		if (normalized.StartsWith("url:song:", StringComparison.OrdinalIgnoreCase))
 		{
@@ -1038,56 +1038,60 @@ public partial class MainForm
 			ParseSearchViewSource(normalized, out var searchType, out var keyword, out var _);
 			if (string.IsNullOrWhiteSpace(keyword))
 			{
-				return "搜索";
+				return L.T("Search");
 			}
 			if (string.Equals(searchType, "歌曲", StringComparison.OrdinalIgnoreCase))
 			{
-				return "搜索: " + keyword;
+				return L.F($"Search: {keyword}");
 			}
-			return "搜索" + searchType + ": " + keyword;
+			return L.F($"{Forms.SearchTypeComboBox.DisplayName(searchType)} search: {keyword}");
 		}
 		if (normalized.StartsWith("playlist_cat_", StringComparison.OrdinalIgnoreCase))
 		{
 			ParsePlaylistCategoryViewSource(normalized, out var catName, out var _);
-			return string.IsNullOrWhiteSpace(catName) ? "歌单分类" : (catName + "歌单");
+			return string.IsNullOrWhiteSpace(catName) ? L.T("Playlist categories") : (L.F($"{PlaylistCategoryDisplayName(catName)} playlists"));
 		}
 		if (normalized.StartsWith("podcast_cat_", StringComparison.OrdinalIgnoreCase))
 		{
 			ParsePodcastCategoryViewSource(normalized, out var categoryId, out var _);
 			string categoryName = ResolvePodcastCategoryName(categoryId);
-			return string.IsNullOrWhiteSpace(categoryName) ? "播客列表" : (categoryName + " 播客");
+			return string.IsNullOrWhiteSpace(categoryName) ? L.T("Podcasts") : (L.F($"{categoryName} podcasts"));
 		}
 		if (normalized.StartsWith("artist_type_", StringComparison.OrdinalIgnoreCase))
 		{
-			return "歌手地区筛选";
+			return L.T("Filter artists by region");
 		}
 		if (normalized.StartsWith("artist_area_", StringComparison.OrdinalIgnoreCase))
 		{
-			return "歌手分类列表";
+			return L.T("Artists by category");
 		}
 		if (normalized.StartsWith("new_album_period_", StringComparison.OrdinalIgnoreCase))
 		{
-			return "新碟地区筛选";
+			return L.T("Filter new albums by region");
 		}
 		if (normalized.StartsWith("new_album_area_", StringComparison.OrdinalIgnoreCase))
 		{
-			return "新碟分类列表";
+			return L.T("New albums by category");
 		}
 		if (normalized.StartsWith("new_album_category_period:", StringComparison.OrdinalIgnoreCase))
 		{
-			return "新碟地区筛选";
+			return L.T("Filter new albums by region");
 		}
 		if (normalized.StartsWith("new_album_category_list:", StringComparison.OrdinalIgnoreCase))
 		{
-			return "新碟分类列表";
+			return L.T("New albums by category");
+		}
+		if (normalized.StartsWith(SimilarSourcePrefix, StringComparison.OrdinalIgnoreCase))
+		{
+			return L.T("More like this");
 		}
 		if (normalized.StartsWith("url:mixed:", StringComparison.OrdinalIgnoreCase))
 		{
-			return "聚合链接";
+			return L.T("Combined links");
 		}
 		if (TryParseNewSongsViewSource(normalized, out var _, out var areaName, out var _, out var _))
 		{
-			return string.IsNullOrWhiteSpace(areaName) ? "新歌速递" : (areaName + "新歌速递");
+			return string.IsNullOrWhiteSpace(areaName) ? L.T("New songs") : (L.F($"New releases · {areaName}"));
 		}
 		string staticTitle = ResolveStaticViewSourceCaption(normalized);
 		return string.IsNullOrWhiteSpace(staticTitle) ? null : staticTitle.Trim();
@@ -1103,66 +1107,66 @@ public partial class MainForm
 		if (normalized.StartsWith("playlist:", StringComparison.OrdinalIgnoreCase))
 		{
 			string playlistId = ExtractPrimaryIdFromViewSource(normalized, "playlist:");
-			return string.IsNullOrWhiteSpace(playlistId) ? "歌单" : ("歌单 " + playlistId);
+			return string.IsNullOrWhiteSpace(playlistId) ? L.T("Playlist") : (L.F($"Playlist {playlistId}"));
 		}
 		if (normalized.StartsWith("album:", StringComparison.OrdinalIgnoreCase))
 		{
 			string albumId = ExtractPrimaryIdFromViewSource(normalized, "album:");
-			return string.IsNullOrWhiteSpace(albumId) ? "专辑" : ("专辑 " + albumId);
+			return string.IsNullOrWhiteSpace(albumId) ? L.T("Album") : (L.F($"Album {albumId}"));
 		}
 		if (normalized.StartsWith("podcast:", StringComparison.OrdinalIgnoreCase))
 		{
 			ParsePodcastViewSource(normalized, out var radioId, out var _, out var _);
-			return (radioId > 0) ? $"播客 {radioId}" : "播客";
+			return (radioId > 0) ? L.F($"Podcast {radioId}") : L.T("Podcast");
 		}
 		if (normalized.StartsWith("artist_entries:", StringComparison.OrdinalIgnoreCase))
 		{
 			long artistId = ParseArtistIdFromViewSource(normalized, "artist_entries:");
 			string artistName = ResolveArtistNameForViewSourceFromState(artistId, song?.Artist);
-			return string.IsNullOrWhiteSpace(artistName) ? "歌手主页" : artistName;
+			return string.IsNullOrWhiteSpace(artistName) ? L.T("Artist page") : artistName;
 		}
 		if (normalized.StartsWith("artist_songs_top:", StringComparison.OrdinalIgnoreCase) || normalized.StartsWith("artist_top:", StringComparison.OrdinalIgnoreCase))
 		{
 			string prefix = normalized.StartsWith("artist_top:", StringComparison.OrdinalIgnoreCase) ? "artist_top:" : "artist_songs_top:";
 			long artistId2 = ParseArtistIdFromViewSource(normalized, prefix);
 			string artistName2 = ResolveArtistNameForViewSourceFromState(artistId2, song?.Artist);
-			return string.IsNullOrWhiteSpace(artistName2) ? "热门 50 首" : (artistName2 + " 热门 50 首");
+			return string.IsNullOrWhiteSpace(artistName2) ? L.T("Top 50") : (L.F($"Top 50 by {artistName2}"));
 		}
 		if (normalized.StartsWith("artist_songs:", StringComparison.OrdinalIgnoreCase))
 		{
 			ParseArtistListViewSource(normalized, out var artistId3, out var _, out var _);
 			string artistName3 = ResolveArtistNameForViewSourceFromState(artistId3, song?.Artist);
-			return string.IsNullOrWhiteSpace(artistName3) ? "歌手歌曲" : (artistName3 + " 的歌曲");
+			return string.IsNullOrWhiteSpace(artistName3) ? L.T("Artist’s songs") : (L.F($"Songs by {artistName3}"));
 		}
 		if (normalized.StartsWith("artist_albums:", StringComparison.OrdinalIgnoreCase))
 		{
 			ParseArtistListViewSource(normalized, out var artistId4, out var _, out var _, "latest");
 			string artistName4 = ResolveArtistNameForViewSourceFromState(artistId4, song?.Artist);
-			return string.IsNullOrWhiteSpace(artistName4) ? "歌手专辑" : (artistName4 + " 的专辑");
+			return string.IsNullOrWhiteSpace(artistName4) ? L.T("Artist’s albums") : (L.F($"Albums by {artistName4}"));
 		}
 		if (normalized.StartsWith("artist_top_", StringComparison.OrdinalIgnoreCase))
 		{
 			long artistId5 = ParseArtistIdFromSuffix(normalized, "artist_top_");
 			string artistName5 = ResolveArtistNameForViewSourceFromState(artistId5, song?.Artist);
-			return string.IsNullOrWhiteSpace(artistName5) ? "热门 50 首" : (artistName5 + " 热门 50 首");
+			return string.IsNullOrWhiteSpace(artistName5) ? L.T("Top 50") : (L.F($"Top 50 by {artistName5}"));
 		}
 		if (normalized.StartsWith("artist_songs_", StringComparison.OrdinalIgnoreCase))
 		{
 			long artistId6 = ParseArtistIdFromSuffix(normalized, "artist_songs_");
 			string artistName6 = ResolveArtistNameForViewSourceFromState(artistId6, song?.Artist);
-			return string.IsNullOrWhiteSpace(artistName6) ? "歌手歌曲" : (artistName6 + " 的歌曲");
+			return string.IsNullOrWhiteSpace(artistName6) ? L.T("Artist’s songs") : (L.F($"Songs by {artistName6}"));
 		}
 		if (normalized.StartsWith("artist_albums_", StringComparison.OrdinalIgnoreCase))
 		{
 			long artistId7 = ParseArtistIdFromSuffix(normalized, "artist_albums_");
 			string artistName7 = ResolveArtistNameForViewSourceFromState(artistId7, song?.Artist);
-			return string.IsNullOrWhiteSpace(artistName7) ? "歌手专辑" : (artistName7 + " 的专辑");
+			return string.IsNullOrWhiteSpace(artistName7) ? L.T("Artist’s albums") : (L.F($"Albums by {artistName7}"));
 		}
 		if (normalized.StartsWith("url:song:", StringComparison.OrdinalIgnoreCase))
 		{
 			string songIdFromUrl = ExtractPrimaryIdFromViewSource(normalized, "url:song:");
 			string payload = TryResolveViewSourceSongPayloadFromState(songIdFromUrl, song);
-			return string.IsNullOrWhiteSpace(payload) ? "歌曲" : payload;
+			return string.IsNullOrWhiteSpace(payload) ? L.T("Song") : payload;
 		}
 		return null;
 	}
@@ -1235,7 +1239,7 @@ public partial class MainForm
 			{
 				return null;
 			}
-			return artistName2.Trim() + " 热门 50 首";
+			return L.F($"Top 50 by {artistName2.Trim()}");
 		}
 		if (normalized.StartsWith("artist_songs:", StringComparison.OrdinalIgnoreCase))
 		{
@@ -1245,7 +1249,7 @@ public partial class MainForm
 			{
 				return null;
 			}
-			return artistName3.Trim() + " 的歌曲";
+			return L.F($"Songs by {artistName3.Trim()}");
 		}
 		if (normalized.StartsWith("artist_albums:", StringComparison.OrdinalIgnoreCase))
 		{
@@ -1255,7 +1259,7 @@ public partial class MainForm
 			{
 				return null;
 			}
-			return artistName4.Trim() + " 的专辑";
+			return L.F($"Albums by {artistName4.Trim()}");
 		}
 		if (normalized.StartsWith("artist_top_", StringComparison.OrdinalIgnoreCase))
 		{
@@ -1265,7 +1269,7 @@ public partial class MainForm
 			{
 				return null;
 			}
-			return artistName5.Trim() + " 热门 50 首";
+			return L.F($"Top 50 by {artistName5.Trim()}");
 		}
 		if (normalized.StartsWith("artist_songs_", StringComparison.OrdinalIgnoreCase))
 		{
@@ -1275,7 +1279,7 @@ public partial class MainForm
 			{
 				return null;
 			}
-			return artistName6.Trim() + " 的歌曲";
+			return L.F($"Songs by {artistName6.Trim()}");
 		}
 		if (normalized.StartsWith("artist_albums_", StringComparison.OrdinalIgnoreCase))
 		{
@@ -1285,7 +1289,7 @@ public partial class MainForm
 			{
 				return null;
 			}
-			return artistName7.Trim() + " 的专辑";
+			return L.F($"Albums by {artistName7.Trim()}");
 		}
 		if (normalized.StartsWith("url:song:", StringComparison.OrdinalIgnoreCase))
 		{
@@ -1375,44 +1379,44 @@ public partial class MainForm
 		}
 		if (IsListenMatchViewSource(normalizedViewSource))
 		{
-			return "听歌识曲";
+			return L.T("Song recognition");
 		}
 		return normalizedViewSource switch
 		{
-			"homepage" => "首页",
-			"user_liked_songs" => "喜欢的音乐",
-			"user_playlists" => "创建和收藏的歌单",
-			"user_albums" => "收藏的专辑",
-			"user_podcasts" => "收藏的播客",
-			"user_cloud" => "云盘歌曲",
-			"recent_play" => "最近播放",
-			"recent_listened" => "最近听过",
-			"recent_playlists" => "最近歌单",
-			"recent_albums" => "最近专辑",
-			"recent_podcasts" => "最近播客",
-			"daily_recommend" => "每日推荐",
-			"daily_recommend_songs" => "每日推荐歌曲",
-			"daily_recommend_playlists" => "每日推荐歌单",
-			"personalized" => "个性推荐",
-			"personalized_playlists" => "推荐歌单",
-			"personalized_newsongs" => "推荐新歌",
-			"personalized_newsong" => "推荐新歌",
-			"toplist" => "官方排行榜",
-			"highquality_playlists" => "精品歌单",
-			"playlist_category" => "歌单分类",
-			"podcast_categories" => "播客分类",
-			"new_songs" => "新歌速递",
-			"new_songs_all" => "全部新歌速递",
-			"new_songs_chinese" => "华语新歌速递",
-			"new_songs_western" => "欧美新歌速递",
-			"new_songs_japan" => "日本新歌速递",
-			"new_songs_korea" => "韩国新歌速递",
-			"new_albums" => "新碟上架",
-			"artist_favorites" => "收藏的歌手",
-			"artist_categories" => "歌手类型分类",
-			"artist_category_types" => "歌手类型分类",
-			"new_album_categories" => "新碟时间筛选",
-			"new_album_category_periods" => "新碟时间筛选",
+			"homepage" => L.T("Home", "navigation"),
+			"user_liked_songs" => L.T("Liked songs"),
+			"user_playlists" => L.T("Created and saved playlists"),
+			"user_albums" => L.T("Saved albums"),
+			"user_podcasts" => L.T("Saved podcasts"),
+			"user_cloud" => L.T("Cloud songs"),
+			"recent_play" => L.T("Recently played"),
+			"recent_listened" => L.T("Listening history"),
+			"recent_playlists" => L.T("Recent playlists"),
+			"recent_albums" => L.T("Recent albums"),
+			"recent_podcasts" => L.T("Recent podcasts"),
+			"daily_recommend" => L.T("Daily recommendations"),
+			"daily_recommend_songs" => L.T("Daily song recommendations"),
+			"daily_recommend_playlists" => L.T("Daily playlist recommendations"),
+			"personalized" => L.T("Personalized recommendations"),
+			"personalized_playlists" => L.T("Recommended playlists"),
+			"personalized_newsongs" => L.T("Recommended new songs"),
+			"personalized_newsong" => L.T("Recommended new songs"),
+			"toplist" => L.T("Official charts"),
+			"highquality_playlists" => L.T("Featured playlists"),
+			"playlist_category" => L.T("Playlist categories"),
+			"podcast_categories" => L.T("Podcast categories"),
+			"new_songs" => L.T("New songs"),
+			"new_songs_all" => L.T("All new songs"),
+			"new_songs_chinese" => L.T("New Chinese releases"),
+			"new_songs_western" => L.T("New Western releases"),
+			"new_songs_japan" => L.T("New Japanese releases"),
+			"new_songs_korea" => L.T("New Korean releases"),
+			"new_albums" => L.T("New albums"),
+			"artist_favorites" => L.T("Artists you follow"),
+			"artist_categories" => L.T("Artist categories by type"),
+			"artist_category_types" => L.T("Artist categories by type"),
+			"new_album_categories" => L.T("Filter new albums by release date"),
+			"new_album_category_periods" => L.T("Filter new albums by release date"),
 			PersonalFmCategoryId => PersonalFmAccessibleName,
 			_ => string.Empty,
 		};
@@ -1495,8 +1499,8 @@ public partial class MainForm
 
 	private void ShowContextSongMissingMessage(string actionDescription)
 	{
-		string text = (_isCurrentPlayingMenuActive ? "当前没有正在播放的歌曲" : ("请先选择要" + actionDescription + "的歌曲"));
-		MessageBox.Show(text, "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+		string text = (_isCurrentPlayingMenuActive ? L.T("No song is currently playing") : (L.F($"Select a song {actionDescription}.")));
+		MessageBox.Show(text, L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 	}
 
 	private PlaylistInfo? GetSelectedPlaylistFromContextMenu(object? sender = null)
@@ -1849,7 +1853,7 @@ public partial class MainForm
 		return new PodcastRadioInfo
 		{
 			Id = episode.RadioId,
-			Name = (string.IsNullOrWhiteSpace(episode.RadioName) ? $"播客 {episode.RadioId}" : episode.RadioName),
+			Name = (string.IsNullOrWhiteSpace(episode.RadioName) ? L.F($"Podcast {episode.RadioId}") : episode.RadioName),
 			DjName = episode.DjName,
 			DjUserId = episode.DjUserId
 		};
@@ -1868,7 +1872,7 @@ public partial class MainForm
 		return new PodcastRadioInfo
 		{
 			Id = song.PodcastRadioId,
-			Name = (string.IsNullOrWhiteSpace(song.PodcastRadioName) ? $"播客 {song.PodcastRadioId}" : song.PodcastRadioName),
+			Name = (string.IsNullOrWhiteSpace(song.PodcastRadioName) ? L.F($"Podcast {song.PodcastRadioId}") : song.PodcastRadioName),
 			DjName = song.PodcastDjName
 		};
 	}
@@ -1891,7 +1895,7 @@ public partial class MainForm
 		return new PodcastEpisodeInfo
 		{
 			ProgramId = song.PodcastProgramId,
-			Name = (string.IsNullOrWhiteSpace(song.Name) ? $"节目 {song.PodcastProgramId}" : song.Name),
+			Name = (string.IsNullOrWhiteSpace(song.Name) ? L.F($"Episode {song.PodcastProgramId}") : song.Name),
 			RadioId = song.PodcastRadioId,
 			RadioName = song.PodcastRadioName,
 			DjName = song.PodcastDjName,
@@ -1916,7 +1920,7 @@ public partial class MainForm
 		return episode.Song = new SongInfo
 		{
 			Id = episode.ProgramId.ToString(CultureInfo.InvariantCulture),
-			Name = (string.IsNullOrWhiteSpace(episode.Name) ? $"节目 {episode.ProgramId}" : episode.Name),
+			Name = (string.IsNullOrWhiteSpace(episode.Name) ? L.F($"Episode {episode.ProgramId}") : episode.Name),
 			Artist = (string.IsNullOrWhiteSpace(episode.DjName) ? (episode.RadioName ?? string.Empty) : episode.DjName),
 			Album = (string.IsNullOrWhiteSpace(episode.RadioName) ? (episode.DjName ?? string.Empty) : (episode.RadioName ?? string.Empty)),
 			PicUrl = episode.CoverUrl,
@@ -1973,8 +1977,8 @@ public partial class MainForm
 			SetMenuItemCheckedState(podcastSortSerialMenuItem, _podcastSortState.CurrentOption);
 			if (podcastSortMenuItem != null)
 			{
-				string text = (_podcastSortState.CurrentOption ? "节目顺序" : "按最新");
-				podcastSortMenuItem.Text = "排序（" + text + "）";
+				string text = (_podcastSortState.CurrentOption ? L.T("Episode order") : L.T("Newest first"));
+				podcastSortMenuItem.Text = L.F($"Sort ({text})");
 			}
 		}
 	}
@@ -2005,8 +2009,8 @@ public partial class MainForm
 			SetMenuItemCheckedState(artistSongsSortTimeMenuItem, _artistSongSortState.EqualsOption(ArtistSongSortOption.Time));
 			if (artistSongsSortMenuItem != null)
 			{
-				string text = (_artistSongSortState.EqualsOption(ArtistSongSortOption.Hot) ? "按热度" : "按发布时间");
-				artistSongsSortMenuItem.Text = "排序（" + text + "）";
+				string text = (_artistSongSortState.EqualsOption(ArtistSongSortOption.Hot) ? L.T("By popularity") : L.T("Release date"));
+				artistSongsSortMenuItem.Text = L.F($"Sort ({text})");
 			}
 		}
 	}
@@ -2019,8 +2023,8 @@ public partial class MainForm
 			SetMenuItemCheckedState(artistAlbumsSortOldestMenuItem, _artistAlbumSortState.EqualsOption(ArtistAlbumSortOption.Oldest));
 			if (artistAlbumsSortMenuItem != null)
 			{
-				string text = (_artistAlbumSortState.EqualsOption(ArtistAlbumSortOption.Latest) ? "按最新" : "按最早");
-				artistAlbumsSortMenuItem.Text = "排序（" + text + "）";
+				string text = (_artistAlbumSortState.EqualsOption(ArtistAlbumSortOption.Latest) ? L.T("Newest first") : L.T("Oldest first"));
+				artistAlbumsSortMenuItem.Text = L.F($"Sort ({text})");
 			}
 		}
 	}
@@ -2034,18 +2038,6 @@ public partial class MainForm
 		}
 	}
 
-	private static void ClearMenuItemCheckedState(ToolStripMenuItem? menuItem)
-	{
-		if (menuItem == null)
-		{
-			return;
-		}
-
-		menuItem.CheckOnClick = false;
-		menuItem.Checked = false;
-		menuItem.CheckState = CheckState.Unchecked;
-		menuItem.AccessibleRole = AccessibleRole.MenuItem;
-	}
 	private MenuContextSnapshot BuildMenuContextSnapshot(bool isCurrentPlayingRequest)
 	{
 		string text = _currentViewSource ?? string.Empty;
@@ -2225,6 +2217,7 @@ public partial class MainForm
 
 	private void ResetSongContextMenuState()
 	{
+		ConfigureSimilarMenu(null);
 		subscribePlaylistMenuItem.Visible = false;
 		unsubscribePlaylistMenuItem.Visible = false;
 		deletePlaylistMenuItem.Visible = false;
@@ -2263,12 +2256,12 @@ public partial class MainForm
 		}
 		downloadSongMenuItem.Visible = false;
 		downloadSongMenuItem.Tag = null;
-		downloadSongMenuItem.Text = "下载歌曲(&D)";
+		downloadSongMenuItem.Text = L.T("&Download song");
 		downloadPlaylistMenuItem.Visible = false;
 		downloadAlbumMenuItem.Visible = false;
 		batchDownloadMenuItem.Visible = false;
 		downloadCategoryMenuItem.Visible = false;
-		downloadCategoryMenuItem.Text = "下载分类(&D)...";
+		downloadCategoryMenuItem.Text = L.T("&Download category…");
 		batchDownloadPlaylistsMenuItem.Visible = false;
 		downloadPodcastMenuItem.Visible = false;
 		downloadPodcastMenuItem.Tag = null;
@@ -2279,7 +2272,7 @@ public partial class MainForm
 			lyricsLanguageMenuItem.Visible = false;
 			lyricsLanguageMenuItem.Tag = null;
 			lyricsLanguageMenuItem.DropDownItems.Clear();
-			lyricsLanguageMenuItem.Text = "歌词翻译";
+			lyricsLanguageMenuItem.Text = L.T("Lyric translation");
 		}
 		cloudMenuSeparator.Visible = false;
 		uploadToCloudMenuItem.Visible = false;
@@ -2297,14 +2290,14 @@ public partial class MainForm
 		{
 			viewSongArtistMenuItem.Visible = false;
 			viewSongArtistMenuItem.Tag = null;
-			viewSongArtistMenuItem.Text = "歌手(&A)";
+			viewSongArtistMenuItem.Text = L.T("&Artist");
 			viewSongArtistMenuItem.DropDownItems.Clear();
 		}
 		if (viewSongAlbumMenuItem != null)
 		{
 			viewSongAlbumMenuItem.Visible = false;
 			viewSongAlbumMenuItem.Tag = null;
-			viewSongAlbumMenuItem.Text = "专辑(&B)";
+			viewSongAlbumMenuItem.Text = L.T("Al&bum");
 			viewSongAlbumMenuItem.DropDownItems.Clear();
 		}
 		if (viewPodcastMenuItem != null)
@@ -2314,8 +2307,8 @@ public partial class MainForm
 		}
 		shareSongMenuItem.Visible = false;
 		shareSongMenuItem.Tag = null;
-		shareSongWebMenuItem.Text = "复制歌曲网页链接(&W)";
-		shareSongDirectMenuItem.Text = "复制歌曲直链(&D)";
+		shareSongWebMenuItem.Text = L.T("Copy song &web link");
+		shareSongDirectMenuItem.Text = L.T("Copy &direct song link");
 		shareSongWebMenuItem.Tag = null;
 		shareSongDirectMenuItem.Tag = null;
 		shareSongOpenWebMenuItem.Tag = null;
@@ -2398,7 +2391,7 @@ public partial class MainForm
 		{
 			return;
 		}
-		downloadCategoryMenuItem.Text = "下载歌单(&D)...";
+		downloadCategoryMenuItem.Text = L.T("&Download playlist…");
 		PlaylistInfo playlistInfo = _userLikedPlaylist;
 		if (playlistInfo == null || string.IsNullOrWhiteSpace(playlistInfo.Id))
 		{
@@ -2408,7 +2401,7 @@ public partial class MainForm
 				playlistInfo = new PlaylistInfo
 				{
 					Id = currentUserId.ToString(CultureInfo.InvariantCulture),
-					Name = "喜欢的音乐"
+					Name = L.T("Liked songs")
 				};
 			}
 			else
@@ -2421,7 +2414,7 @@ public partial class MainForm
 		sharePlaylistCopyWebMenuItem.Tag = playlistInfo;
 		sharePlaylistOpenWebMenuItem.Tag = playlistInfo;
 		showViewSection = true;
-		contextCommentTarget = new CommentTarget(playlistInfo.Id, CommentType.Playlist, string.IsNullOrWhiteSpace(playlistInfo.Name) ? "喜欢的音乐" : playlistInfo.Name, playlistInfo.Creator);
+		contextCommentTarget = new CommentTarget(playlistInfo.Id, CommentType.Playlist, string.IsNullOrWhiteSpace(playlistInfo.Name) ? L.T("Liked songs") : playlistInfo.Name, playlistInfo.Creator);
 	}
 
 	private void ApplyViewContextFlags(MenuContextSnapshot snapshot, ref bool showViewSection)
@@ -2468,7 +2461,7 @@ public partial class MainForm
 			showViewSection = true;
 			if (!string.IsNullOrWhiteSpace(playlist.Id))
 			{
-				contextCommentTarget = new CommentTarget(playlist.Id, CommentType.Playlist, string.IsNullOrWhiteSpace(playlist.Name) ? "歌单" : playlist.Name, playlist.Creator);
+				contextCommentTarget = new CommentTarget(playlist.Id, CommentType.Playlist, string.IsNullOrWhiteSpace(playlist.Name) ? L.T("Playlist") : playlist.Name, playlist.Creator);
 			}
 		}
 	}
@@ -2476,7 +2469,7 @@ public partial class MainForm
 	private void ConfigureAlbumMenu(MenuContextSnapshot snapshot, bool isLoggedIn, ref bool showViewSection, ref CommentTarget? contextCommentTarget)
 	{
 		unsubscribeAlbumMenuItem.Text = string.Equals(snapshot.ViewSource, "recent_albums", StringComparison.OrdinalIgnoreCase)
-			? "取消收藏专辑(&U)" : "取消收藏专辑(&R)";
+			? L.T("Remove from saved albums (&U)") : L.T("&Remove from saved albums");
 		AlbumInfo album = snapshot.Album;
 		if (album != null)
 		{
@@ -2506,7 +2499,7 @@ public partial class MainForm
 			showViewSection = true;
 			if (!string.IsNullOrWhiteSpace(album.Id))
 			{
-				contextCommentTarget = new CommentTarget(album.Id, CommentType.Album, string.IsNullOrWhiteSpace(album.Name) ? "专辑" : album.Name, album.Artist);
+				contextCommentTarget = new CommentTarget(album.Id, CommentType.Album, string.IsNullOrWhiteSpace(album.Name) ? L.T("Album") : album.Name, album.Artist);
 			}
 		}
 	}
@@ -2529,7 +2522,7 @@ public partial class MainForm
 	{
 		if (artists == null || artists.Count == 0)
 		{
-			return "未知歌手";
+			return L.T("Unknown artist");
 		}
 		List<string> list = (from artist in artists
 			select (artist?.Name ?? string.Empty).Trim() into name
@@ -2537,7 +2530,7 @@ public partial class MainForm
 			select name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 		if (list.Count == 0)
 		{
-			return "未知歌手";
+			return L.T("Unknown artist");
 		}
 		return string.Join("/", list);
 	}
@@ -2558,10 +2551,10 @@ public partial class MainForm
 			viewSongArtistMenuItem.Tag = null;
 			return false;
 		}
-		viewSongArtistMenuItem.Text = "歌手：" + BuildArtistSummaryText(list);
+		viewSongArtistMenuItem.Text = L.F($"Artist: {BuildArtistSummaryText(list)}");
 		foreach (ArtistInfo item in list)
 		{
-			string text = (string.IsNullOrWhiteSpace(item.Name) ? ("歌手 " + item.Id) : item.Name.Trim());
+			string text = (string.IsNullOrWhiteSpace(item.Name) ? (L.F($"Artist {item.Id}")) : item.Name.Trim());
 			ArtistInfo artistInfo = new ArtistInfo
 			{
 				Id = item.Id,
@@ -2570,14 +2563,14 @@ public partial class MainForm
 			};
 			ToolStripMenuItem toolStripMenuItem = new ToolStripMenuItem(text);
 			toolStripMenuItem.Tag = artistInfo;
-			ToolStripMenuItem toolStripMenuItem2 = new ToolStripMenuItem("查看歌手");
+			ToolStripMenuItem toolStripMenuItem2 = new ToolStripMenuItem(L.T("View artist"));
 			toolStripMenuItem2.Tag = artistInfo;
 			toolStripMenuItem2.Click += viewSongArtistMenuItem_Click;
 			toolStripMenuItem.DropDownItems.Add(toolStripMenuItem2);
 			if (allowSubscribe)
 			{
 				bool flag = IsArtistSubscribed(artistInfo);
-				ToolStripMenuItem toolStripMenuItem3 = new ToolStripMenuItem(flag ? "收藏歌手（已收藏）" : "收藏歌手");
+				ToolStripMenuItem toolStripMenuItem3 = new ToolStripMenuItem(flag ? L.T("Artist already followed") : L.T("Follow artist"));
 				toolStripMenuItem3.Tag = artistInfo;
 				toolStripMenuItem3.Enabled = !flag;
 				toolStripMenuItem3.Click += subscribeSongArtistMenuItem_Click;
@@ -2614,12 +2607,12 @@ public partial class MainForm
 		}
 		if (string.IsNullOrWhiteSpace(text))
 		{
-			text = "未知专辑";
+			text = L.T("Unknown album");
 		}
-		viewSongAlbumMenuItem.Text = "专辑：" + text;
+		viewSongAlbumMenuItem.Text = L.F($"Album: {text}");
 		if (songInfo != null || (albumInfo != null && !string.IsNullOrWhiteSpace(albumInfo.Id)))
 		{
-			ToolStripMenuItem toolStripMenuItem = new ToolStripMenuItem("查看专辑");
+			ToolStripMenuItem toolStripMenuItem = new ToolStripMenuItem(L.T("View album"));
 			toolStripMenuItem.Tag = ((albumInfo != null && !string.IsNullOrWhiteSpace(albumInfo.Id)) ? ((object)albumInfo) : songInfo);
 			toolStripMenuItem.Click += viewSongAlbumMenuItem_Click;
 			viewSongAlbumMenuItem.DropDownItems.Add(toolStripMenuItem);
@@ -2630,7 +2623,7 @@ public partial class MainForm
 			if (obj != null)
 			{
 				bool flag = albumInfo != null && !string.IsNullOrWhiteSpace(albumInfo.Id) && IsAlbumSubscribed(albumInfo);
-				ToolStripMenuItem toolStripMenuItem2 = new ToolStripMenuItem(flag ? "收藏专辑（已收藏）" : "收藏专辑");
+				ToolStripMenuItem toolStripMenuItem2 = new ToolStripMenuItem(flag ? L.T("Album already saved") : L.T("Save album"));
 				toolStripMenuItem2.Tag = obj;
 				toolStripMenuItem2.Enabled = !flag;
 				toolStripMenuItem2.Click += subscribeSongAlbumMenuItem_Click;
@@ -2676,9 +2669,10 @@ public partial class MainForm
 			songInfo = EnsurePodcastEpisodeSong(effectiveEpisode);
 		}
 		insertPlayMenuItem.Tag = songInfo;
+		ConfigureSimilarMenu(isPodcastEpisodeContext ? null : songInfo);
 		if (songInfo != null && !string.IsNullOrWhiteSpace(songInfo.Id) && !songInfo.IsCloudSong && !isPodcastEpisodeContext)
 		{
-			contextCommentTarget = new CommentTarget(songInfo.Id, CommentType.Song, string.IsNullOrWhiteSpace(songInfo.Name) ? "歌曲" : songInfo.Name, songInfo.Artist);
+			contextCommentTarget = new CommentTarget(songInfo.Id, CommentType.Song, string.IsNullOrWhiteSpace(songInfo.Name) ? L.T("Song") : songInfo.Name, songInfo.Artist);
 		}
 		bool flag = !isPodcastEpisodeContext && CanSongUseLibraryFeatures(songInfo);
 		AlbumInfo albumInfo = ((!isPodcastEpisodeContext) ? TryCreateAlbumInfoFromSong(songInfo) : null);
@@ -2739,11 +2733,11 @@ public partial class MainForm
 			{
 				removeFromPlaylistMenuItem.Visible = false;
 				removeFromPlaylistMenuItem.Tag = null;
-				removeFromPlaylistMenuItem.Text = "从歌单中移除(&R)";
+				removeFromPlaylistMenuItem.Text = L.T("&Remove from playlist");
 			}
 			else
 			{
-				removeFromPlaylistMenuItem.Text = "从歌单中移除(&R)";
+				removeFromPlaylistMenuItem.Text = L.T("&Remove from playlist");
 				removeFromPlaylistMenuItem.Visible = flag && !isCloudView && (flag3 || CanRemovePlaylistSong(snapshot.ViewSource));
 				removeFromPlaylistMenuItem.Tag = (removeFromPlaylistMenuItem.Visible ? songInfo : null);
 			}
@@ -2756,7 +2750,7 @@ public partial class MainForm
 			deleteRecentPlayMenuItem.Visible = false;
 			addToPlaylistMenuItem.Visible = false;
 			removeFromPlaylistMenuItem.Visible = false;
-			removeFromPlaylistMenuItem.Text = "从歌单中移除(&R)";
+			removeFromPlaylistMenuItem.Text = L.T("&Remove from playlist");
 			likeSongMenuItem.Tag = null;
 			unlikeSongMenuItem.Tag = null;
 			dislikeSongMenuItem.Tag = null;
@@ -2768,9 +2762,9 @@ public partial class MainForm
 		downloadSongMenuItem.Visible = !flag8;
 		downloadSongMenuItem.Tag = songInfo;
 		bool reserveDislikeMnemonic = isLoggedIn && flag;
-		downloadSongMenuItem.Text = isPodcastEpisodeContext ? "下载声音(&D)" : reserveDislikeMnemonic ? "下载歌曲(&W)" : "下载歌曲(&D)";
-		downloadLyricsMenuItem.Text = reserveDislikeMnemonic ? "下载歌词(&Y)" : "下载歌词(&D)";
-		deleteFromCloudMenuItem.Text = "从云盘删除(&R)";
+		downloadSongMenuItem.Text = isPodcastEpisodeContext ? L.T("&Download audio") : reserveDislikeMnemonic ? L.T("Do&wnload song") : L.T("&Download song");
+		downloadLyricsMenuItem.Text = reserveDislikeMnemonic ? L.T("Download l&yrics") : L.T("&Download lyrics");
+		deleteFromCloudMenuItem.Text = L.T("&Remove from cloud drive");
 		bool flag9 = !flag8 && !isPodcastEpisodeContext;
 		ConfigureLyricsLanguageMenuForSong(songInfo, flag9);
 		batchDownloadMenuItem.Visible = !flag8 && !snapshot.IsCurrentPlayback;
@@ -2795,8 +2789,8 @@ public partial class MainForm
 			shareSongDirectMenuItem.Tag = songInfo;
 			shareSongOpenWebMenuItem.Tag = songInfo;
 			bool flag13 = songInfo != null && songInfo.IsCloudSong;
-			shareSongWebMenuItem.Text = (flag13 ? "复制音乐网页链接(&W)" : "复制歌曲网页链接(&W)");
-			shareSongDirectMenuItem.Text = (flag13 ? "复制音乐直链(&D)" : "复制歌曲直链(&D)");
+			shareSongWebMenuItem.Text = (flag13 ? L.T("Copy music &web link") : L.T("Copy song &web link"));
+			shareSongDirectMenuItem.Text = (flag13 ? L.T("Copy &direct music link") : L.T("Copy &direct song link"));
 		}
 		else
 		{

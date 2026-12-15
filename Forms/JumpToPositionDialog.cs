@@ -1,5 +1,5 @@
 using System;
-using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using YTPlayer.Utils;
 using MessageBox = YTPlayer.MessageBox;
@@ -55,7 +55,7 @@ namespace YTPlayer.Forms
             this.lblInstruction.Name = "lblInstruction";
             this.lblInstruction.Size = new System.Drawing.Size(300, 13);
             this.lblInstruction.TabIndex = 0;
-            this.lblInstruction.Text = "输入跳转位置 (格式: HH:MM:SS, MM:SS, SS 或 XX%)";
+            this.lblInstruction.Text = L.T("Enter HH:MM:SS, MM:SS, seconds or a percentage");
 
             //
             // lblCurrentPosition
@@ -65,7 +65,7 @@ namespace YTPlayer.Forms
             this.lblCurrentPosition.Name = "lblCurrentPosition";
             this.lblCurrentPosition.Size = new System.Drawing.Size(200, 13);
             this.lblCurrentPosition.TabIndex = 1;
-            this.lblCurrentPosition.Text = "当前位置: 00:00 / 00:00";
+            this.lblCurrentPosition.Text = L.T("Current position: 00:00 / 00:00");
 
             //
             // txtPosition
@@ -83,7 +83,7 @@ namespace YTPlayer.Forms
             this.btnJump.Name = "btnJump";
             this.btnJump.Size = new System.Drawing.Size(85, 30);
             this.btnJump.TabIndex = 3;
-            this.btnJump.Text = "跳转(&J)";
+            this.btnJump.Text = L.T("&Jump");
             this.btnJump.UseVisualStyleBackColor = true;
             this.btnJump.Click += new EventHandler(this.btnJump_Click);
 
@@ -95,7 +95,7 @@ namespace YTPlayer.Forms
             this.btnCancel.Name = "btnCancel";
             this.btnCancel.Size = new System.Drawing.Size(85, 30);
             this.btnCancel.TabIndex = 4;
-            this.btnCancel.Text = "取消(&C)";
+            this.btnCancel.Text = L.T("&Cancel");
             this.btnCancel.UseVisualStyleBackColor = true;
 
             //
@@ -116,7 +116,7 @@ namespace YTPlayer.Forms
             this.MinimizeBox = false;
             this.Name = "JumpToPositionDialog";
             this.StartPosition = FormStartPosition.CenterParent;
-            this.Text = "跳转到位置";
+            this.Text = L.T("Jump to time");
             this.ResumeLayout(false);
             this.PerformLayout();
         }
@@ -126,7 +126,7 @@ namespace YTPlayer.Forms
             // 显示当前位置
             string currentTime = FormatTime(_currentPosition);
             string durationTime = FormatTime(_duration);
-            lblCurrentPosition.Text = $"当前位置: {currentTime} / {durationTime}";
+            lblCurrentPosition.Text = L.F($"Current position: {currentTime} / {durationTime}");
 
             // 预填充当前位置并选中
             txtPosition.Text = currentTime;
@@ -150,7 +150,7 @@ namespace YTPlayer.Forms
 
             if (string.IsNullOrEmpty(input))
             {
-                MessageBox.Show("请输入跳转位置", "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(L.T("Enter a time or percentage."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 txtPosition.Focus();
                 return;
             }
@@ -161,8 +161,8 @@ namespace YTPlayer.Forms
             if (targetSeconds == null)
             {
                 MessageBox.Show(
-                    "无效的输入格式\n\n支持的格式:\n• 时间: HH:MM:SS, MM:SS 或 SS\n• 百分比: XX%",
-                    "错误",
+                    L.T("Enter a valid time or percentage.\n\n• Hours, minutes and seconds (1:02:30)\n• Minutes and seconds (2:30) or seconds alone (30)\n• Percentage (50%)"),
+                    L.T("Error"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
                 txtPosition.SelectAll();
@@ -174,10 +174,10 @@ namespace YTPlayer.Forms
             if (targetSeconds.Value < 0 || targetSeconds.Value > _duration)
             {
                 string msg = targetSeconds.Value < 0
-                    ? "跳转位置不能为负数"
-                    : $"跳转位置超出歌曲长度 ({FormatTime(_duration)})";
+                    ? L.T("The position cannot be negative.")
+                    : L.F($"The position exceeds the track length ({FormatTime(_duration)}).");
 
-                MessageBox.Show(msg, "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(msg, L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 txtPosition.SelectAll();
                 txtPosition.Focus();
                 return;

@@ -9,68 +9,70 @@ namespace YTPlayer.Models
     {
         public string Mode { get; }
         public string? SubMode { get; }
-        public string Name { get; }
-        public string? Group { get; }
+        private readonly Func<string> _name;
+        private readonly Func<string>? _group;
+        public string Name => _name();
+        public string? Group => _group?.Invoke();
         public string Key => SubMode == null ? Mode : Mode + ":" + SubMode;
 
-        private PersonalFmMode(string mode, string? subMode, string name, string? group = null)
+        private PersonalFmMode(string mode, string? subMode, Func<string> name, Func<string>? group = null)
         {
             Mode = mode;
             SubMode = subMode;
-            Name = name;
-            Group = group;
+            _name = name;
+            _group = group;
         }
 
         // Source: api-enhanced/module/personal_fm_mode.js and its mode documentation.
         // Keep these tokens verbatim, including ORIGINAL_MUSICIAL and FRANCH.
         public static IReadOnlyList<PersonalFmMode> All { get; } = Array.AsReadOnly(new[]
         {
-            new PersonalFmMode("DEFAULT", null, "默认模式"),
-            new PersonalFmMode("FAMILIAR", null, "熟悉模式"),
-            new PersonalFmMode("EXPLORE", null, "探索模式"),
-            new PersonalFmMode("PUZZLE_MODE_RCMD", null, "拼图模式"),
-            new PersonalFmMode("SCENE_RCMD", "EXERCISE", "运动", "场景与心情"),
-            new PersonalFmMode("SCENE_RCMD", "FOCUS", "专注", "场景与心情"),
-            new PersonalFmMode("SCENE_RCMD", "NIGHT_EMO", "伤感", "场景与心情"),
-            new PersonalFmMode("SCENE_RCMD", "SLEEP_HELP", "助眠", "场景与心情"),
-            new PersonalFmMode("SCENE_RCMD", "RELAX", "放松", "场景与心情"),
-            new PersonalFmMode("SCENE_RCMD", "CHEERFUL", "欢快", "场景与心情"),
-            new PersonalFmMode("SCENE_RCMD", "LYRICAL", "抒情", "场景与心情"),
-            new PersonalFmMode("SCENE_RCMD", "CURE", "治愈", "场景与心情"),
-            new PersonalFmMode("SCENE_RCMD", "SWEET", "情歌", "场景与心情"),
-            new PersonalFmMode("SCENE_RCMD", "RHYTHM_BLUES", "R&B", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "RAINY", "雨天", "场景与心情"),
-            new PersonalFmMode("SCENE_RCMD", "GAMES", "游戏", "场景与心情"),
-            new PersonalFmMode("SCENE_RCMD", "RAP", "说唱", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "K_POP", "K-Pop", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "ORIGINAL_MUSICIAL", "宝藏原创", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "ELECTRONIC", "电音", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "COMMUTE", "出行", "场景与心情"),
-            new PersonalFmMode("SCENE_RCMD", "TAKE_SHOWER", "洗澡", "场景与心情"),
-            new PersonalFmMode("SCENE_RCMD", "COFFEE_SHOP", "咖啡馆", "场景与心情"),
-            new PersonalFmMode("SCENE_RCMD", "ROCK", "摇滚", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "INSPIRATIONAL", "励志", "场景与心情"),
-            new PersonalFmMode("SCENE_RCMD", "CHINESE", "华语", "语言与地区"),
-            new PersonalFmMode("SCENE_RCMD", "ENGLISH", "欧美", "语言与地区"),
-            new PersonalFmMode("SCENE_RCMD", "YUEYU", "粤语", "语言与地区"),
-            new PersonalFmMode("SCENE_RCMD", "MANYAO", "慢摇DJ", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "JINGDIAN", "经典", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "LIGHT", "轻音乐", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "GUOFENG", "国风", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "FOLK", "民谣", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "ACG", "二次元", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "GUDIAN", "古典", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "JAZZ", "爵士", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "JAPANESE", "日语", "语言与地区"),
-            new PersonalFmMode("SCENE_RCMD", "GLOBAL", "全球", "语言与地区"),
-            new PersonalFmMode("SCENE_RCMD", "FRANCH", "法语", "语言与地区"),
-            new PersonalFmMode("SCENE_RCMD", "BLUE", "蓝调", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "DANCE", "舞蹈", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "LATIN", "拉丁", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "PUNK", "放克", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "COUNTRY", "乡村乐", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "MUSICAL", "音乐剧", "曲风与主题"),
-            new PersonalFmMode("SCENE_RCMD", "YINGSHI", "影视", "曲风与主题"),
+            new PersonalFmMode("DEFAULT", null, () => L.T("Default")),
+            new PersonalFmMode("FAMILIAR", null, () => L.T("Familiar")),
+            new PersonalFmMode("EXPLORE", null, () => L.T("Explore")),
+            new PersonalFmMode("PUZZLE_MODE_RCMD", null, () => L.T("Puzzle")),
+            new PersonalFmMode("SCENE_RCMD", "EXERCISE", () => L.T("Exercise"), () => L.T("Activities and moods")),
+            new PersonalFmMode("SCENE_RCMD", "FOCUS", () => L.T("Focus"), () => L.T("Activities and moods")),
+            new PersonalFmMode("SCENE_RCMD", "NIGHT_EMO", () => L.T("Melancholy"), () => L.T("Activities and moods")),
+            new PersonalFmMode("SCENE_RCMD", "SLEEP_HELP", () => L.T("Sleep"), () => L.T("Activities and moods")),
+            new PersonalFmMode("SCENE_RCMD", "RELAX", () => L.T("Relax"), () => L.T("Activities and moods")),
+            new PersonalFmMode("SCENE_RCMD", "CHEERFUL", () => L.T("Cheerful"), () => L.T("Activities and moods")),
+            new PersonalFmMode("SCENE_RCMD", "LYRICAL", () => L.T("Lyrical"), () => L.T("Activities and moods")),
+            new PersonalFmMode("SCENE_RCMD", "CURE", () => L.T("Relaxation"), () => L.T("Activities and moods")),
+            new PersonalFmMode("SCENE_RCMD", "SWEET", () => L.T("Love songs"), () => L.T("Activities and moods")),
+            new PersonalFmMode("SCENE_RCMD", "RHYTHM_BLUES", () => "R&B", () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "RAINY", () => L.T("Rainy day"), () => L.T("Activities and moods")),
+            new PersonalFmMode("SCENE_RCMD", "GAMES", () => L.T("Gaming"), () => L.T("Activities and moods")),
+            new PersonalFmMode("SCENE_RCMD", "RAP", () => L.T("Rap"), () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "K_POP", () => "K-Pop", () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "ORIGINAL_MUSICIAL", () => L.T("Hidden gems"), () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "ELECTRONIC", () => L.T("Electronic dance"), () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "COMMUTE", () => L.T("Travel"), () => L.T("Activities and moods")),
+            new PersonalFmMode("SCENE_RCMD", "TAKE_SHOWER", () => L.T("Shower"), () => L.T("Activities and moods")),
+            new PersonalFmMode("SCENE_RCMD", "COFFEE_SHOP", () => L.T("Café"), () => L.T("Activities and moods")),
+            new PersonalFmMode("SCENE_RCMD", "ROCK", () => L.T("Rock"), () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "INSPIRATIONAL", () => L.T("Motivation"), () => L.T("Activities and moods")),
+            new PersonalFmMode("SCENE_RCMD", "CHINESE", () => L.T("Chinese", "music category"), () => L.T("Languages and regions")),
+            new PersonalFmMode("SCENE_RCMD", "ENGLISH", () => L.T("Western"), () => L.T("Languages and regions")),
+            new PersonalFmMode("SCENE_RCMD", "YUEYU", () => L.T("Cantonese"), () => L.T("Languages and regions")),
+            new PersonalFmMode("SCENE_RCMD", "MANYAO", () => L.T("Slow dance DJ"), () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "JINGDIAN", () => L.T("Classics"), () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "LIGHT", () => L.T("Easy listening"), () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "GUOFENG", () => L.T("Chinese style"), () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "FOLK", () => L.T("Folk"), () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "ACG", () => L.T("Anime and games"), () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "GUDIAN", () => L.T("Classical"), () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "JAZZ", () => L.T("Jazz"), () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "JAPANESE", () => L.T("Japanese", "Personal FM"), () => L.T("Languages and regions")),
+            new PersonalFmMode("SCENE_RCMD", "GLOBAL", () => L.T("Global"), () => L.T("Languages and regions")),
+            new PersonalFmMode("SCENE_RCMD", "FRANCH", () => L.T("French"), () => L.T("Languages and regions")),
+            new PersonalFmMode("SCENE_RCMD", "BLUE", () => L.T("Blues"), () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "DANCE", () => L.T("Dance"), () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "LATIN", () => L.T("Latin"), () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "PUNK", () => L.T("Funk"), () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "COUNTRY", () => L.T("Country"), () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "MUSICAL", () => L.T("Musicals"), () => L.T("Genres and themes")),
+            new PersonalFmMode("SCENE_RCMD", "YINGSHI", () => L.T("Film and TV"), () => L.T("Genres and themes")),
         });
 
         public static PersonalFmMode Default => All[0];

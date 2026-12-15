@@ -250,7 +250,7 @@ namespace YTPlayer
 
         private nint _nvdaStatusBarProxyHandle;
 
-        private string _statusBarAccessibleText = "就绪";
+        private string _statusBarAccessibleText = L.T("Ready");
 
         private const int NvdaStatusBarProxyHeight = 1;
 
@@ -627,10 +627,10 @@ namespace YTPlayer
                 targetIndex = Math.Max(0, Math.Min(targetIndex, checked(resultListView.Items.Count - 1)));
 
                 if (IsListSelectionAndFocusAt(targetIndex))
-
-                {
-
-                        return;
+        {
+            bool isNvda = IsNvdaRunningCached();
+            UpdateListViewItemAccessibilityProperties(resultListView.Items[targetIndex], isNvda, updateAccessibleObjectName: !isNvda);
+            return;
 
                 }
 
@@ -849,8 +849,8 @@ namespace YTPlayer
 
 
 	private void ResetListViewSelectionState()
-
-	{
+    {
+        ResetResultRowProperties();
 
 		if (resultListView != null)
 
@@ -902,13 +902,9 @@ namespace YTPlayer
 
                 targetIndex = ResolvePendingListFocusIndex(targetIndex);
 
-                if (!IsListSelectionAndFocusAt(targetIndex))
-
-                {
-
-                        EnsureListSelectionWithoutFocus(targetIndex);
-
-                }
+        // The placeholder can already be selected while keyboard focus is
+        // still on Search. Prime the full accessible row before transferring it.
+        EnsureListSelectionWithoutFocus(targetIndex);
 
                 if (resultListView.CanFocus && !resultListView.Focused)
 
@@ -1073,54 +1069,6 @@ namespace YTPlayer
 
 
 
-        private void TryAnnounceLoadingPlaceholderReplacement()
-
-        {
-
-                if (!_listLoadingPlaceholderActive || resultListView == null || resultListView.Items.Count == 0)
-
-                {
-
-                        return;
-
-                }
-
-                int focusedIndex = GetFocusedListViewIndex();
-
-                if (focusedIndex < 0 || focusedIndex >= resultListView.Items.Count)
-
-                {
-
-                        _listLoadingPlaceholderActive = false;
-
-                        return;
-
-                }
-
-                ListViewItem item = resultListView.Items[focusedIndex];
-
-                if (IsListViewLoadingPlaceholderItem(item))
-
-                {
-
-                        return;
-
-                }
-
-                _listLoadingPlaceholderActive = false;
-
-                if (resultListView.ContainsFocus)
-
-                {
-
-                        QueueFocusedListViewItemRefreshAnnouncement(focusedIndex);
-
-                }
-
-        }
-
-
-
         private Task EnsureListFocusedAfterUrlParseAsync(int fallbackIndex = 0)
 
         {
@@ -1177,28 +1125,6 @@ namespace YTPlayer
 
 
 
-        private bool IsZdsrRunningCached()
-
-        {
-
-                DateTime utcNow = DateTime.UtcNow;
-
-                if ((utcNow - _lastZdsrCheckAt).TotalMilliseconds >= ZdsrCheckIntervalMs)
-
-                {
-
-                        _isZdsrRunningCached = IsZdsrRunning();
-
-                        _lastZdsrCheckAt = utcNow;
-
-                }
-
-                return _isZdsrRunningCached;
-
-        }
-
-
-
 	private bool IsNarratorRunningCached()
 
 	{
@@ -1221,101 +1147,8 @@ namespace YTPlayer
 
 
 
-	private static bool IsNarratorRunning()
-
-	{
-
-		try
-
-		{
-
-			return Process.GetProcessesByName("Narrator").Length > 0;
-
-		}
-
-		catch
-
-		{
-
-			return false;
-
-		}
-
-	}
-
-
-
-        private static bool IsNvdaRunning()
-
-        {
-
-                try
-
-                {
-
-                        return Process.GetProcessesByName("nvda").Length > 0;
-
-                }
-
-                catch
-
-                {
-
-                        return false;
-
-                }
-
-        }
-
-
-
-        private static bool IsZdsrRunning()
-
-        {
-
-                try
-
-                {
-
-                        foreach (Process process in Process.GetProcesses())
-
-                        {
-
-                                string name = process.ProcessName ?? string.Empty;
-
-                                if (name.Length == 0)
-
-                                {
-
-                                        continue;
-
-                                }
-
-                                if (name.Equals("ZDSR", StringComparison.OrdinalIgnoreCase)
-
-                                        || name.StartsWith("ZDSR", StringComparison.OrdinalIgnoreCase))
-
-                                {
-
-                                        return true;
-
-                                }
-
-                        }
-
-                }
-
-                catch
-
-                {
-
-                }
-
-                return false;
-
-        }
-
-
+        private static bool IsNarratorRunning() => TtsHelper.IsReaderInCurrentSession("Narrator");
+        private static bool IsNvdaRunning() => TtsHelper.IsReaderInCurrentSession("nvda");
 
 	private bool ShouldUseCustomListViewSpeech()
 
@@ -1494,9 +1327,7 @@ namespace YTPlayer
 
 		int num = selectedListViewItemSafe?.Index ?? (-1);
 
-		int focusedListViewIndex = GetFocusedListViewIndex();
-
-		bool flag = focusedListViewIndex >= 0 && updatedSongs.ContainsKey(focusedListViewIndex);
+        var focusedBefore = CaptureFocusedResult();
 
 		bool flag2 = resultListView.Items.Count >= 1000;
 
@@ -1566,13 +1397,7 @@ namespace YTPlayer
 
 		}
 
-        if (flag)
-
-        {
-
-                QueueFocusedListViewItemRefreshAnnouncement(focusedListViewIndex);
-
-        }
+        FinishFocusedResultUpdate(focusedBefore);
 
         TryDispatchPendingPlaceholderPlayback(updatedSongs);
 
@@ -1580,391 +1405,19 @@ namespace YTPlayer
 
 
 
-	private void QueueFocusedListViewItemRefreshAnnouncement(int expectedIndex, bool interruptAnnouncement = true)
-
-	{
-
-		if (resultListView == null || expectedIndex < 0 || !resultListView.IsHandleCreated)
-
-		{
-
-			return;
-
-		}
-
-		if (MessageBox.IsThemedModalDialogActive)
-
-		{
-
-			return;
-
-		}
-
-		if (_focusedRefreshAnnouncementQueued && _pendingFocusedRefreshAnnouncementIndex == expectedIndex)
-
-		{
-
-#if DEBUG
-
-			DebugLogger.Log(DebugLogger.LogLevel.Info, "ListViewAccess", $"CoalesceFocusedRefresh index={expectedIndex}");
-
-#endif
-
-			return;
-
-		}
-
-		_focusedRefreshAnnouncementQueued = true;
-
-		_pendingFocusedRefreshAnnouncementIndex = expectedIndex;
-
-		BeginInvoke(delegate
-
-		{
-
-			try
-
-			{
-
-				if (resultListView == null || !resultListView.IsHandleCreated || !resultListView.ContainsFocus || MessageBox.IsThemedModalDialogActive)
-
-				{
-
-					return;
-
-				}
-
-				int focusedListViewIndex = GetFocusedListViewIndex();
-
-				if (focusedListViewIndex != expectedIndex || focusedListViewIndex < 0 || focusedListViewIndex >= resultListView.Items.Count)
-
-				{
-
-					return;
-
-				}
-
-				ListViewItem item = resultListView.Items[focusedListViewIndex];
-
-				bool isNvda = IsNvdaRunningCached();
-
-				bool isNarrator = IsNarratorRunningCached();
-
-				UpdateListViewItemAccessibilityProperties(item, isNvda, updateAccessibleObjectName: !isNvda);
-
-#if DEBUG
-
-				DebugLogger.Log(DebugLogger.LogLevel.Info, "ListViewAccess",
-
-					$"FocusedRefreshDispatch index={focusedListViewIndex} interrupt={interruptAnnouncement} both={isNvda && isNarrator}");
-
-#endif
-
-				AnnounceListViewItemAlert(item, interruptAnnouncement);
-
-				if (ShouldUseCustomListViewSpeech())
-
-				{
-
-					SpeakListViewSelectionIfNeeded(item, forceRepeat: true, interrupt: false);
-
-				}
-
-				else if (!isNvda && !isNarrator)
-
-				{
-
-					NotifyAccessibilityClients(resultListView, AccessibleEvents.NameChange, focusedListViewIndex);
-
-				}
-
-			}
-
-			finally
-
-			{
-
-				_focusedRefreshAnnouncementQueued = false;
-
-				_pendingFocusedRefreshAnnouncementIndex = -1;
-
-			}
-
-		});
-
-	}
-
-
-
-	private void AnnounceListViewItemAlert(ListViewItem item, bool interruptAnnouncement = true)
-
-	{
-
-		if (MessageBox.IsThemedModalDialogActive)
-
-		{
-
-			return;
-
-		}
-
-		if (item != null && _accessibilityAnnouncementLabel != null)
-
-		{
-
-			string text = ((item.SubItems.Count > 0) ? item.SubItems[0].Text : string.Empty);
-
-			if (string.IsNullOrWhiteSpace(text))
-
-			{
-
-				text = BuildListViewItemSpeech(item);
-
-			}
-
-			if (!string.IsNullOrWhiteSpace(text))
-
-			{
-
-#if DEBUG
-
-				DebugLogger.Log(DebugLogger.LogLevel.Info, "ListViewAccess",
-
-					$"FocusedRefreshLiveRegion interrupt={interruptAnnouncement} textLen={text.Length}");
-
-#endif
-
-				if (interruptAnnouncement)
-
-				{
-					bool nvdaRunning = IsNvdaRunningCached();
-					bool narratorRunning = IsNarratorRunningCached();
-					if (nvdaRunning || narratorRunning)
-					{
-						RaiseAccessibilityAnnouncementUiOnly(text, AutomationNotificationProcessing.ImportantMostRecent, AutomationLiveSetting.Assertive);
-					}
-					else
-					{
-						RaiseAccessibilityAnnouncement(text, preferInterrupt: true);
-					}
-
-				}
-
-				else
-
-				{
-
-					RaiseAccessibilityAnnouncementUiOnly(text, AutomationNotificationProcessing.CurrentThenMostRecent, AutomationLiveSetting.Polite);
-
-				}
-
-			}
-
-		}
-
-	}
-
-
-
-        private void RaiseAccessibilityAnnouncement(string text, bool preferInterrupt = false)
-
+        private void RaiseAccessibilityAnnouncementUiOnly(string text, AutomationNotificationProcessing processing)
         {
+            if (MessageBox.IsThemedModalDialogActive || _accessibilityAnnouncementLabel == null ||
+                _accessibilityAnnouncementLabel.IsDisposed || string.IsNullOrWhiteSpace(text)) return;
 
-                if (MessageBox.IsThemedModalDialogActive)
-
-                {
-
-                        return;
-
-                }
-
-                if (_accessibilityAnnouncementLabel == null)
-
-                {
-
-                        return;
-
-                }
-
-		string text2 = text.Trim();
-
-		if (string.IsNullOrWhiteSpace(text2))
-
-		{
-
-			return;
-
-		}
-
-		DateTime utcNow = DateTime.UtcNow;
-
-		if (string.Equals(_lastAnnouncementText, text2, StringComparison.Ordinal) && utcNow - _lastAnnouncementAt < AnnouncementRepeatCooldown)
-
-		{
-
-			return;
-
-		}
-
-		_lastAnnouncementText = text2;
-
-		_lastAnnouncementAt = utcNow;
-
-		Label accessibilityAnnouncementLabel = _accessibilityAnnouncementLabel;
-
-		if (accessibilityAnnouncementLabel.IsDisposed)
-
-		{
-
-			return;
-
-		}
-
-                accessibilityAnnouncementLabel.Text = text2;
-
-                accessibilityAnnouncementLabel.AccessibleName = text2;
-
-                accessibilityAnnouncementLabel.AccessibleDescription = text2;
-
-                TrySetLiveRegionSetting(accessibilityAnnouncementLabel, preferInterrupt ? AutomationLiveSetting.Assertive : AutomationLiveSetting.Polite);
-
-                try
-
-                {
-
-                        accessibilityAnnouncementLabel.AccessibilityObject.RaiseAutomationNotification(AutomationNotificationKind.Other, AutomationNotificationProcessing.ImportantMostRecent, text2);
-
-                }
-
-                catch
-
-                {
-
-                }
-
-                try
-
-                {
-
-                        NotifyAccessibilityClients(accessibilityAnnouncementLabel, AccessibleEvents.NameChange, -1);
-
-                        NotifyAccessibilityClients(accessibilityAnnouncementLabel, AccessibleEvents.ValueChange, -1);
-
-                }
-
-                catch
-
-                {
-
-                }
-
-                try
-
-                {
-
-                        RaiseControlWinEvent(accessibilityAnnouncementLabel, 32780u);
-
-                        RaiseControlWinEvent(accessibilityAnnouncementLabel, 32770u);
-
-                }
-
-                catch
-
-                {
-
-                }
-
-                if (preferInterrupt)
-
-                {
-
-                        TryRaiseLiveRegionChanged(accessibilityAnnouncementLabel);
-
-                }
-
+            string trimmed = text.Trim();
+            DateTime now = DateTime.UtcNow;
+            if (string.Equals(_lastAnnouncementText, trimmed, StringComparison.Ordinal) &&
+                now - _lastAnnouncementAt < AnnouncementRepeatCooldown) return;
+            _lastAnnouncementText = trimmed;
+            _lastAnnouncementAt = now;
+            AccessibilityAnnouncement.Raise(_accessibilityAnnouncementLabel, trimmed, processing);
         }
-
-
-
-        private void RaiseAccessibilityAnnouncementUiOnly(string text, AutomationNotificationProcessing processing, AutomationLiveSetting liveSetting)
-
-        {
-
-                if (MessageBox.IsThemedModalDialogActive)
-
-                {
-
-                        return;
-
-                }
-
-                if (_accessibilityAnnouncementLabel == null)
-
-                {
-
-                        return;
-
-                }
-
-                string trimmed = text?.Trim() ?? string.Empty;
-
-                if (string.IsNullOrWhiteSpace(trimmed))
-
-                {
-
-                        return;
-
-                }
-
-                DateTime utcNow = DateTime.UtcNow;
-
-                if (string.Equals(_lastAnnouncementText, trimmed, StringComparison.Ordinal) && utcNow - _lastAnnouncementAt < AnnouncementRepeatCooldown)
-
-                {
-
-                        return;
-
-                }
-
-                _lastAnnouncementText = trimmed;
-
-                _lastAnnouncementAt = utcNow;
-
-                Label accessibilityAnnouncementLabel = _accessibilityAnnouncementLabel;
-
-                if (accessibilityAnnouncementLabel.IsDisposed)
-
-                {
-
-                        return;
-
-                }
-
-                accessibilityAnnouncementLabel.Text = trimmed;
-
-                accessibilityAnnouncementLabel.AccessibleName = trimmed;
-
-                accessibilityAnnouncementLabel.AccessibleDescription = trimmed;
-
-                TrySetLiveRegionSetting(accessibilityAnnouncementLabel, liveSetting);
-
-                try
-
-                {
-
-                        accessibilityAnnouncementLabel.AccessibilityObject.RaiseAutomationNotification(AutomationNotificationKind.Other, processing, trimmed);
-
-                }
-
-                catch
-
-                {
-
-                }
-
-        }
-
-
 
         private bool SpeakNarratorAnnouncement(string text, bool interrupt)
 
@@ -2029,57 +1482,10 @@ namespace YTPlayer
 
 
         private void SpeakNarratorAnnouncementInternal(string text, bool interrupt)
-
         {
-
-                if (interrupt)
-
-                {
-
-                        bool narratorRunning = IsNarratorRunningCached();
-
-                        if (narratorRunning)
-
-                        {
-
-                                bool nvdaRunning = IsNvdaRunningCached();
-
-#if DEBUG
-
-                                DebugLogger.Log(DebugLogger.LogLevel.Info, "AccessibilitySpeech",
-
-                                        $"NarratorInterruptDispatch mode={(nvdaRunning ? "UiOnly" : "Full")} nvda={nvdaRunning}");
-
-#endif
-
-                                if (nvdaRunning)
-
-                                {
-
-                                        RaiseAccessibilityAnnouncementUiOnly(text, AutomationNotificationProcessing.ImportantMostRecent, AutomationLiveSetting.Assertive);
-
-                                }
-
-                                else
-
-                                {
-
-                                        RaiseAccessibilityAnnouncement(text, preferInterrupt: true);
-
-                                }
-
-                                return;
-
-                        }
-
-                        RaiseAccessibilityAnnouncementUiOnly(text, AutomationNotificationProcessing.ImportantMostRecent, AutomationLiveSetting.Assertive);
-
-                        return;
-
-                }
-
-                RaiseAccessibilityAnnouncementUiOnly(text, AutomationNotificationProcessing.CurrentThenMostRecent, AutomationLiveSetting.Polite);
-
+            RaiseAccessibilityAnnouncementUiOnly(text, interrupt
+                ? AutomationNotificationProcessing.ImportantMostRecent
+                : AutomationNotificationProcessing.CurrentThenMostRecent);
         }
 
         protected override void OnSizeChanged(EventArgs e)
@@ -2194,6 +1600,7 @@ namespace YTPlayer
 
                         PositionNvdaStatusBarProxy();
 
+                        NativeMethods.SendMessage(_nvdaStatusBarProxyHandle, NativeMethods.SB_SIMPLE, (nint)1, nint.Zero);
                         SetNvdaStatusBarProxyText(_statusBarAccessibleText);
 
                 }
@@ -2262,6 +1669,7 @@ namespace YTPlayer
 
                         {
 
+                                AccessibilityPropertyService.ClearItemProperties(_nvdaStatusBarProxyHandle, 0);
                                 NativeMethods.DestroyWindow(_nvdaStatusBarProxyHandle);
 
                         }
@@ -2285,92 +1693,28 @@ namespace YTPlayer
         }
 
         private void SetNvdaStatusBarProxyText(string text)
-
         {
-
-                if (_nvdaStatusBarProxyHandle == nint.Zero || !NativeMethods.IsWindow(_nvdaStatusBarProxyHandle))
-
-                {
-
-                        return;
-
-                }
-
-                try
-
-                {
-
-                        NativeMethods.SetWindowText(_nvdaStatusBarProxyHandle, text);
-
-                        NativeMethods.SendMessage(_nvdaStatusBarProxyHandle, NativeMethods.SB_SIMPLE, (nint)1, nint.Zero);
-
-                        NativeMethods.SendMessage(_nvdaStatusBarProxyHandle, NativeMethods.SB_SETTEXTW, (nint)NativeMethods.SB_SIMPLEID, text);
-
-                        NativeMethods.NotifyWinEvent(NativeMethods.EVENT_OBJECT_NAMECHANGE, _nvdaStatusBarProxyHandle, NativeMethods.OBJID_CLIENT, NativeMethods.CHILDID_SELF);
-
-                }
-
-                catch
-
-                {
-
-                }
-
+            nint proxy = _nvdaStatusBarProxyHandle;
+            if (proxy == nint.Zero || !NativeMethods.IsWindow(proxy)) return;
+            // An SB_SETTEXT, WM_SETTEXT or explicit NAMECHANGE on every update
+            // repeats the UIA announcement through the native status bar.
+            if (!AccessibilityPropertyService.TrySetStatusBarText(proxy, text))
+                NativeMethods.SendMessage(proxy, NativeMethods.SB_SETTEXTW, (nint)NativeMethods.SB_SIMPLEID, text);
         }
 
         private void UpdateNvdaStatusBarProxy(string text)
-
         {
-
-                _statusBarAccessibleText = string.IsNullOrWhiteSpace(text) ? "\u6682\u65E0\u5185\u5BB9" : text;
-
+            string next = string.IsNullOrWhiteSpace(text) ? L.T("No content") : text;
+            if (_nvdaStatusBarProxyHandle == nint.Zero || !NativeMethods.IsWindow(_nvdaStatusBarProxyHandle))
+            {
+                _statusBarAccessibleText = next;
                 EnsureNvdaStatusBarProxy();
-
-                try
-
-                {
-
-                        SetNvdaStatusBarProxyText(_statusBarAccessibleText);
-
-                }
-
-                catch
-
-                {
-
-                }
-
+                return;
+            }
+            if (_statusBarAccessibleText == next) return;
+            _statusBarAccessibleText = next;
+            SetNvdaStatusBarProxyText(next);
         }
-
-        private void AnnounceNvdaStatusBarProxy(string text)
-
-        {
-
-                UpdateNvdaStatusBarProxy(text);
-
-                try
-
-                {
-
-                        if (_nvdaStatusBarProxyHandle != nint.Zero && NativeMethods.IsWindow(_nvdaStatusBarProxyHandle))
-
-                        {
-
-                                NativeMethods.NotifyWinEvent(NativeMethods.EVENT_OBJECT_NAMECHANGE, _nvdaStatusBarProxyHandle, NativeMethods.OBJID_CLIENT, NativeMethods.CHILDID_SELF);
-
-                        }
-
-                }
-
-                catch
-
-                {
-
-                }
-
-        }
-
-
 
         private void UpdateStatusStripAccessibility(string message)
 
@@ -2392,7 +1736,7 @@ namespace YTPlayer
 
                         statusStrip1.AccessibleRole = AccessibleRole.StatusBar;
 
-                        string statusBarText = string.IsNullOrWhiteSpace(text) ? "\u6682\u65E0\u5185\u5BB9" : text;
+                        string statusBarText = string.IsNullOrWhiteSpace(text) ? L.T("No content") : text;
 
                         UpdateNvdaStatusBarProxy(statusBarText);
 
@@ -2400,7 +1744,7 @@ namespace YTPlayer
 
                         statusStrip1.AccessibleDescription = statusBarText;
 
-                        statusStrip1.Text = statusBarText;
+
 
                         if (toolStripStatusLabel1 != null)
 
@@ -2412,7 +1756,7 @@ namespace YTPlayer
 
                                 {
 
-                                        string spokenText = $"{text}，状态栏";
+                                        string spokenText = L.F($"{text}, status bar");
 
                                         toolStripStatusLabel1.Text = text;
 
@@ -2426,73 +1770,13 @@ namespace YTPlayer
 
                                 {
 
-                                        toolStripStatusLabel1.AccessibleName = "\u6682\u65E0\u5185\u5BB9";
+                                        toolStripStatusLabel1.AccessibleName = L.T("No content");
 
-                                        toolStripStatusLabel1.AccessibleDescription = "\u6682\u65E0\u5185\u5BB9";
+                                        toolStripStatusLabel1.AccessibleDescription = L.T("No content");
 
                                 }
 
                         }
-
-                }
-
-                catch
-
-                {
-
-                }
-
-        }
-
-
-
-        private void AnnounceStatusStripAccessibility(string message)
-
-        {
-
-                if (statusStrip1 == null || statusStrip1.IsDisposed)
-
-                {
-
-                        return;
-
-                }
-
-                string text = message?.Trim() ?? string.Empty;
-
-                if (string.IsNullOrWhiteSpace(text))
-
-                {
-
-                        return;
-
-                }
-
-                UpdateStatusStripAccessibility(text);
-
-                try
-
-                {
-
-                        NotifyAccessibilityClients(statusStrip1, AccessibleEvents.NameChange, -1);
-
-                        NotifyAccessibilityClients(statusStrip1, AccessibleEvents.ValueChange, -1);
-
-                }
-
-                catch
-
-                {
-
-                }
-
-                AnnounceNvdaStatusBarProxy(text);
-
-                try
-
-                {
-
-                        statusStrip1.AccessibilityObject.RaiseAutomationNotification(AutomationNotificationKind.Other, AutomationNotificationProcessing.ImportantMostRecent, text);
 
                 }
 
@@ -2597,7 +1881,7 @@ namespace YTPlayer
 
 		{
 
-			_accessibilityAnnouncementLabel = new AccessibilityAnnouncementLabel
+			_accessibilityAnnouncementLabel = new Label
 
 			{
 
@@ -2624,118 +1908,6 @@ namespace YTPlayer
 		}
 
 	}
-
-
-
-        private static void TrySetLiveRegionSetting(Control control, AutomationLiveSetting setting)
-
-        {
-
-                if (control == null)
-
-                {
-
-                        return;
-
-                }
-
-                try
-
-                {
-
-                        if (control.AccessibilityObject is IAutomationLiveRegion liveRegion)
-
-                        {
-
-                                liveRegion.LiveSetting = setting;
-
-                        }
-
-                }
-
-                catch
-
-                {
-
-                }
-
-        }
-
-
-
-        private static void TryRaiseLiveRegionChanged(Control control)
-
-        {
-
-                if (control == null)
-
-                {
-
-                        return;
-
-                }
-
-                try
-
-                {
-
-                        control.AccessibilityObject?.RaiseLiveRegionChanged();
-
-                }
-
-                catch
-
-                {
-
-                }
-
-        }
-
-
-
-        private sealed class AccessibilityAnnouncementLabel : Label
-
-        {
-
-                protected override AccessibleObject CreateAccessibilityInstance()
-
-                {
-
-                        return new AccessibilityAnnouncementLabelAccessibleObject(this);
-
-                }
-
-
-
-                private sealed class AccessibilityAnnouncementLabelAccessibleObject : Control.ControlAccessibleObject, IAutomationLiveRegion
-
-                {
-
-                        private AutomationLiveSetting _liveSetting = AutomationLiveSetting.Polite;
-
-
-
-                        public AccessibilityAnnouncementLabelAccessibleObject(Control owner) : base(owner)
-
-                        {
-
-                        }
-
-
-
-                        public AutomationLiveSetting LiveSetting
-
-                        {
-
-                                get => _liveSetting;
-
-                                set => _liveSetting = value;
-
-                        }
-
-                }
-
-        }
 
 
 
@@ -3277,7 +2449,7 @@ namespace YTPlayer
 
                 int? role = (setRole ? new int?(41) : ((int?)null));
 
-                bool shouldSetProperties = textChanged || setRole;
+                bool shouldSetProperties = textChanged || setRole || _annotatedRows.ContainsKey(item.Index);
 
                 try
 
@@ -3293,7 +2465,7 @@ namespace YTPlayer
 
 #endif
 
-                                AccessibilityPropertyService.TrySetListItemProperties(resultListView.Handle, item.Index, text, role);
+                                SetResultRowProperties(item.Index, text, role);
 
                                 RecordAccessibilitySetPropertyCall();
 
@@ -3321,7 +2493,9 @@ namespace YTPlayer
 
                         }
 
-                        if (updateAccessibleObjectName && textChanged)
+                        // A linear walk to the selected row defeats the burst limit on large lists.
+                // Their native column and MSAA properties already hold the full name.
+                if (updateAccessibleObjectName && textChanged && resultListView.Items.Count <= ListViewAccessibilityNameSyncItemLimit)
 
                         {
 
@@ -3833,52 +3007,6 @@ namespace YTPlayer
 
 
 
-        private void RaiseControlWinEvent(Control control, uint eventId)
-
-        {
-
-                if (control == null || !control.IsHandleCreated)
-
-                {
-
-                        return;
-
-                }
-
-                nint handle = control.Handle;
-
-                if (handle == IntPtr.Zero)
-
-                {
-
-                        return;
-
-                }
-
-                try
-
-                {
-
-                        NativeMethods.NotifyWinEvent(eventId, handle, -4, 0);
-
-                        RecordAccessibilityWinEventCall();
-
-                }
-
-                catch (Exception ex)
-
-                {
-
-                        TryCaptureDiagnosticsDumpOnAccessibilityError($"RaiseControlWinEvent event={eventId}", ex);
-
-                }
-
-        }
-
-
-
-
-
         private void ScheduleListViewSelectionAccessibilityUpdate()
 
         {
@@ -4338,8 +3466,9 @@ namespace YTPlayer
 
 
 	private void HandleListViewSelectionChanged()
-
-	{
+        {
+                if (_pendingFocusedResult != null && _pendingFocusedResult.Index != GetSelectedListViewIndex())
+                    CancelFocusedResultAnnouncement();
 
 		if (!base.Visible || !HasListViewSelection())
 
@@ -4603,7 +3732,7 @@ namespace YTPlayer
 
                 PrepareListViewHeaderPrefix(allowNvda: false);
 
-                if (IsZdsrRunningCached())
+                if (TtsHelper.IsZdsrActive())
 
                 {
 
@@ -4623,7 +3752,7 @@ namespace YTPlayer
 
                 PrepareListViewHeaderPrefix(allowNvda: false);
 
-                if (IsZdsrRunningCached())
+                if (TtsHelper.IsZdsrActive())
 
                 {
 
@@ -4675,7 +3804,7 @@ namespace YTPlayer
 
 			PrepareListViewHeaderPrefix(allowNvda: false);
 
-                        if (IsZdsrRunningCached())
+                        if (TtsHelper.IsZdsrActive())
 
                         {
 
@@ -5192,7 +4321,7 @@ namespace YTPlayer
 
                         int? role = (IsNvdaRunningCached() ? new int?(41) : ((int?)null));
 
-                        AccessibilityPropertyService.TrySetListItemProperties(resultListView.Handle, itemIndex, text, role);
+                        SetResultRowProperties(itemIndex, text, role);
 
                 }
 
@@ -5338,7 +4467,7 @@ namespace YTPlayer
 
                 }
 
-                bool isZdsr = IsZdsrRunningCached();
+                bool isZdsr = TtsHelper.IsZdsrActive();
 
                 bool isBoy = TtsHelper.IsBoyPcReaderActive();
 
@@ -5520,7 +4649,7 @@ namespace YTPlayer
 
 		{
 
-			return "列表内容";
+			return L.T("List contents");
 
 		}
 
@@ -5711,32 +4840,18 @@ namespace YTPlayer
 
 
         private static string BuildListViewItemSpeech(ListViewItem item)
-
         {
-
-                List<string> list = new List<string>();
-
-                for (int i = 1; i < item.SubItems.Count; i = checked(i + 1))
-
+                var columns = item.SubItems;
+                if (columns.Count < 2) return string.Empty;
+                var parts = new string[columns.Count - 1];
+                int count = 0;
+                for (int i = 1; i < columns.Count; i++)
                 {
-
-			string text = item.SubItems[i]?.Text?.Trim() ?? string.Empty;
-
-			if (!string.IsNullOrWhiteSpace(text))
-
-			{
-
-				list.Add(text);
-
-			}
-
+                        string text = columns[i].Text.Trim();
+                        if (text.Length != 0) parts[count++] = text;
                 }
-
-                return string.Join(", ", list);
-
+                return string.Join(", ", parts, 0, count);
         }
-
-
 
         private void AnnounceListViewHeaderNotification(string header, bool allowNvda)
 
@@ -5776,7 +4891,7 @@ namespace YTPlayer
 
                 }
 
-                RaiseAccessibilityAnnouncementUiOnly(header, AutomationNotificationProcessing.CurrentThenMostRecent, AutomationLiveSetting.Polite);
+                RaiseAccessibilityAnnouncementUiOnly(header, AutomationNotificationProcessing.CurrentThenMostRecent);
 
         }
 
@@ -5822,9 +4937,7 @@ namespace YTPlayer
 
                         : AutomationNotificationProcessing.CurrentThenMostRecent;
 
-                AutomationLiveSetting liveSetting = interrupt ? AutomationLiveSetting.Assertive : AutomationLiveSetting.Polite;
-
-                RaiseAccessibilityAnnouncementUiOnly(text, processing, liveSetting);
+                RaiseAccessibilityAnnouncementUiOnly(text, processing);
 
         }
 

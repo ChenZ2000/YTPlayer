@@ -46,7 +46,7 @@ namespace YTPlayer.Forms.Download
             this.lblInfo.Name = "lblInfo";
             this.lblInfo.Size = new System.Drawing.Size(189, 19);
             this.lblInfo.TabIndex = 0;
-            this.lblInfo.Text = "发现 0 个文件冲突：";
+            this.lblInfo.Text = L.T("File conflicts: 0");
             //
             // listView
             //
@@ -65,7 +65,7 @@ namespace YTPlayer.Forms.Download
             //
             // columnHeaderFileName
             //
-            this.columnHeaderFileName.Text = "文件名";
+            this.columnHeaderFileName.Text = L.T("Filename");
             this.columnHeaderFileName.Width = 500;
             //
             // btnSkip
@@ -75,7 +75,7 @@ namespace YTPlayer.Forms.Download
             this.btnSkip.Name = "btnSkip";
             this.btnSkip.Size = new System.Drawing.Size(90, 34);
             this.btnSkip.TabIndex = 2;
-            this.btnSkip.Text = "跳过";
+            this.btnSkip.Text = L.T("Skip");
             this.btnSkip.UseVisualStyleBackColor = true;
             this.btnSkip.Click += new System.EventHandler(this.BtnSkip_Click);
             //
@@ -86,7 +86,7 @@ namespace YTPlayer.Forms.Download
             this.btnOverwrite.Name = "btnOverwrite";
             this.btnOverwrite.Size = new System.Drawing.Size(90, 34);
             this.btnOverwrite.TabIndex = 3;
-            this.btnOverwrite.Text = "覆盖";
+            this.btnOverwrite.Text = L.T("Overwrite");
             this.btnOverwrite.UseVisualStyleBackColor = true;
             this.btnOverwrite.Click += new System.EventHandler(this.BtnOverwrite_Click);
             //
@@ -97,7 +97,7 @@ namespace YTPlayer.Forms.Download
             this.btnSkipAll.Name = "btnSkipAll";
             this.btnSkipAll.Size = new System.Drawing.Size(110, 34);
             this.btnSkipAll.TabIndex = 4;
-            this.btnSkipAll.Text = "全部跳过";
+            this.btnSkipAll.Text = L.T("Skip all");
             this.btnSkipAll.UseVisualStyleBackColor = true;
             this.btnSkipAll.Click += new System.EventHandler(this.BtnSkipAll_Click);
             //
@@ -108,7 +108,7 @@ namespace YTPlayer.Forms.Download
             this.btnOverwriteAll.Name = "btnOverwriteAll";
             this.btnOverwriteAll.Size = new System.Drawing.Size(110, 34);
             this.btnOverwriteAll.TabIndex = 5;
-            this.btnOverwriteAll.Text = "全部覆盖";
+            this.btnOverwriteAll.Text = L.T("Overwrite all");
             this.btnOverwriteAll.UseVisualStyleBackColor = true;
             this.btnOverwriteAll.Click += new System.EventHandler(this.BtnOverwriteAll_Click);
             //
@@ -119,7 +119,7 @@ namespace YTPlayer.Forms.Download
             this.btnCancel.Name = "btnCancel";
             this.btnCancel.Size = new System.Drawing.Size(90, 34);
             this.btnCancel.TabIndex = 6;
-            this.btnCancel.Text = "取消";
+            this.btnCancel.Text = L.T("Cancel");
             this.btnCancel.UseVisualStyleBackColor = true;
             this.btnCancel.Click += new System.EventHandler(this.BtnCancel_Click);
             //
@@ -141,7 +141,7 @@ namespace YTPlayer.Forms.Download
             this.Name = "DownloadConflictDialog";
             this.ShowIcon = false;
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
-            this.Text = "文件冲突";
+            this.Text = L.T("File conflicts");
             this.ResumeLayout(false);
             this.PerformLayout();
 

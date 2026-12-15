@@ -35,7 +35,6 @@ public partial class MainForm
 	private void DisplayPodcasts(List<PodcastRadioInfo> podcasts, bool showPagination = false, bool hasNextPage = false, int startIndex = 1, bool preserveSelection = false, string? viewSource = null, string? accessibleName = null, bool announceHeader = true, bool suppressFocus = false, bool allowSelection = true, bool includeNavigationRows = true)
 	{
 		MarkListViewLayoutDataChanged();
-		_listLoadingPlaceholderActive = false;
 		ConfigureListViewForPodcasts();
 		UpdateSequenceStartIndex(startIndex);
 		int num = -1;
@@ -54,7 +53,7 @@ public partial class MainForm
 		ApplyPodcastSubscriptionState(_currentPodcasts);
 		if (list.Count == 0)
 		{
-			ShowListRetryPlaceholderCore(viewSource, accessibleName, "播客列表", announceHeader, suppressFocus: IsSearchViewSource(viewSource));
+			ShowListRetryPlaceholderCore(viewSource, accessibleName, L.T("Podcasts"), announceHeader, suppressFocus: IsSearchViewSource(viewSource));
 			return;
 		}
 		resultListView.BeginUpdate();
@@ -72,12 +71,12 @@ public partial class MainForm
 			{
 				text = (string.IsNullOrWhiteSpace(text) ? item.Category : (text + " / " + item.Category));
 			}
-			string text2 = ((item != null && item.ProgramCount > 0) ? $"{item.ProgramCount} 个节目" : string.Empty);
+			string text2 = ((item != null && item.ProgramCount > 0) ? L.F($"Episodes: {item.ProgramCount}") : string.Empty);
 			ListViewItem value = new ListViewItem(new string[6]
 			{
 				string.Empty,
 				FormatIndex(num2),
-				item?.Name ?? "未知",
+				item?.Name ?? L.T("Unknown"),
 				text,
 				text2,
 				item?.Description ?? string.Empty
@@ -96,46 +95,46 @@ public partial class MainForm
 				ListViewItem listViewItem = resultListView.Items.Add(new ListViewItem(new string[6]
 				{
 					string.Empty,
-					"上一页",
+					L.T("Previous page"),
 					string.Empty,
 					string.Empty,
 					string.Empty,
 					string.Empty
 				}));
 				listViewItem.Tag = -2;
-				SetListViewItemPrimaryText(listViewItem, "上一页");
+				SetListViewItemPrimaryText(listViewItem, L.T("Previous page"));
 			}
 			if (hasNextPage)
 			{
 				ListViewItem listViewItem2 = resultListView.Items.Add(new ListViewItem(new string[6]
 				{
 					string.Empty,
-					"下一页",
+					L.T("Next page"),
 					string.Empty,
 					string.Empty,
 					string.Empty,
 					string.Empty
 				}));
 				listViewItem2.Tag = -3;
-				SetListViewItemPrimaryText(listViewItem2, "下一页");
+				SetListViewItemPrimaryText(listViewItem2, L.T("Next page"));
 			}
 			if (startIndex > 1 || hasNextPage)
 			{
 				ListViewItem listViewItem3 = resultListView.Items.Add(new ListViewItem(new string[6]
 				{
 					string.Empty,
-					"跳转",
+					L.T("Go to page"),
 					string.Empty,
 					string.Empty,
 					string.Empty,
 					string.Empty
 				}));
 				listViewItem3.Tag = -4;
-				SetListViewItemPrimaryText(listViewItem3, "跳转");
+				SetListViewItemPrimaryText(listViewItem3, L.T("Go to page"));
 			}
 		}
 		EndListViewUpdateAndRefreshAccessibility();
-                        string accessibleName2 = accessibleName ?? "播客列表";
+                        string accessibleName2 = accessibleName ?? L.T("Podcasts");
                         ApplyListViewContext(viewSource, accessibleName2, announceHeader);
         int fallbackIndex = ((num >= 0) ? Math.Min(num, checked(resultListView.Items.Count - 1)) : 0);
         ApplyStandardListViewSelection(fallbackIndex, allowSelection, suppressFocus);
@@ -157,12 +156,10 @@ public partial class MainForm
 		ApplyPodcastSubscriptionState(_currentPodcasts);
 		if (list.Count == 0)
 		{
-			ShowListRetryPlaceholderCore(_currentViewSource, resultListView?.AccessibleName, "播客列表", announceHeader: true, suppressFocus: IsSearchViewSource(_currentViewSource));
+			ShowListRetryPlaceholderCore(_currentViewSource, resultListView?.AccessibleName, L.T("Podcasts"), announceHeader: true, suppressFocus: IsSearchViewSource(_currentViewSource));
 			return;
 		}
-		bool canAnnounceFocusedRefresh = !allowSelection && !IsSearchViewSource(_currentViewSource);
-		int focusedListViewIndex = canAnnounceFocusedRefresh ? GetFocusedListViewIndex() : (-1);
-		bool shouldAnnounceFocusedRefresh = false;
+		var focusedBefore = CaptureFocusedResult();
 		resultListView.BeginUpdate();
 		int count = list.Count;
 		int count2 = resultListView.Items.Count;
@@ -174,12 +171,6 @@ public partial class MainForm
 				PodcastRadioInfo podcastRadioInfo = list[i];
 				ListViewItem listViewItem = resultListView.Items[i];
 				EnsureSubItemCount(listViewItem, 6);
-				string beforeSpeech = null;
-				bool trackFocusedChange = canAnnounceFocusedRefresh && i == focusedListViewIndex;
-				if (trackFocusedChange)
-				{
-					beforeSpeech = BuildListViewItemSpeech(listViewItem);
-				}
 				string text = podcastRadioInfo?.DjName ?? string.Empty;
 				if (!string.IsNullOrWhiteSpace(podcastRadioInfo?.SecondCategory))
 				{
@@ -189,22 +180,14 @@ public partial class MainForm
 				{
 					text = (string.IsNullOrWhiteSpace(text) ? podcastRadioInfo.Category : (text + " / " + podcastRadioInfo.Category));
 				}
-				string text2 = ((podcastRadioInfo != null && podcastRadioInfo.ProgramCount > 0) ? $"{podcastRadioInfo.ProgramCount} 个节目" : string.Empty);
+				string text2 = ((podcastRadioInfo != null && podcastRadioInfo.ProgramCount > 0) ? L.F($"Episodes: {podcastRadioInfo.ProgramCount}") : string.Empty);
 				listViewItem.SubItems[1].Text = FormatIndex(startIndex + i);
-				listViewItem.SubItems[2].Text = podcastRadioInfo?.Name ?? "未知";
+				listViewItem.SubItems[2].Text = podcastRadioInfo?.Name ?? L.T("Unknown");
 				listViewItem.SubItems[3].Text = text;
 				listViewItem.SubItems[4].Text = text2;
 				listViewItem.SubItems[5].Text = podcastRadioInfo?.Description ?? string.Empty;
 				listViewItem.Tag = podcastRadioInfo;
 				SetListViewItemPrimaryText(listViewItem, listViewItem.SubItems[2].Text);
-				if (trackFocusedChange)
-				{
-					string afterSpeech = BuildListViewItemSpeech(listViewItem);
-					if (!string.Equals(beforeSpeech, afterSpeech, StringComparison.Ordinal))
-					{
-						shouldAnnounceFocusedRefresh = true;
-					}
-				}
 			}
 			for (int j = count2; j < count; j++)
 			{
@@ -218,12 +201,12 @@ public partial class MainForm
 				{
 					text3 = (string.IsNullOrWhiteSpace(text3) ? podcastRadioInfo2.Category : (text3 + " / " + podcastRadioInfo2.Category));
 				}
-				string text4 = ((podcastRadioInfo2 != null && podcastRadioInfo2.ProgramCount > 0) ? $"{podcastRadioInfo2.ProgramCount} 个节目" : string.Empty);
+				string text4 = ((podcastRadioInfo2 != null && podcastRadioInfo2.ProgramCount > 0) ? L.F($"Episodes: {podcastRadioInfo2.ProgramCount}") : string.Empty);
 				ListViewItem value = new ListViewItem(new string[6]
 				{
 					string.Empty,
 					FormatIndex(startIndex + j),
-					podcastRadioInfo2?.Name ?? "未知",
+					podcastRadioInfo2?.Name ?? L.T("Unknown"),
 					text3,
 					text4,
 					podcastRadioInfo2?.Description ?? string.Empty
@@ -245,7 +228,7 @@ public partial class MainForm
 					ListViewItem value2 = new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"上一页",
+						L.T("Previous page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
@@ -254,7 +237,7 @@ public partial class MainForm
 					{
 						Tag = -2
 					};
-					SetListViewItemPrimaryText(value2, "上一页");
+					SetListViewItemPrimaryText(value2, L.T("Previous page"));
 					resultListView.Items.Add(value2);
 				}
 				if (hasNextPage)
@@ -262,7 +245,7 @@ public partial class MainForm
 					ListViewItem value3 = new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"下一页",
+						L.T("Next page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
@@ -271,7 +254,7 @@ public partial class MainForm
 					{
 						Tag = -3
 					};
-					SetListViewItemPrimaryText(value3, "下一页");
+					SetListViewItemPrimaryText(value3, L.T("Next page"));
 					resultListView.Items.Add(value3);
 				}
 				if (hasPreviousPage || hasNextPage)
@@ -279,7 +262,7 @@ public partial class MainForm
 					ListViewItem value4 = new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"跳转",
+						L.T("Go to page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
@@ -288,7 +271,7 @@ public partial class MainForm
 					{
 						Tag = -4
 					};
-					SetListViewItemPrimaryText(value4, "跳转");
+					SetListViewItemPrimaryText(value4, L.T("Go to page"));
 					resultListView.Items.Add(value4);
 				}
 			}
@@ -299,17 +282,12 @@ public partial class MainForm
 				fallbackIndex = ResolvePendingListFocusIndex(fallbackIndex);
 				EnsureListSelectionWithoutFocus(fallbackIndex);
 			}
-			TryAnnounceLoadingPlaceholderReplacement();
-			if (canAnnounceFocusedRefresh && shouldAnnounceFocusedRefresh)
-			{
-				QueueFocusedListViewItemRefreshAnnouncement(focusedListViewIndex);
-			}
+			FinishFocusedResultUpdate(focusedBefore);
 		}
 	}
 
 	private void DisplayPodcastEpisodes(List<PodcastEpisodeInfo> episodes, bool showPagination = false, bool hasNextPage = false, int startIndex = 1, bool preserveSelection = false, string? viewSource = null, string? accessibleName = null)
 	{
-		_listLoadingPlaceholderActive = false;
 		ConfigureListViewForPodcastEpisodes();
 		UpdateSequenceStartIndex(startIndex);
 		int num = -1;
@@ -338,7 +316,7 @@ public partial class MainForm
 		_currentPodcasts.Clear();
 		if (_currentPodcastSounds.Count == 0)
 		{
-			ShowListRetryPlaceholderCore(viewSource, accessibleName, "播客节目", announceHeader: true, suppressFocus: IsSearchViewSource(viewSource));
+			ShowListRetryPlaceholderCore(viewSource, accessibleName, L.T("Podcast episodes"), announceHeader: true, suppressFocus: IsSearchViewSource(viewSource));
 			return;
 		}
 		resultListView.BeginUpdate();
@@ -368,7 +346,7 @@ public partial class MainForm
 				{
 					string.Empty,
 					FormatIndex(num2),
-					currentPodcastSound.Name ?? "未知",
+					currentPodcastSound.Name ?? L.T("Unknown"),
 					text,
 					text2,
 					currentPodcastSound.Description ?? string.Empty
@@ -387,46 +365,46 @@ public partial class MainForm
 					ListViewItem listViewItem = resultListView.Items.Add(new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"上一页",
+						L.T("Previous page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
 						string.Empty
 					}));
 					listViewItem.Tag = -2;
-					SetListViewItemPrimaryText(listViewItem, "上一页");
+					SetListViewItemPrimaryText(listViewItem, L.T("Previous page"));
 				}
 				if (hasNextPage)
 				{
 					ListViewItem listViewItem2 = resultListView.Items.Add(new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"下一页",
+						L.T("Next page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
 						string.Empty
 					}));
 					listViewItem2.Tag = -3;
-					SetListViewItemPrimaryText(listViewItem2, "下一页");
+					SetListViewItemPrimaryText(listViewItem2, L.T("Next page"));
 				}
 				if (startIndex > 1 || hasNextPage)
 				{
 					ListViewItem listViewItem3 = resultListView.Items.Add(new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"跳转",
+						L.T("Go to page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
 						string.Empty
 					}));
 					listViewItem3.Tag = -4;
-					SetListViewItemPrimaryText(listViewItem3, "跳转");
+					SetListViewItemPrimaryText(listViewItem3, L.T("Go to page"));
 				}
 			}
                 EndListViewUpdateAndRefreshAccessibility();
-                ApplyListViewContext(viewSource, accessibleName, "播客节目", announceHeader: true);
+                ApplyListViewContext(viewSource, accessibleName, L.T("Podcast episodes"), announceHeader: true);
 			if (IsListAutoFocusSuppressed || resultListView.Items.Count <= 0)
 			{
 				return;
@@ -493,7 +471,7 @@ public partial class MainForm
 		EnsureSubItemCount(item, 6);
 		var labels = BuildPodcastEpisodeDisplayLabels(episode);
 		item.SubItems[1].Text = FormatIndex(displayIndex);
-		item.SubItems[2].Text = episode?.Name ?? "未知";
+		item.SubItems[2].Text = episode?.Name ?? L.T("Unknown");
 		item.SubItems[3].Text = labels.CreatorLabel;
 		item.SubItems[4].Text = labels.DetailLabel;
 		item.SubItems[5].Text = labels.DescriptionLabel;
@@ -528,11 +506,10 @@ public partial class MainForm
 		_currentPodcasts.Clear();
 		if (_currentPodcastSounds.Count == 0)
 		{
-			ShowListRetryPlaceholderCore(_currentViewSource, resultListView?.AccessibleName, "播客节目", announceHeader: true, suppressFocus: IsSearchViewSource(_currentViewSource));
+			ShowListRetryPlaceholderCore(_currentViewSource, resultListView?.AccessibleName, L.T("Podcast episodes"), announceHeader: true, suppressFocus: IsSearchViewSource(_currentViewSource));
 			return;
 		}
-		int focusedListViewIndex = GetFocusedListViewIndex();
-		bool shouldAnnounceFocusedRefresh = false;
+		var focusedBefore = CaptureFocusedResult();
 		resultListView.BeginUpdate();
 		checked
 		{
@@ -542,22 +519,7 @@ public partial class MainForm
 			for (int i = 0; i < updateCount; i++)
 			{
 				ListViewItem item = resultListView.Items[i];
-				string beforeSpeech = null;
-				bool trackFocusedChange = !allowSelection && i == focusedListViewIndex;
-				if (trackFocusedChange)
-				{
-					EnsureSubItemCount(item, 6);
-					beforeSpeech = BuildListViewItemSpeech(item);
-				}
 				FillListViewItemFromPodcastEpisodeInfo(item, _currentPodcastSounds[i], startIndex + i);
-				if (trackFocusedChange)
-				{
-					string afterSpeech = BuildListViewItemSpeech(item);
-					if (!string.Equals(beforeSpeech, afterSpeech, StringComparison.Ordinal))
-					{
-						shouldAnnounceFocusedRefresh = true;
-					}
-				}
 			}
 			for (int i = itemCount; i < count; i++)
 			{
@@ -576,11 +538,7 @@ public partial class MainForm
 				fallbackIndex = ResolvePendingListFocusIndex(fallbackIndex);
 				EnsureListSelectionWithoutFocus(fallbackIndex);
 			}
-			TryAnnounceLoadingPlaceholderReplacement();
-			if (!allowSelection && shouldAnnounceFocusedRefresh)
-			{
-				QueueFocusedListViewItemRefreshAnnouncement(focusedListViewIndex);
-			}
+			FinishFocusedResultUpdate(focusedBefore);
 		}
 	}
 

@@ -62,7 +62,7 @@ namespace YTPlayer.Core.Auth
                         await _initialization.WaitAsync(timeout.Token);
                         timeout.Token.ThrowIfCancellationRequested();
                         var core = _view!.CoreWebView2;
-                        if (!IsMusicOrigin(core.Source)) throw new InvalidOperationException("官方登录环境已离开网易云页面，请重新打开登录窗口。");
+                        if (!IsMusicOrigin(core.Source)) throw new InvalidOperationException(L.T("The sign-in window left the NetEase Cloud Music site. Reopen it."));
                         var manager = core.CookieManager;
                         foreach (Cookie source in cookies.GetCookies(Music))
                         {
@@ -92,9 +92,9 @@ namespace YTPlayer.Core.Auth
                 return await completion.Task.ConfigureAwait(false);
             }
             catch (WebView2RuntimeNotFoundException)
-            { throw new InvalidOperationException("手机号和微信登录需要 Microsoft Edge WebView2 运行时，请安装后重试。"); }
+            { throw new InvalidOperationException(L.T("Install Microsoft Edge WebView2 Runtime to sign in by phone or WeChat.")); }
             catch (OperationCanceledException) when (!token.IsCancellationRequested && !_lifetime.IsCancellationRequested)
-            { throw new TimeoutException("加载官方登录安全组件超时，请检查网络后重试，或使用网页登录。"); }
+            { throw new TimeoutException(L.T("The sign-in security component timed out. Check the connection and retry, or use web sign-in.")); }
             finally { _gate.Release(); }
         }
 
@@ -154,7 +154,7 @@ namespace YTPlayer.Core.Auth
             void OnLoaded(object? sender, CoreWebView2NavigationCompletedEventArgs e)
             {
                 if (e.IsSuccess) loaded.TrySetResult(true);
-                else loaded.TrySetException(new InvalidOperationException("无法加载网易云官方登录环境（" + e.WebErrorStatus + "）。"));
+                else loaded.TrySetException(new InvalidOperationException(L.F($"Could not load NetEase Cloud Music sign-in ({e.WebErrorStatus}).")));
             }
             core.NavigationCompleted += OnLoaded;
             try
@@ -181,7 +181,7 @@ namespace YTPlayer.Core.Auth
                     if (message.Value<string>("id") != id) return;
                     string? value = message.Value<string>("token");
                     if (string.IsNullOrWhiteSpace(value))
-                        completed.TrySetException(new InvalidOperationException("官网安全组件未生成登录令牌，请检查网络后重试，或使用网页登录。"));
+                        completed.TrySetException(new InvalidOperationException(L.T("No sign-in token was generated. Check your connection and retry, or use web sign-in.")));
                     else completed.TrySetResult(value);
                 }
                 catch (JsonException) { /* Ignore unrelated page messages. */ }

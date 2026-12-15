@@ -25,6 +25,7 @@ namespace YTPlayer.Updater
             }
 
             BootstrapRootPath();
+            L.InitializeFromProfile(Environment.GetEnvironmentVariable("YTPLAYER_TARGET") ?? AppDomain.CurrentDomain.BaseDirectory);
             ConfigurePrivateLibPath();
 #if !NET48
             Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
@@ -41,7 +42,7 @@ namespace YTPlayer.Updater
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"无法解析更新参数：{ex.Message}", "更新程序", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(L.F($"Could not read the update arguments. {ex.Message}"), L.T("Updater"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
@@ -52,7 +53,7 @@ namespace YTPlayer.Updater
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"无法读取更新计划：{ex.Message}", "更新程序", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(L.F($"Could not read the update plan. {ex.Message}"), L.T("Updater"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 

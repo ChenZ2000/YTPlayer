@@ -56,6 +56,7 @@
 
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="..\Utils\Localization.cs" Link="Utils\Localization.cs" />
     <Compile Include="..\Utils\DialogLayout.cs" Link="Utils\DialogLayout.cs" />
     <Compile Include="..\Utils\ReadOnlyTextBox.cs" Link="Utils\ReadOnlyTextBox.cs" />
     <Compile Include="..\Utils\ControlVisibilityObserver.cs" Link="Utils\ControlVisibilityObserver.cs" />
@@ -86,15 +87,10 @@
 
   <ItemGroup>
     <Reference Include="System.Net.Http" />
+    <Reference Include="System.Runtime.Serialization" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Content Include="..\Icon.png">
-      <Link>Icon.png</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <TargetPath>libs\assets\Icon.png</TargetPath>
-    </Content>
-  </ItemGroup>
+  <Import Project="..\Languages\Resources.props" />
 
   <Target Name="CleanGeneratedVersionInfo" BeforeTargets="Clean">
     <Delete Files="Properties\VersionInfo.g.cs" Condition="Exists('Properties\VersionInfo.g.cs')" />

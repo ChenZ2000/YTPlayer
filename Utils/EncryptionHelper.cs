@@ -191,7 +191,7 @@ namespace YTPlayer.Utils
                 }
             }
 
-            throw new CryptographicException("EAPI 解密失败：密文无法对齐为完整块。");
+            throw new CryptographicException(L.T("EAPI decryption failed. Ciphertext is not aligned to complete blocks."));
         }
 
         private static bool TryDecryptEapiBlock(byte[] data, out byte[] decrypted)

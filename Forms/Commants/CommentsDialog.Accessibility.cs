@@ -1,6 +1,6 @@
 using System;
 using System.Drawing;
-using System.Reflection;
+using YTPlayer.Utils;
 using System.Diagnostics;
 using System.Windows.Forms;
 using System.Windows.Forms.Automation;
@@ -31,11 +31,9 @@ namespace YTPlayer.Forms
 
         private void AnnounceTreeLevelChange(int level)
         {
-            string text = $"{level} 级";
+            string text = L.F($"Level {level}");
             RaiseAccessibilityAnnouncement(text,
-                AutomationNotificationProcessing.All,
-                notifyMsaa: false,
-                updateLabelText: false);
+                AutomationNotificationProcessing.All);
         }
 
         private void AnnounceSortChange(CommentSortType sortType)
@@ -46,7 +44,7 @@ namespace YTPlayer.Forms
                 return;
             }
 
-            RaiseAccessibilityAnnouncement($"按{name}排序");
+            RaiseAccessibilityAnnouncement(L.F($"Sort by {name}"));
         }
 
         private void AnnounceTreeIntroIfNeeded()
@@ -73,27 +71,23 @@ namespace YTPlayer.Forms
 
             _treeIntroAnnounced = true;
             RaiseAccessibilityAnnouncement(
-                "使用方向键浏览评论，右箭头展开楼层回复。",
-                AutomationNotificationProcessing.All,
-                notifyMsaa: false,
-                updateLabelText: false);
+                L.T("Use Up and Down to browse comments. Press Right to expand replies."),
+                AutomationNotificationProcessing.All);
         }
 
         private static string GetSortDisplayName(CommentSortType sortType)
         {
             return sortType switch
             {
-                CommentSortType.Recommend => "推荐",
-                CommentSortType.Hot => "热度",
-                CommentSortType.Time => "时间",
+                CommentSortType.Recommend => L.T("Recommended"),
+                CommentSortType.Hot => L.T("Popularity"),
+                CommentSortType.Time => L.T("Time"),
                 _ => string.Empty
             };
         }
         private void RaiseAccessibilityAnnouncement(
             string text,
-            AutomationNotificationProcessing processing = AutomationNotificationProcessing.ImportantMostRecent,
-            bool notifyMsaa = true,
-            bool updateLabelText = true)
+            AutomationNotificationProcessing processing = AutomationNotificationProcessing.ImportantMostRecent)
         {
             if (string.IsNullOrWhiteSpace(text))
             {
@@ -117,34 +111,7 @@ namespace YTPlayer.Forms
             _lastAnnouncementText = trimmed;
             _lastAnnouncementAt = now;
 
-            if (updateLabelText)
-            {
-                _accessibilityAnnouncementLabel.Text = trimmed;
-                _accessibilityAnnouncementLabel.AccessibleName = trimmed;
-                _accessibilityAnnouncementLabel.AccessibleDescription = trimmed;
-            }
-            try
-            {
-                _accessibilityAnnouncementLabel.AccessibilityObject.RaiseAutomationNotification(
-                    AutomationNotificationKind.Other,
-                    processing,
-                    trimmed);
-            }
-            catch
-            {
-            }
-
-            if (notifyMsaa)
-            {
-                try
-                {
-                    NotifyAccessibilityClients(_accessibilityAnnouncementLabel, AccessibleEvents.NameChange, -1);
-                    NotifyAccessibilityClients(_accessibilityAnnouncementLabel, AccessibleEvents.ValueChange, -1);
-                }
-                catch
-                {
-                }
-            }
+            AccessibilityAnnouncement.Raise(_accessibilityAnnouncementLabel, trimmed, processing);
         }
 
         private void AnnounceSelectedNodeForNarrator(TreeNode node)
@@ -281,28 +248,6 @@ namespace YTPlayer.Forms
             _levelAnnouncementTimer.Dispose();
             _levelAnnouncementTimer = null;
             _pendingLevelAnnouncement = null;
-        }
-
-        private void NotifyAccessibilityClients(Control control, AccessibleEvents accEvent, int childId)
-        {
-            if (control == null)
-            {
-                return;
-            }
-
-            try
-            {
-                MethodInfo? method = typeof(Control).GetMethod(
-                    "AccessibilityNotifyClients",
-                    BindingFlags.Instance | BindingFlags.NonPublic,
-                    null,
-                    new[] { typeof(AccessibleEvents), typeof(int) },
-                    null);
-                method?.Invoke(control, new object[] { accEvent, childId });
-            }
-            catch
-            {
-            }
         }
 
         private bool IsNarratorRunningCached()

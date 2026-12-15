@@ -24,7 +24,7 @@ namespace YTPlayer.Core.ListenTogether
 
     public sealed class ListenTogetherRoomClosedException : Exception
     {
-        public ListenTogetherRoomClosedException() : base("一起听房间已结束，或当前账号已在其他设备退出房间。") { }
+        public ListenTogetherRoomClosedException() : base(L.T("The Listen Together room has ended or this account left the room on another device.")) { }
     }
 
     /// <summary>A local user action superseded an asynchronous remote playback update.</summary>
@@ -59,7 +59,7 @@ namespace YTPlayer.Core.ListenTogether
         public ListenTogetherSession(ListenTogetherApi api, string userId, Func<long>? now = null)
         {
             _api = api;
-            if (!ListenTogetherInvitation.IsSongId(userId)) throw new InvalidOperationException("请先登录网易云音乐。");
+            if (!ListenTogetherInvitation.IsSongId(userId)) throw new InvalidOperationException(L.T("Sign in to NetEase Cloud Music first."));
             _userId = userId;
             _now = now ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         }
@@ -69,17 +69,18 @@ namespace YTPlayer.Core.ListenTogether
         public bool IsHost { get; private set; }
         public bool IsActive => RoomId.Length > 0;
         public bool IsReady { get; private set; }
-        public string StatusText { get; private set; } = "未加入房间";
+        private Func<string> _statusText = () => L.T("Not in a room");
+        public string StatusText => _statusText();
         public string InviteUrl(string songId) => new ListenTogetherInvitation(RoomId, _userId, songId).ToString();
 
         public async Task StartAsync(ListenTogetherInvitation? invitation, Func<ListenTogetherLocalState> capture,
             Func<ListenTogetherRemoteState, CancellationToken, Task> apply, CancellationToken token)
         {
-            if (IsActive) throw new InvalidOperationException("请先退出当前一起听房间。");
+            if (IsActive) throw new InvalidOperationException(L.T("Leave the current Listen Together room first."));
             var status = await _api.StatusAsync(token);
             token.ThrowIfCancellationRequested();
             if (status.Value<bool?>("inRoom") == true)
-                throw new InvalidOperationException("此账号已有一起听房间，请先在原客户端退出，再创建或加入房间。");
+                throw new InvalidOperationException(L.T("You’re already in a room. Leave it in the original app before starting or joining another."));
 
             _queue = Array.Empty<string>();
             _mode = "ORDER_LOOP";
@@ -93,18 +94,18 @@ namespace YTPlayer.Core.ListenTogether
             if (invitation == null)
             {
                 if (capture().IsChangingPlayback)
-                    throw new InvalidOperationException("请等待当前切歌或进度调整完成，再创建一起听房间。");
+                    throw new InvalidOperationException(L.T("Wait for the current track change or seek to finish before creating a room."));
                 if (!ListenTogetherInvitation.IsSongId(capture().Playback.SongId))
-                    throw new InvalidOperationException("请先选择一首网易云在线歌曲，再创建一起听房间。");
+                    throw new InvalidOperationException(L.T("Select an online NetEase Cloud Music song before creating a room."));
                 JObject created = await _api.CreateAsync(token);
                 RoomId = created["roomInfo"]?.Value<string>("roomId") ?? "";
-                if (!IsActive) throw new InvalidOperationException("网易云未返回房间编号，无法建立一起听会话。");
+                if (!IsActive) throw new InvalidOperationException(L.T("Cannot start Listen Together because the service did not return a room ID."));
             }
             else
             {
                 JObject check = await _api.CheckAsync(invitation.RoomId, token);
                 if (check.Value<bool?>("joinable") == false)
-                    throw new InvalidOperationException(check.Value<string>("copywriting") ?? "该一起听邀请已失效，或房间不可加入。");
+                    throw new InvalidOperationException(check.Value<string>("copywriting") ?? L.T("This invitation has expired or the room cannot be joined."));
                 await _api.JoinAsync(invitation.RoomId, invitation.InviterId, token);
                 RoomId = invitation.RoomId;
             }
@@ -113,7 +114,7 @@ namespace YTPlayer.Core.ListenTogether
             _nextStatus = _now() + 2000;
             _membershipGraceUntil = _now() + 15000;
             _membershipConfirmed = false;
-            StatusText = IsHost ? "一起听房间已创建，等待对方加入。" : "已加入一起听房间，等待播放状态。";
+            _statusText = () => IsHost ? L.T("Listen Together room created. Waiting for others to join.") : L.T("Joined the room. Waiting for playback status.");
             if (IsHost)
             {
                 var local = capture();
@@ -128,11 +129,16 @@ namespace YTPlayer.Core.ListenTogether
             {
                 // The heartbeat endpoint rejects songId=-1. Load the room's current
                 // song before reporting playback; never report the guest's unrelated local song.
-                await ReceiveAsync(capture, apply, token);
+                try { await ReceiveAsync(capture, apply, token); }
+                catch (ListenTogetherCachePendingException) when (!token.IsCancellationRequested)
+                {
+                    // Membership already succeeded. Let the regular loop retry
+                    // this snapshot without leaving and rejoining the room.
+                }
                 if (_receivedPlayback) await HeartbeatAsync(capture().Playback, token);
             }
             IsReady = true;
-            if (!IsHost && _receivedPlayback) StatusText = "已加入一起听房间，播放状态已同步。";
+            if (!IsHost && _receivedPlayback) _statusText = () => L.T("Joined the room. Playback is in sync.");
         }
 
         public async Task TickAsync(Func<ListenTogetherLocalState> capture,
@@ -154,7 +160,7 @@ namespace YTPlayer.Core.ListenTogether
                 {
                     _membershipConfirmed = true;
                     int members = (status["roomInfo"]?["roomUsers"] as JArray)?.Count ?? 1;
-                    StatusText = members > 1 ? $"一起听已连接，房间内 {members} 人。" : "一起听房间已连接，等待对方加入。";
+                    _statusText = () => members > 1 ? L.F($"Connected to Listen Together. Participants: {members}.") : L.T("Connected to the room. Waiting for others to join.");
                 }
             }
             if (capture().IsChangingPlayback)
@@ -195,7 +201,7 @@ namespace YTPlayer.Core.ListenTogether
                 string songId = command!.Value<string>("targetSongId") ?? "";
                 string playStatus = command.Value<string>("playStatus") ?? "";
                 if (!ListenTogetherInvitation.IsSongId(songId) || (playStatus != "PLAY" && playStatus != "PAUSE"))
-                    throw new InvalidOperationException("一起听房间返回了无法识别的播放状态。");
+                    throw new InvalidOperationException(L.T("The room returned an unrecognized playback state."));
                 // Obtain the room clock with a valid song before applying the first snapshot.
                 // Otherwise joining an already-playing room starts at the old command position.
                 if (!_hasServerClock)
@@ -257,6 +263,19 @@ namespace YTPlayer.Core.ListenTogether
             {
                 try { await apply(update, token); }
                 catch (ListenTogetherLocalChangeException) when (!token.IsCancellationRequested) { return; }
+                catch (ListenTogetherCachePendingException)
+                {
+                    token.ThrowIfCancellationRequested();
+                    // A remote track load or pause may already have taken effect.
+                    // Don't publish that partial application as a new local action.
+                    // Leave _serverSeq untouched and retry even a drift correction.
+                    var pending = capture();
+                    _lastLocal = pending.Playback;
+                    _lastSeekVersion = pending.SeekVersion;
+                    _nextCorrection = 0;
+                    if (_now() >= _nextHeartbeat) await HeartbeatAsync(pending.Playback, token);
+                    throw;
+                }
                 token.ThrowIfCancellationRequested();
                 if (update.Queue != null) _queue = update.Queue;
                 if (update.PlayMode != null) _mode = update.PlayMode;
@@ -352,7 +371,7 @@ namespace YTPlayer.Core.ListenTogether
             await _api.EndAsync(RoomId, token);
             RoomId = "";
             IsReady = false;
-            StatusText = "已退出一起听房间。";
+            _statusText = () => L.T("You left the Listen Together room.");
         }
     }
 }

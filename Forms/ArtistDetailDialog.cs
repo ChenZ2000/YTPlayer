@@ -74,8 +74,8 @@ namespace YTPlayer.Forms
             Padding = new Padding(16);
             Width = 880;
             Height = 640;
-            Text = $"歌手详情 - {_detail.Name}";
-            AccessibleName = $"歌手详情 {_detail.Name}";
+            Text = L.F($"Artist details - {_detail.Name}");
+            AccessibleName = L.F($"Artist details for {_detail.Name}");
             BackColor = SystemColors.Window;
 
             KeyDown += ArtistDetailDialog_KeyDown;
@@ -130,7 +130,7 @@ namespace YTPlayer.Forms
                 Margin = new Padding(0, 0, 16, 0),
                 SizeMode = PictureBoxSizeMode.Zoom,
                 TabStop = false,
-                AccessibleName = "歌手封面"
+                AccessibleName = L.T("Artist photo")
             };
 
             LoadCoverImage(pictureBox);
@@ -145,7 +145,7 @@ namespace YTPlayer.Forms
         {
             var group = new GroupBox
             {
-                Text = "基础信息",
+                Text = L.T("Basic information"),
                 Dock = DockStyle.Fill,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
@@ -163,18 +163,18 @@ namespace YTPlayer.Forms
             table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
 
-            AddInfoRow(table, "姓名", FormatValue(_detail.Name));
-            AddInfoRow(table, "别名", FormatAlias(_detail.Alias));
-            var agency = TakeMetadataValue("经纪公司");
+            AddInfoRow(table, L.T("Full name"), FormatValue(_detail.Name));
+            AddInfoRow(table, L.T("Also known as"), FormatAlias(_detail.Alias));
+            var agency = TakeMetadataValue(L.T("Agency"));
             if (!string.IsNullOrWhiteSpace(agency))
             {
-                AddInfoRow(table, "经纪公司", agency!);
+                AddInfoRow(table, L.T("Agency"), agency!);
             }
 
-            var birth = TakeMetadataValue("出生日期");
+            var birth = TakeMetadataValue(L.T("Date of birth"));
             if (!string.IsNullOrWhiteSpace(birth))
             {
-                AddInfoRow(table, "出生日期", birth!);
+                AddInfoRow(table, L.T("Date of birth"), birth!);
             }
 
             group.Controls.Add(table);
@@ -185,7 +185,7 @@ namespace YTPlayer.Forms
         {
             var group = new GroupBox
             {
-                Text = "数据统计",
+                Text = L.T("Listening statistics"),
                 Dock = DockStyle.Fill,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
@@ -208,10 +208,10 @@ namespace YTPlayer.Forms
             }
             table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            table.Controls.Add(CreateStatPanel("歌曲", FormatCount(_detail.MusicCount)), 0, 0);
-            table.Controls.Add(CreateStatPanel("专辑", FormatCount(_detail.AlbumCount)), 1, 0);
+            table.Controls.Add(CreateStatPanel(L.T("Song"), FormatCount(_detail.MusicCount)), 0, 0);
+            table.Controls.Add(CreateStatPanel(L.T("Album"), FormatCount(_detail.AlbumCount)), 1, 0);
             table.Controls.Add(CreateStatPanel("MV", FormatCount(_detail.MvCount)), 2, 0);
-            table.Controls.Add(CreateStatPanel("粉丝", FormatCount(_detail.FollowerCount)), 3, 0);
+            table.Controls.Add(CreateStatPanel(L.T("Followers"), FormatCount(_detail.FollowerCount)), 3, 0);
 
             group.Controls.Add(table);
             return group;
@@ -232,7 +232,7 @@ namespace YTPlayer.Forms
 
             var group = new GroupBox
             {
-                Text = "扩展信息",
+                Text = L.T("More information"),
                 Dock = DockStyle.Fill,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
@@ -263,7 +263,7 @@ namespace YTPlayer.Forms
         {
             var group = new GroupBox
             {
-                Text = "详细介绍",
+                Text = L.T("Biography"),
                 Dock = DockStyle.Fill,
                 MinimumSize = new Size(0, 120),
                 Padding = new Padding(12),
@@ -292,7 +292,7 @@ namespace YTPlayer.Forms
 
             var closeButton = new Button
             {
-                Text = "关闭",
+                Text = L.T("Close"),
                 DialogResult = DialogResult.Cancel,
                 AutoSize = true,
                 Padding = new Padding(12, 6, 12, 6)
@@ -420,7 +420,7 @@ namespace YTPlayer.Forms
 
         private SemanticDocument BuildDetailedDocument()
         {
-            var builder = new SemanticDocumentBuilder("艺人详细介绍");
+            var builder = new SemanticDocumentBuilder(L.T("Artist biography"));
             bool hasWrittenBlock = false;
 
             void AppendBlock(string? title, string? content)
@@ -449,7 +449,7 @@ namespace YTPlayer.Forms
             if (!string.IsNullOrWhiteSpace(_detail.BriefDesc) &&
                 !string.Equals(_detail.BriefDesc, _detail.Description, StringComparison.Ordinal))
             {
-                AppendBlock("简介", _detail.BriefDesc);
+                AppendBlock(L.T("Overview"), _detail.BriefDesc);
             }
 
             if (_detail.Introductions != null)
@@ -472,7 +472,7 @@ namespace YTPlayer.Forms
 
             if (!hasWrittenBlock)
             {
-                builder.Paragraph("暂无详细介绍。");
+                builder.Paragraph(L.T("No biography available."));
             }
 
             return builder.Build();

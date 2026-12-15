@@ -59,7 +59,7 @@ namespace YTPlayer.Core
         {
             if (string.IsNullOrWhiteSpace(resourceId))
             {
-                throw new ArgumentException("resourceId cannot be null or empty", nameof(resourceId));
+                throw new ArgumentException(L.T("The resource ID is required."), nameof(resourceId));
             }
 
             resourceId = resourceId.Trim();
@@ -86,8 +86,8 @@ namespace YTPlayer.Core
             {
                 string? message = response["message"]?.Value<string>()
                     ?? response["msg"]?.Value<string>()
-                    ?? "未知错误";
-                throw new InvalidOperationException($"评论接口请求失败: code={code}, message={message}");
+                    ?? L.T("Unknown error");
+                throw new InvalidOperationException(L.F($"Comments request failed. Code {code}. {message}"));
             }
 
             var parsed = ParseComments(response, sortType);
@@ -137,7 +137,7 @@ namespace YTPlayer.Core
         {
             if (string.IsNullOrWhiteSpace(resourceId))
             {
-                throw new ArgumentException("resourceId cannot be null or empty", nameof(resourceId));
+                throw new ArgumentException(L.T("The resource ID is required."), nameof(resourceId));
             }
 
             resourceId = resourceId.Trim();
@@ -174,8 +174,8 @@ namespace YTPlayer.Core
             {
                 string? message = response["message"]?.Value<string>()
                     ?? response["msg"]?.Value<string>()
-                    ?? "未知错误";
-                throw new InvalidOperationException($"评论接口请求失败: code={code}, message={message}");
+                    ?? L.T("Unknown error");
+                throw new InvalidOperationException(L.F($"Comments request failed. Code {code}. {message}"));
             }
 
             var parsed = ParseComments(response, sortType);
@@ -205,12 +205,12 @@ namespace YTPlayer.Core
         {
             if (string.IsNullOrWhiteSpace(resourceId))
             {
-                throw new ArgumentException("resourceId cannot be null or empty", nameof(resourceId));
+                throw new ArgumentException(L.T("The resource ID is required."), nameof(resourceId));
             }
 
             if (string.IsNullOrWhiteSpace(parentCommentId))
             {
-                throw new ArgumentException("parentCommentId cannot be null or empty", nameof(parentCommentId));
+                throw new ArgumentException(L.T("The parent comment ID is required."), nameof(parentCommentId));
             }
 
             resourceId = resourceId.Trim();
@@ -241,7 +241,7 @@ namespace YTPlayer.Core
         {
             if (string.IsNullOrWhiteSpace(resourceId))
             {
-                throw new ArgumentException("resourceId cannot be null or empty", nameof(resourceId));
+                throw new ArgumentException(L.T("The resource ID is required."), nameof(resourceId));
             }
 
             resourceId = resourceId.Trim();
@@ -265,7 +265,7 @@ namespace YTPlayer.Core
         {
             if (string.IsNullOrWhiteSpace(resourceId))
             {
-                throw new ArgumentException("resourceId cannot be null or empty", nameof(resourceId));
+                throw new ArgumentException(L.T("The resource ID is required."), nameof(resourceId));
             }
 
             resourceId = resourceId.Trim();
@@ -291,12 +291,12 @@ namespace YTPlayer.Core
         {
             if (string.IsNullOrWhiteSpace(resourceId))
             {
-                throw new ArgumentException("resourceId cannot be null or empty", nameof(resourceId));
+                throw new ArgumentException(L.T("The resource ID is required."), nameof(resourceId));
             }
 
             if (string.IsNullOrWhiteSpace(parentCommentId))
             {
-                throw new ArgumentException("parentCommentId cannot be null or empty", nameof(parentCommentId));
+                throw new ArgumentException(L.T("The parent comment ID is required."), nameof(parentCommentId));
             }
 
             resourceId = resourceId.Trim();
@@ -648,7 +648,7 @@ namespace YTPlayer.Core
 
             if (string.IsNullOrWhiteSpace(resourceId))
             {
-                throw new ArgumentException("resourceId cannot be null or empty", nameof(resourceId));
+                throw new ArgumentException(L.T("The resource ID is required."), nameof(resourceId));
             }
 
             resourceId = resourceId.Trim();
@@ -664,7 +664,7 @@ namespace YTPlayer.Core
                         var normalized = content?.Trim();
                         if (string.IsNullOrWhiteSpace(normalized))
                         {
-                            throw new ArgumentException("content cannot be null or whitespace", nameof(content));
+                            throw new ArgumentException(L.T("Enter a comment."), nameof(content));
                         }
 
                         payload["content"] = normalized!;
@@ -675,12 +675,12 @@ namespace YTPlayer.Core
                         var normalized = content?.Trim();
                         if (string.IsNullOrWhiteSpace(normalized))
                         {
-                            throw new ArgumentException("content cannot be null or whitespace", nameof(content));
+                            throw new ArgumentException(L.T("Enter a comment."), nameof(content));
                         }
 
                         if (string.IsNullOrWhiteSpace(commentId))
                         {
-                            throw new ArgumentException("commentId cannot be null or empty", nameof(commentId));
+                            throw new ArgumentException(L.T("The comment ID is required."), nameof(commentId));
                         }
 
                         payload["content"] = normalized!;
@@ -691,7 +691,7 @@ namespace YTPlayer.Core
                     {
                         if (string.IsNullOrWhiteSpace(commentId))
                         {
-                            throw new ArgumentException("commentId cannot be null or empty", nameof(commentId));
+                            throw new ArgumentException(L.T("The comment ID is required."), nameof(commentId));
                         }
 
                         payload["commentId"] = commentId.Trim();
@@ -773,7 +773,7 @@ namespace YTPlayer.Core
                     {
                         Success = false,
                         Code = -1,
-                        Message = "未获取到评论接口响应",
+                        Message = L.T("No response from the comments service"),
                         CommentId = commentId
                     };
                 }

@@ -1244,7 +1244,7 @@ namespace YTPlayer.Core
             var episode = new PodcastEpisodeInfo
             {
                 ProgramId = programId,
-                Name = program["name"]?.Value<string>() ?? "节目",
+                Name = program["name"]?.Value<string>() ?? L.T("Episode"),
                 Description = program["description"]?.Value<string>() ?? program["intro"]?.Value<string>() ?? string.Empty,
                 RadioId = program["radioId"]?.Value<long>() ?? program["radio"]?["id"]?.Value<long>() ?? 0,
                 RadioName = program["radio"]?["name"]?.Value<string>() ?? program["radioName"]?.Value<string>() ?? string.Empty,

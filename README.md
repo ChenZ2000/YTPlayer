@@ -1,166 +1,176 @@
 # YTPlayer 易听
 
-一个专注高可用与无障碍体验的网易云音乐第三方桌面客户端。
-支持音乐播放与下载、私人 FM 多模式、一起听、听歌识曲，兼顾键盘、鼠标和屏幕阅读器的使用体验。
+易听是一款面向 Windows 的网易云音乐第三方桌面客户端。你可以用键盘、鼠标或屏幕阅读器搜索音乐、播放和下载歌曲、查看桌面歌词，也可以和朋友一起听歌。
+
+[下载最新正式版](https://github.com/ChenZ2000/YTPlayer/releases/latest) · [更新日志](changelog.md) · [中文快捷键](Languages/zh-CN/KeyboardShortcuts.md) · [English shortcuts](Languages/en-US/KeyboardShortcuts.md) · [Help translate YTPlayer](#help-translate-ytplayer)
 
 ## 系统要求
 
-- Windows 10/11 64 位
+Windows 10/11 x64。主程序需要 .NET 10 桌面运行时，启动器会检查并尝试安装缺少的运行时。部分登录方式和内置文档使用 Microsoft Edge WebView2。
 
 ## 快速开始
 
-1. 访问 [Releases 页面](https://github.com/ChenZ2000/YTPlayer/releases) 并下载最新构建版压缩包。
-2. 解压并运行 `YTPlayer.exe`。
-3. 享受音乐吧！
+1. 从 [Releases](https://github.com/ChenZ2000/YTPlayer/releases/latest) 下载程序压缩包（如 `YTPlayer-2.9.0.zip`）。完整解压到有写入权限的文件夹，保留 `libs` 和 `runtimes` 子目录，运行 `YTPlayer.exe`。
+2. 未设置界面语言时，易听默认使用英文。要切换到中文，请选择 **File and actions → Language → 简体中文**。切换后立即生效并保存，播放不中断。
+3. 在搜索框中输入歌名，按回车搜索。用上下光标浏览结果，按回车播放，按 `Shift+F10` 打开歌曲菜单。按 `F11` 切换歌词模式。
+4. 在“帮助 → 快捷键”中查阅完整按键说明。已有用户可通过“帮助 → 检查更新”升级。
 
-## 项目概述
+### Getting started in English
 
-- **技术栈**：.NET 10、Windows Forms、BASS 2.4、Newtonsoft.Json、QRCoder、WebView2、ClearScript
-- **定位**：桌面流媒体播放器，基于第三方 API 自研播放/缓存策略，兼顾音质、性能和可访问性体验
+Download the application ZIP (for example, `YTPlayer-2.9.0.zip`) from the [latest release](https://github.com/ChenZ2000/YTPlayer/releases/latest), extract the entire archive and run `YTPlayer.exe` on Windows 10 or 11 (x64). To switch from Chinese to English, choose **文件/操作 → 界面语言 / Language → English**.
 
-## 设计亮点
+Enter a song title and press Enter. Use the arrow keys to browse, Enter to play and `Shift+F10` to open the context menu. Press `F11` to cycle through lyric modes. Desktop lyrics work with your screen reader even when you switch to another app. See [Keyboard shortcuts](Languages/en-US/KeyboardShortcuts.md) or open **Help → Keyboard shortcuts** in YTPlayer.
 
-- 🛋️ 极简设计与直观的用户体验：根据登录状态、会员种类和账号数据自动调整 UI 和隐藏不可用功能，操作如风
-- 🦅 自由畅听：支持完善的解封和解灰能力，能无会员畅听绝大部分歌曲
-- 🎧 自动协调最高音质：根据当前用户会员权限、歌曲可用音质选项和用户选择动态决定
-- 高度自定义：⚙️ 控件支持随意拖拽拉伸，支持显示或隐藏序号、播放控制栏和各种屏幕阅读器提示，支持每一首歌曲的独立歌词翻译输出控制
+## 2.9.0 使用指南
+
+### 歌词显示与朗读
+
+在 **播放/控制 → 歌词输出模式** 中单选，也可用 `F11` 依下表顺序循环切换。每次只启用一种模式。
+
+| 模式 | 在哪里显示 | 屏幕阅读器何时朗读 |
+| --- | --- | --- |
+| 应用内歌词 | 主窗口歌词栏 | 仅当键盘焦点在易听内时 |
+| 关闭歌词 | 隐藏歌词栏和浮窗 | 不朗读歌词 |
+| 桌面歌词 | 独立浮窗 | 切到其他应用后也能朗读 |
+
+新配置默认选择“应用内歌词”。从 2.8.0 升级时，如果原来关闭了歌词朗读，升级后会保留为“关闭歌词”。想在主窗口重新看到歌词，可直接在菜单中选择“应用内歌词”。
+
+- 桌面歌词默认置顶，不抢焦点。拖动面板可以移动浮窗，拖动右侧可以调整宽度。关闭浮窗会切换到“关闭歌词”。
+- 在同一菜单下打开“桌面歌词设置”，可以切换“总在最前”、重置浮窗位置和宽度。有翻译时，可选择原文、翻译或同时显示两者。
+- 按左右光标、用 `F12` 跳转或拖动进度条后，歌词跟随新的播放位置。
+
+### 相似推荐
+
+在歌曲上按 `Shift+F10`，选择 **相似推荐**（英文界面为 **More like this**）。结果中会列出可用的相似歌曲、相关歌单和听友。按退格键返回原列表。
+
+### 自定义下载文件名
+
+打开 **文件/操作 → 自定义下载文件名**，选择歌曲名、歌手、专辑、发行年份、歌曲 ID 等字段。曲目序号仅用于批量下载，至少保留一个其他字段。
+
+1. 用上下光标浏览，按空格勾选或取消勾选。按 `Ctrl+Alt+上/下` 移动当前字段。
+2. 每次修改都会自动保存。浏览字段时只提示调序快捷键，文件名示例留在“预览”中，按 `Tab` 即可逐行查看。按 `Esc` 关闭。
+3. 三行预览分别对应单曲、歌词和批量下载。默认格式下，第一行是 `月亮代表我的心 - 邓丽君.mp3`，第三行是 `03. 海阔天空 - Beyond.mp3`。
 
 ## 功能总览
 
-[查看完整快捷键列表](Docs/KeyboardShortcuts.md)
-
 ### 登录与账号
-- 登录窗口依次提供“扫码登录”“手机号登录”“微信登录”和网页登录选项卡。
-- 扫码登录使用网易云音乐移动端 App 授权；手机号登录支持获取和填写短信验证码。
-- 微信登录先点击“加载微信登录二维码”，听到加载提示后等待二维码显示，再使用微信扫码确认。
-- 嵌入式网页登录支持官方网页提供的登录方式，完成后自动同步登录状态；网页加载速度受网络影响。
+
+- 可用网易云音乐手机应用扫码，或用手机号接收短信验证码登录。
+- 在“微信登录”选项卡选择“加载微信登录二维码”，待二维码出现后用微信扫码确认。
+- “网页登录”提供官方页面支持的登录方式，完成后自动同步登录状态。
 
 ### 搜索和浏览
-- 支持歌曲 / 歌手 / 专辑 / 歌单/播客多类型浏览和搜索、收藏/取消收藏、新歌单的创建和自建歌单的管理等
-- 搜索框支持直接粘贴网易云歌曲 / 歌单 / 专辑 / 歌手/播客的网页 URL，多 URL 用分号分隔，类型组合框自动切换到相应分类并在主列表自动显示解析结果。
-- 对当前播放的歌曲进行操作（查看来源、收藏、添加到歌单、下载等）
-- 各大分类、榜单、推荐和精品歌单内容
-- 收藏的歌手、专辑、播客等
-- 最近听过：包括歌曲、歌单、专辑和播客，支持通过上下文菜单或 `Delete` 删除播放记录，保留资源及收藏。
-- 私人 FM：支持默认、熟悉、探索、拼图模式及 42 个场景选项，自动扩展列表和播放队列。
-- 云盘浏览、上传、下载与删除。
-- 创建和收藏的歌单和自建歌单视图中的项目允许在一定范围内顺序自由调整（鼠标拖拽或快捷键 CTRL+Alt+上下光标），调整后会延时自动保存
-- 在主列表中按退格键返回上一页，按 F5 刷新当前页面
-- 在主窗口中按 `Ctrl+Shift+H` 直接返回主页，焦点移到主页列表第一项；也可选择“文件/操作 → 主页”
-- 分批加载的长列表支持在返回后恢复原项目；移除项目后选中原位置的下一项，删除末项时选中新末项。
-- 支持“不感兴趣”的歌曲可按 `Ctrl+D` 标记；`Delete` 统一用于当前页面支持的移除操作，菜单加速键为 `R`。删除自建歌单的入口仅在“创建和收藏的歌单”列表中提供。
+
+- 可搜索歌曲、歌手、专辑、歌单和播客，也可以在搜索框粘贴网易云音乐网页链接。多个链接用分号分隔，易听会识别类型并在主列表中显示结果。
+- 可浏览分类、榜单、精品歌单、个性推荐、收藏和最近播放，在云盘中上传、下载或删除歌曲。
+- 搜索和长列表会先显示已有信息。后续补齐歌手、专辑、时长等信息时，屏幕阅读器会更新朗读当前聚焦的条目，无需来回移动焦点。
+- 按退格键返回上一级，按 `F5` 刷新，按 `Ctrl+Shift+H` 返回主页并聚焦第一项。分批加载的长列表在返回时会尽量恢复原来的位置。
+- 在支持的项目上按 `Ctrl+L` 收藏，按 `Ctrl+U` 取消收藏。在提供“不感兴趣”操作的歌曲上按 `Ctrl+D` 反馈。
+- 在“创建和收藏的歌单”中可用鼠标拖放或按 `Ctrl+Alt+上/下` 调整歌单顺序。自建歌单中的歌曲也能这样排序，改动会自动保存。
+- 按 `Delete` 可以移除项目。在“最近播放”中只清除播放记录，保留原项目及收藏。删除自建歌单需在“创建和收藏的歌单”中操作。操作完成后选中下一项，移除末项时选中新末项。
 
 ### 私人 FM
 
-首页的“私人 FM”入口位于“云盘”之前。进入后，在任意歌曲的上下文菜单中展开“推荐模式（当前模式）”，即可单选切换：
+在私人 FM 歌曲的上下文菜单中展开“推荐模式”，从默认、熟悉、探索、拼图模式及 42 个场景、曲风和语言选项中选择。切换成功后立即追加歌曲，保留当前播放和列表位置，并自动保存选择。切换失败时继续使用原模式。
 
-- 默认、熟悉、探索、拼图模式。
-- 场景与心情：运动、专注、助眠、放松、雨天等。
-- 曲风与主题：说唱、摇滚、爵士、古典、轻音乐等。
-- 语言与地区：华语、欧美、粤语、日语、法语及全球。
+### 播放与控制
 
-选择会自动保存。切换成功后立即追加新模式的歌曲，之后继续按该模式补充，保留当前播放与已有列表位置；切换失败时继续使用原模式。
+| 操作 | 快捷键 |
+| --- | --- |
+| 播放或暂停 | 空格 |
+| 降低或提高音量，每次 2 个百分点 | `F1` / `F2` |
+| 上一首或下一首 | `F3` / `F4` |
+| 快退或快进 5 秒 | 左右光标 |
+| 插播当前选中的歌曲 | `Ctrl+I` |
+| 循环切换顺序播放、列表循环、单曲循环、随机播放 | `Ctrl+R` |
+| 切换控制栏、列表序号 | `F7` / `F8` |
+| 选择音频输出设备 | `F9` |
+| 切换歌词模式 | `F11` |
+| 跳转到指定时间或百分比，如 `1:02:30`、`2:30`、`30` 秒或 `50%` | `F12` |
+| 隐藏到系统托盘并继续播放 | `Shift+Esc` |
 
-### 播放/控制
-- 基于账户等级、歌曲可用资源和用户选择动态提供最佳音质
-- 播放/暂停（空格）
-- 上一曲/下一曲（F3/F4）
-- 快退/快进（左右箭头）
-- 音量减/音量加（F1/F2）
-- 任意时间跳转（F12）支持`时:分:秒`或`百分比加%`格式
-- 队列插播、播放次序选择（列表循环/顺序播放/单曲循环/列表随机），按 `Ctrl+R` 循环切换播放次序。
-- 支持输出歌词翻译，可选输出原文/翻译/原文及翻译
-- 屏幕阅读器歌词输出开关（F11）
-- 焦点跟随播放开关
-- 播放控件隐藏/显示开关：（F7），可随时切换播放控件的显示（包括播放/暂停按钮，进度滑块和音量滑块）
-- 序号隐藏/显示开关（F8），可随时切换列表序号的显示
-- 输出设备切换（F9）
+在“播放/控制”菜单中，勾选“序号”“控制栏”“焦点跟随播放”表示相应功能已启用。可用音质取决于歌曲资源、账号权限和所选音质。原资源不可用时，易听会尝试匹配替代音源，播放、下载和分享结果以实际可用资源为准。
 
 ### 一起听
 
-和朋友同步听歌，支持与网易云音乐客户端互通，播放、暂停、切歌和进度调整会在房间内同步。
+1. 登录后按 `Ctrl+Shift+T`，或选择“文件/操作 → 一起听”。
+2. 选择“创建一起听房间”，复制邀请链接发给朋友。加入已有房间时，粘贴完整邀请链接，选择“加入房间”。收到短链接时，先在浏览器中打开再复制完整地址。
+3. 房间内会同步播放、暂停、切歌和进度。按 `Esc` 关闭窗口会保持连接，再按 `Ctrl+Shift+T` 即可查看状态。要断开连接，请在窗口内退出房间。
 
-1. 登录网易云音乐账号，按 `Ctrl+Shift+T`，或选择“文件/操作 → 一起听”打开窗口。
-2. **邀请朋友**：点击“创建一起听房间”，再点击“复制邀请链接”，将链接分享给朋友。
-3. **加入朋友的房间**：将收到的一起听完整邀请链接粘贴到窗口中，点击“加入房间”。支持网易云音乐的一起听邀请链接。
-4. **返回播放界面**：按 `ESC` 关闭一起听窗口，房间仍保持连接；再次按 `Ctrl+Shift+T` 可查看房间状态。需要离开时，在窗口中点击“退出一起听房间”。
-
-一起听窗口会显示当前歌曲、播放状态和进度。
-
-### 歌曲解封/解灰
-- 遇到未登录/账号无 VIP 、歌曲在网易云音乐官方无资源/已下架时，应用会自动尝试查找和匹配替代资源并播放。
-**（不保证百分百命中率但支持绝大多数歌曲）**
-- 下载和分享同样支持从解封/解灰源抓取替代数据
+短暂的网络抖动和缓冲不会反复触发同步失败提示。持续停滞或连接异常时，易听仍会提醒。
 
 ### 下载与分享
-- 歌曲 / 歌单 / 专辑/播客/分类的下载和批量下载（CTRL+回车），下载任务支持排队、取消与状态可视化（传输管理）
-- 下载歌词：自动检测可用歌词及翻译并根据用户偏好以 LRC 格式下载。
-- 支持分享歌曲网页/直链和歌单、专辑、歌手、播客的网页。
 
-### 评论互动
-- 支持任意歌曲 / 专辑 / 歌单
-- 使用上下文菜单打开评论对话框
-- 以树视图形式查看评论和楼层回复，自动扩展动态加载
-- 支持单独的 F8 序号隐藏控制
-- 支持 Ctrl+C 复制和本人评论/回复的删除（上下文菜单或删除键)
-- 可直接在窗口底部编辑和发表评论， 按回车换行， 按 Shift + 回车发送
-- 在评论或回复节点上按回车打开回复对话框，按回车换行，按 Shift + 回车发送
+- 按 `Ctrl+Enter` 打开当前项目的下载选项，支持单曲、歌单、专辑、播客和分类批量下载。歌词按所选原文和翻译导出为 LRC 文件。
+- 在“文件/操作 → 传输管理”中查看或取消任务，选择“打开下载目录”可直接在文件资源管理器中查看文件。
+- 按 `Ctrl+S` 打开分享子菜单，可复制歌曲、歌单、专辑、歌手或播客等项目的网页链接。部分项目还提供直链。
 
-### 听歌识曲
-- 按 `Ctrl+Shift+L`，或选择“文件/操作 → 听歌识曲”打开识曲窗口。
-- 可以聆听麦克风附近的音乐，也可以识别电脑正在播放的声音；选择对应设备后开始识别。
+### 评论与听歌识曲
 
-### 无障碍阅读与操作
+- 在支持评论的项目上按 `Ctrl+C` 打开评论。左右光标折叠或展开回复，按回车回复，按 `Ctrl+C` 复制评论，按 `Delete` 删除自己的评论。编辑时按回车换行，按 `Shift+Enter` 发送。
+- 按 `Ctrl+Shift+L` 或选择“文件/操作 → 听歌识曲”。选择麦克风识别周围的音乐，或选择系统内录识别电脑正在播放的声音。匹配成功后自动停止，按 `Esc` 可取消。
 
-- 用户信息、关于、快捷键帮助等结构化内容采用网页式阅读区域，保留标题和列表。Tab 进入内容区后，可使用屏幕阅读器浏览模式的单键导航；继续按 Tab 或 Shift+Tab 可移到窗口其他控件。
-- 纯文本提示保留轻量的只读编辑框，支持上下光标逐行浏览和文本选择、复制。
-- 上下文菜单支持直接朗读首项，兼顾 NVDA 与争渡读屏的焦点事件表现，包括单项菜单和多级子菜单。
+### 无障碍与设置
+
+- 在用户信息、关于和快捷键窗口中，按 `Tab` 进入正文，使用屏幕阅读器的浏览模式按标题、列表或表格导航。按 `Tab` 或 `Shift+Tab` 离开正文。只读文本提示支持逐行浏览、选择和复制。
+- 在上下文菜单中用上下光标浏览，右光标展开子菜单，回车执行。使用争渡读屏时，可展开的项目会提示“有子菜单”。
+- 易听允许同时运行多个实例。每个实例保存自己修改过的设置，减少旧窗口关闭时覆盖其他窗口新设置的情况。
 
 ### 自动更新
-- 程序启动后会自动后台检查更新
-- 通过“帮助 → 检查更新”触发手动更新
-- 手动更新会检查最新版本包信息，有更新的话会弹出可更新提示
-- 若用户选择立即更新，内置更新器会在独立进程下载官方压缩包、解压、请求主程序退出后替换全部二进制，并在验证版本一致后重新启动易听。
-- 更新器全程提供进度与日志提示。
+
+易听启动后会在后台检查更新，也可在“帮助 → 检查更新”中手动检查。选择立即更新后，独立更新器会下载并解压正式版、关闭主程序、替换程序文件，核对版本后重新启动。更新窗口提供进度和日志。
 
 ## 构建方法
 
-### 环境要求
-- Windows 10/11 64 位
-- .NET 10 SDK
-- 支持 .NET 10 的 Visual Studio（含 MSBuild）与 PowerShell 7+
+在 Windows x64 上安装 .NET 10 SDK、支持 .NET 10 的 Visual Studio 或 Build Tools、.NET Framework 4.8 开发人员包和 PowerShell 7。主程序使用 .NET 10 和 Windows Forms，启动器、更新器使用 .NET Framework 4.8。
 
-### 构建脚本
+在仓库根目录运行以下命令，按需要选择 Debug 或 Release。脚本会还原 NuGet 依赖并调用 MSBuild 构建 x64 版本。
+
 ```powershell
-#### Release
-powershell -ExecutionPolicy Bypass -File .\Build.ps1
-
-#### Debug
-powershell -ExecutionPolicy Bypass -File .\Build-Debug.ps1
+pwsh -File .\Build-Debug.ps1
+pwsh -File .\Build.ps1
 ```
-可执行文件位于 `bin\Release\YTPlayer.exe` 或 `bin\Debug\YTPlayer.exe`，同时会生成并复制自动更新器 `YTPlayer.Updater.exe`。
 
-### 依赖还原
-项目使用 `PackageReference` 管理 NuGet 依赖，构建脚本会自动执行 `MSBuild /t:Restore` 或 `dotnet restore`。
+编译后运行 `bin\Debug\YTPlayer.exe` 或 `bin\Release\YTPlayer.exe`。启动器、主程序和更新器共用 `version.txt` 中的版本号。界面、键盘和读屏回归方法见[布局测试说明](Tests/Layout/README.md)。
+
+## 参与界面翻译
+
+界面以英文原文作为词条键和缺省文本。翻译和帮助只在源码的 [Languages](Languages) 目录维护，构建时嵌入程序集。运行时无需复制任何语言文件。
+
+1. 在仓库根目录用 PowerShell 7 运行 `pwsh ./scripts/New-Language.ps1 -Locale fr-FR -Name Français`，生成以英文为底稿的 `Languages/fr-FR.json`。把示例中的语言标记和本地名称换成目标语言。已有文件不会被覆盖。
+2. 在 `strings` 中只翻译右侧的值。保留左侧英文键及方括号内的用途提示。例如 `"[music category] Chinese"` 代表音乐分类，“中文”这一语言名则使用 `"Chinese"`。保留 `{0}`、`{1:F1}` 等占位符、助记键 `&`、制表符 `\t` 和换行符 `\r\n`。可调整占位符顺序。文件保存为 UTF-8。
+3. 可选的帮助文档请参考 [英文帮助](Languages/en-US)，将 `About.md` 和 `KeyboardShortcuts.md` 放在同名语言目录中，例如 `Languages/fr-FR/`。保留 `{{Version}}`、`## Buttons`、`action:close` 和快捷键表格的分隔符。
+4. 可运行 `pwsh ./scripts/New-Language.ps1 -Locale fr-FR -Check`，直接对照三个项目中的英文原文检查缺漏、空值和过期键。检查不会修改翻译文件。
+5. 按上文构建 x64 版本，打开 **File and actions → Language** 选择新语言。切换立即生效并写入配置。缺少的词条、缺少的帮助文档以及占位符有误的译文会回退到英文。欢迎提交 `Languages/` 下的翻译文件。
+
+### Help translate YTPlayer
+
+English is the source language. Run `pwsh ./scripts/New-Language.ps1 -Locale fr-FR -Name Français` from the repository root in PowerShell 7. Substitute your locale code and its native name. This creates `Languages/fr-FR.json` with the English text ready to translate.
+
+Translate only the values under `strings`. Leave the keys and their context hints intact. For example, `[music category] Chinese` refers to the music category, while `Chinese` refers to the language. Keep numbered placeholders and their formats, access keys, tabs and line breaks. Save as UTF-8. To translate help, copy the [English documents](Languages/en-US) to a folder with the same locale code.
+
+Run `pwsh ./scripts/New-Language.ps1 -Locale fr-FR -Check` to compare the catalog with the English messages in all three projects. This reports missing, empty and obsolete entries without changing your files.
+
+Build the x64 application, then select the language under **File and actions → Language**. Each build embeds the translations and help. Switching takes effect immediately and saves the selection. Missing translations and help pages fall back to English. Please contribute the files under `Languages/` in your pull request.
 
 ## 文档
 
-- `Docs/KeyboardShortcuts.md`：集中维护快捷键说明，构建时会被嵌入到快捷键参考对话框。
-- `Docs/About.md`：维护关于对话框的文案与按钮信息，文件顶部的 `--- ... ---` 元数据块可配置 `ProjectUrl`、`AuthorName`、`AuthorUrl`、`ContributorName`、`ContributorUrl` 等键，正文中支持 `{{Version}}` 等占位符。
-- [更新日志](changelog.md)：查看各版本的新功能和体验改进。
+- [快捷键说明](Languages/zh-CN/KeyboardShortcuts.md)与[英文版](Languages/en-US/KeyboardShortcuts.md)随程序编译。
+- [关于易听](Languages/zh-CN/About.md)与[英文版](Languages/en-US/About.md)使用文件顶部的元数据块配置项目、作者和贡献者链接，正文支持 `{{Version}}` 等占位符。
+- [更新日志](changelog.md)记录各版本的新功能和体验改进。
 
 ## 鸣谢
 
 ### 人员
-- 感谢[**@zjncn**](https://github.com/zjncn) 在早期给本项目提供的大量无障碍 UI 交互和后端实现灵感。
+- 感谢[**@zjncn**](https://github.com/zjncn) 为本项目早期的无障碍交互和后端实现提供灵感。
 ### 代码库
 - [**Binaryify/NeteaseCloudMusicApi**](https://github.com/Binaryify/NeteaseCloudMusicApi)
 - [**chaunsin/netease-cloud-music**](https://github.com/chaunsin/netease-cloud-music)
 - [**api-enhanced**](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)
 
-及本项目依赖的众多优秀第三方库
+也感谢 BASS、Newtonsoft.Json、QRCoder、WebView2、ClearScript 及其他依赖库的开发者。
 
-## 欢迎通过 Issue/PR 提出建议或提交改进
+欢迎在 [Issues](https://github.com/ChenZ2000/YTPlayer/issues) 中反馈问题，也欢迎通过 Pull Request 提交改进。
 
 Enjoy the music 🎶
 

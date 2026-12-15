@@ -14,7 +14,6 @@ public partial class MainForm
 	private void DisplayListItems(List<ListItemInfo> items, string? viewSource = null, string? accessibleName = null, bool preserveSelection = false, bool announceHeader = true, bool suppressFocus = false, bool allowSelection = true)
 	{
 		MarkListViewLayoutDataChanged();
-		_listLoadingPlaceholderActive = false;
 		ConfigureListViewDefault();
 		UpdateSequenceStartIndex(1);
 		int num = -1;
@@ -49,7 +48,7 @@ public partial class MainForm
 			}
 			if (list == null || list.Count == 0)
 			{
-				ShowListRetryPlaceholderCore(viewSource, accessibleName, "分类列表", announceHeader, suppressFocus: IsSearchViewSource(viewSource));
+				ShowListRetryPlaceholderCore(viewSource, accessibleName, L.T("Categories"), announceHeader, suppressFocus: IsSearchViewSource(viewSource));
 				return;
 			}
 			resultListView.BeginUpdate();
@@ -58,58 +57,7 @@ public partial class MainForm
 			int num2 = 1;
 			foreach (ListItemInfo item in list)
 			{
-				string text2 = item.Name ?? "未知";
-				string text3 = item.Creator ?? "";
-				string text4 = item.ExtraInfo ?? "";
-				string text5 = item.Description ?? string.Empty;
-				if (item.Type == ListItemType.Song)
-				{
-					SongInfo song = item.Song;
-					if (song != null && song.RequiresVip)
-					{
-						text2 += "  [VIP]";
-					}
-				}
-				switch (item.Type)
-				{
-				case ListItemType.Playlist:
-					text5 = item.Playlist?.Description ?? "";
-					break;
-				case ListItemType.Album:
-					(text3, text4, text5) = BuildAlbumDisplayLabels(item.Album);
-					break;
-				case ListItemType.Song:
-					text5 = ((!string.IsNullOrWhiteSpace(text5)) ? text5 : (item.Song?.FormattedDuration ?? ""));
-					break;
-				case ListItemType.Artist:
-					if (string.IsNullOrWhiteSpace(text5) && item.Artist != null)
-					{
-						text5 = item.Artist.Description ?? item.Artist.BriefDesc;
-					}
-					break;
-				case ListItemType.Podcast:
-				{
-					text3 = item.Podcast?.DjName ?? text3;
-					PodcastRadioInfo podcast = item.Podcast;
-					text4 = ((podcast != null && podcast.ProgramCount > 0) ? $"{item.Podcast.ProgramCount} 个节目" : text4);
-					text5 = ((!string.IsNullOrWhiteSpace(text5)) ? text5 : (item.Podcast?.Description ?? string.Empty));
-					break;
-				}
-				case ListItemType.PodcastEpisode:
-				{
-					text3 = ((!string.IsNullOrWhiteSpace(text3)) ? text3 : ((!string.IsNullOrWhiteSpace(item.PodcastEpisode?.DjName)) ? (item.PodcastEpisode.RadioName + " / " + item.PodcastEpisode.DjName) : (item.PodcastEpisode?.RadioName ?? string.Empty)));
-					PodcastEpisodeInfo podcastEpisode = item.PodcastEpisode;
-					if (podcastEpisode != null && podcastEpisode.PublishTime.HasValue)
-					{
-						text4 = item.PodcastEpisode.PublishTime.Value.ToString("yyyy-MM-dd");
-					}
-					if (string.IsNullOrWhiteSpace(text5))
-					{
-						text5 = item.PodcastEpisode?.Description ?? string.Empty;
-					}
-					break;
-				}
-				}
+				var (text2, text3, text4, text5) = BuildListItemLabels(item, viewSource);
 				ListViewItem listViewItem = new ListViewItem(new string[6]
 				{
 					string.Empty,
@@ -120,7 +68,8 @@ public partial class MainForm
 					text5
 				});
 				listViewItem.Tag = item;
-				SetListViewItemPrimaryText(listViewItem, text2);
+				if (item.Type == ListItemType.Song) SetSongRowName(listViewItem);
+				else SetListViewItemPrimaryText(listViewItem, text2);
 				resultListView.Items.Add(listViewItem);
 				num2++;
 			}
@@ -128,7 +77,7 @@ public partial class MainForm
 			string text6 = accessibleName;
 			if (string.IsNullOrWhiteSpace(text6))
 			{
-				text6 = "分类列表";
+				text6 = L.T("Categories");
 			}
                         ApplyListViewContext(viewSource, text6, announceHeader);
                 int fallbackIndex = ((num >= 0) ? Math.Min(num, resultListView.Items.Count - 1) : 0);
@@ -153,13 +102,12 @@ public partial class MainForm
 				_currentPodcastSounds.Clear();
 				_currentPodcast = null;
 				_homeItemIndexMap.Clear();
-				ShowListRetryPlaceholderCore(_currentViewSource, resultListView?.AccessibleName, "分类列表", announceHeader: true, suppressFocus: IsSearchViewSource(_currentViewSource));
+				ShowListRetryPlaceholderCore(_currentViewSource, resultListView?.AccessibleName, L.T("Categories"), announceHeader: true, suppressFocus: IsSearchViewSource(_currentViewSource));
 				return;
 			}
+			var focusedBefore = CaptureFocusedResult();
 			if (incremental && items != null && resultListView.Items.Count == _currentListItems.Count && _currentListItems.Count == items.Count)
 			{
-				int focusedListViewIndex = GetFocusedListViewIndex();
-				bool flag = false;
 				resultListView.BeginUpdate();
 				try
 				{
@@ -176,10 +124,6 @@ public partial class MainForm
 							{
 								_homeItemIndexMap[listItemInfo.CategoryId] = i;
 							}
-							if (i == focusedListViewIndex)
-							{
-								flag = true;
-							}
 						}
 					}
 				}
@@ -187,10 +131,7 @@ public partial class MainForm
 				{
 					EndListViewUpdateAndRefreshAccessibility();
 				}
-				if (flag)
-				{
-					QueueFocusedListViewItemRefreshAnnouncement(focusedListViewIndex);
-				}
+				FinishFocusedResultUpdate(focusedBefore);
 				return;
 			}
 			_currentSongs.Clear();
@@ -253,7 +194,7 @@ public partial class MainForm
 					ListViewItem value = new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"上一页",
+						L.T("Previous page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
@@ -262,7 +203,7 @@ public partial class MainForm
 					{
 						Tag = -2
 					};
-					SetListViewItemPrimaryText(value, "上一页");
+					SetListViewItemPrimaryText(value, L.T("Previous page"));
 					resultListView.Items.Add(value);
 				}
 				if (hasNextPage)
@@ -270,7 +211,7 @@ public partial class MainForm
 					ListViewItem value2 = new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"下一页",
+						L.T("Next page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
@@ -279,7 +220,7 @@ public partial class MainForm
 					{
 						Tag = -3
 					};
-					SetListViewItemPrimaryText(value2, "下一页");
+					SetListViewItemPrimaryText(value2, L.T("Next page"));
 					resultListView.Items.Add(value2);
 				}
 				if (hasPreviousPage || hasNextPage)
@@ -287,7 +228,7 @@ public partial class MainForm
 					ListViewItem value3 = new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"跳转",
+						L.T("Go to page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
@@ -296,7 +237,7 @@ public partial class MainForm
 					{
 						Tag = -4
 					};
-					SetListViewItemPrimaryText(value3, "跳转");
+					SetListViewItemPrimaryText(value3, L.T("Go to page"));
 					resultListView.Items.Add(value3);
 				}
 			}
@@ -307,24 +248,80 @@ public partial class MainForm
 				fallbackIndex = ResolvePendingListFocusIndex(fallbackIndex);
 				EnsureListSelectionWithoutFocus(fallbackIndex);
 			}
-			TryAnnounceLoadingPlaceholderReplacement();
+			FinishFocusedResultUpdate(focusedBefore);
 		}
+	}
+
+	private static (string Name, string Creator, string Extra, string Description) BuildListItemLabels(ListItemInfo item, string? viewSource)
+	{
+		string text2 = item.Name ?? L.T("Unknown");
+		if (viewSource?.StartsWith(SimilarSourcePrefix, StringComparison.OrdinalIgnoreCase) == true)
+		{
+			text2 = item.Type switch
+			{
+				ListItemType.Playlist => L.F($"Playlist: {text2}"),
+				ListItemType.Song => L.F($"Song: {text2}"),
+				ListItemType.Listener => L.F($"Listener: {text2}"),
+				_ => text2
+			};
+		}
+		string text3 = item.Creator ?? "";
+		string text4 = item.ExtraInfo ?? "";
+		string text5 = item.Description ?? string.Empty;
+		if (item.Type == ListItemType.Song)
+		{
+			SongInfo song = item.Song;
+			if (song != null && song.RequiresVip)
+			{
+				text2 += "  [VIP]";
+			}
+		}
+		switch (item.Type)
+		{
+		case ListItemType.Playlist:
+			text5 = item.Playlist?.Description ?? "";
+			break;
+		case ListItemType.Album:
+			(text3, text4, text5) = BuildAlbumDisplayLabels(item.Album);
+			break;
+		case ListItemType.Song:
+			text5 = ((!string.IsNullOrWhiteSpace(text5)) ? text5 : (item.Song?.FormattedDuration ?? ""));
+			break;
+		case ListItemType.Artist:
+			if (string.IsNullOrWhiteSpace(text5) && item.Artist != null)
+			{
+				text5 = item.Artist.Description ?? item.Artist.BriefDesc;
+			}
+			break;
+		case ListItemType.Podcast:
+		{
+			text3 = item.Podcast?.DjName ?? text3;
+			PodcastRadioInfo podcast = item.Podcast;
+			text4 = ((podcast != null && podcast.ProgramCount > 0) ? L.F($"Episodes: {item.Podcast.ProgramCount}") : text4);
+			text5 = ((!string.IsNullOrWhiteSpace(text5)) ? text5 : (item.Podcast?.Description ?? string.Empty));
+			break;
+		}
+		case ListItemType.PodcastEpisode:
+		{
+			text3 = ((!string.IsNullOrWhiteSpace(text3)) ? text3 : ((!string.IsNullOrWhiteSpace(item.PodcastEpisode?.DjName)) ? (item.PodcastEpisode.RadioName + " / " + item.PodcastEpisode.DjName) : (item.PodcastEpisode?.RadioName ?? string.Empty)));
+			PodcastEpisodeInfo podcastEpisode = item.PodcastEpisode;
+			if (podcastEpisode != null && podcastEpisode.PublishTime.HasValue)
+			{
+				text4 = item.PodcastEpisode.PublishTime.Value.ToString("yyyy-MM-dd");
+			}
+			if (string.IsNullOrWhiteSpace(text5))
+			{
+				text5 = item.PodcastEpisode?.Description ?? string.Empty;
+			}
+			break;
+		}
+		}
+		return (text2, text3, text4, text5);
 	}
 
 	private void FillListViewItemFromListItemInfo(ListViewItem item, ListItemInfo listItem, int displayIndex, bool preserveDisplayIndex = false)
 	{
-		string nameText = listItem.Name ?? "未知";
-		string creatorText = listItem.Creator ?? string.Empty;
-		string extraInfoText = listItem.ExtraInfo ?? string.Empty;
-		string descriptionText = listItem.Description ?? string.Empty;
-		if (listItem.Type == ListItemType.Song)
-		{
-			SongInfo song = listItem.Song;
-			if (song != null && song.RequiresVip)
-			{
-				nameText += "  [VIP]";
-			}
-		}
+		var (nameText, creatorText, extraInfoText, descriptionText) = BuildListItemLabels(listItem, _currentViewSource);
 		bool isHomePageView = string.Equals(_currentViewSource, "homepage", StringComparison.OrdinalIgnoreCase);
 		EnsureSubItemCount(item, 6);
 		string indexText = FormatIndex(displayIndex);
@@ -340,8 +337,9 @@ public partial class MainForm
 		item.SubItems[3].Text = creatorText;
 		item.SubItems[4].Text = extraInfoText;
 		item.SubItems[5].Text = descriptionText;
-		SetListViewItemPrimaryText(item, nameText);
 		item.Tag = listItem;
+		if (listItem.Type == ListItemType.Song) SetSongRowName(item);
+		else SetListViewItemPrimaryText(item, nameText);
 		UpdateListViewItemAccessibilityProperties(item, IsNvdaRunningCached());
 	}
 

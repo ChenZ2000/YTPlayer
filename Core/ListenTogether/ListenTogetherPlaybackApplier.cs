@@ -35,18 +35,26 @@ namespace YTPlayer.Core.ListenTogether
                 await player.LoadAsync(snapshot.SongId, token);
                 Check();
                 if (player.SongId != snapshot.SongId || player.State == PlaybackState.Idle || player.State == PlaybackState.Stopped)
-                    throw new InvalidOperationException("房间歌曲未能在本机播放，请检查歌曲权限或网络连接。");
+                    throw new InvalidOperationException(L.T("Cannot play the room’s track on this device. Check your connection and access to the song."));
             }
             // Pause immediately, including during buffering, before any cache wait for a seek.
             if (!snapshot.IsPlaying) player.Pause();
+            double tolerance = snapshot.IsPlaying ? 2 : 0.75;
             for (int attempt = 0; attempt < 2; attempt++)
             {
                 Check();
                 double position = Target();
-                if (Math.Abs(player.Position - position) < (snapshot.IsPlaying ? 2 : 0.75)) break;
+                if (Math.Abs(player.Position - position) < tolerance) break;
                 bool sought = await player.SeekAsync(position, token);
                 Check();
-                if (!sought) throw new InvalidOperationException("一起听进度同步未完成，正在等待歌曲缓存。");
+                if (!sought)
+                {
+                    // The decoder can catch up while the cache waiter times out.
+                    if (Math.Abs(player.Position - Target()) >= tolerance)
+                        throw new ListenTogetherCachePendingException();
+                    changed = true;
+                    break;
+                }
                 changed = true;
                 // A playing room advances while this device waits for cached audio. Recalculate
                 // the target once before resuming, rather than resuming at the stale wait target.
@@ -55,9 +63,9 @@ namespace YTPlayer.Core.ListenTogether
             Check();
             if (snapshot.IsPlaying && player.State == PlaybackState.Paused) player.Resume();
             if (snapshot.IsPlaying && player.State != PlaybackState.Playing && player.State != PlaybackState.Buffering)
-                throw new InvalidOperationException("一起听播放状态尚未在本机生效。");
+                throw new InvalidOperationException(L.T("Playback has not started on this device yet."));
             if (!snapshot.IsPlaying && player.State != PlaybackState.Paused)
-                throw new InvalidOperationException("一起听暂停状态尚未在本机生效。");
+                throw new InvalidOperationException(L.T("Playback has not paused on this device yet."));
             Check();
             player.RefreshPresentation(changed);
         }

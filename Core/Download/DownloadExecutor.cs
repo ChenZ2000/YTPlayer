@@ -128,8 +128,8 @@ namespace YTPlayer.Core.Download
             if (string.IsNullOrWhiteSpace(task.DownloadUrl))
             {
                 task.Status = DownloadStatus.Failed;
-                task.ErrorMessage = "下载链接为空";
-                DownloadFailed?.Invoke(task, new InvalidOperationException("下载链接为空"));
+                task.ErrorMessage = L.T("The download link is empty");
+                DownloadFailed?.Invoke(task, new InvalidOperationException(L.T("The download link is empty")));
                 return false;
             }
 
@@ -147,7 +147,7 @@ namespace YTPlayer.Core.Download
                     if (success)
                     {
                         // 下载成功，重命名临时文件
-                        DownloadFileHelper.RenameTempFile(task.TempFilePath, task.DestinationPath);
+                        task.DestinationPath = DownloadFileHelper.RenameTempFile(task.TempFilePath, task.DestinationPath);
 
                         // 写入元数据和歌词（如果启用）
                         if (_metadataWriter != null)
@@ -212,7 +212,7 @@ namespace YTPlayer.Core.Download
 
                     // 用户取消，不重试
                     task.Status = DownloadStatus.Cancelled;
-                    task.ErrorMessage = "用户取消下载";
+                    task.ErrorMessage = L.T("Download canceled by user");
                     DebugLogger.Log(
                         DebugLogger.LogLevel.Info,
                         "DownloadExecutor",
@@ -240,7 +240,7 @@ namespace YTPlayer.Core.Download
                     {
                         // 重试次数用尽，失败
                         task.Status = DownloadStatus.Failed;
-                        task.ErrorMessage = $"下载失败: {ex.Message}";
+                        task.ErrorMessage = L.F($"Could not download the track. {ex.Message}");
 
                         DebugLogger.LogException(
                             "DownloadExecutor",
@@ -268,7 +268,7 @@ namespace YTPlayer.Core.Download
                 if (string.IsNullOrWhiteSpace(lyricContent))
                 {
                     task.Status = DownloadStatus.Failed;
-                    task.ErrorMessage = "该歌曲没有歌词";
+                    task.ErrorMessage = L.T("No lyrics available for this song");
                     DownloadFailed?.Invoke(task, new InvalidOperationException(task.ErrorMessage));
                     return false;
                 }
@@ -281,10 +281,14 @@ namespace YTPlayer.Core.Download
                 }
 
                 task.Status = DownloadStatus.Downloading;
-                using (var writer = new StreamWriter(task.DestinationPath, false, Encoding.UTF8))
+                string temp = Path.Combine(directory ?? string.Empty, Path.GetRandomFileName());
+                try
                 {
-                    await writer.WriteAsync(lyricText).ConfigureAwait(false);
+                    await File.WriteAllTextAsync(temp, lyricText, Encoding.UTF8, cancellationToken).ConfigureAwait(false);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    task.DestinationPath = DownloadFileHelper.RenameTempFile(temp, task.DestinationPath);
                 }
+                finally { DownloadFileHelper.DeleteTempFileIfExists(temp); }
 
                 task.LyricContent = null;
 
@@ -356,6 +360,7 @@ namespace YTPlayer.Core.Download
 
             // 检查是否有未完成的临时文件（断点续传）
             long startPosition = 0;
+            task.DownloadedBytes = 0;
             if (File.Exists(task.TempFilePath))
             {
                 var fileInfo = new FileInfo(task.TempFilePath);
@@ -391,17 +396,7 @@ namespace YTPlayer.Core.Download
                 // 检查响应状态
                 if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.PartialContent)
                 {
-                    throw new HttpRequestException($"HTTP 请求失败: {response.StatusCode}");
-                }
-
-                // 获取内容总大小
-                if (task.TotalBytes == 0)
-                {
-                    task.TotalBytes = response.Content.Headers.ContentLength ?? 0;
-                    if (task.TotalBytes == 0 && startPosition == 0)
-                    {
-                        throw new InvalidOperationException("无法获取文件大小");
-                    }
+                    throw new HttpRequestException(L.F($"HTTP request failed. {response.StatusCode}"));
                 }
 
                 // 如果服务器不支持 Range 请求（返回 200 而不是 206），需要从头下载
@@ -414,16 +409,20 @@ namespace YTPlayer.Core.Download
 
                     startPosition = 0;
                     task.DownloadedBytes = 0;
-
-                    // 删除旧的临时文件
-                    DownloadFileHelper.DeleteTempFileIfExists(task.TempFilePath);
                 }
+
+                var headers = response.Content.Headers;
+                if (response.StatusCode == HttpStatusCode.PartialContent && headers.ContentRange?.From != startPosition)
+                    throw new IOException(L.T("Download resume position does not match."));
+                task.TotalBytes = headers.ContentRange?.Length ?? (headers.ContentLength + startPosition) ?? task.TotalBytes;
+                if (task.TotalBytes == 0 && startPosition == 0)
+                    throw new InvalidOperationException(L.T("Could not determine file size"));
 
                 // 开始下载到临时文件
                 using (var contentStream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
                 {
                     // 打开或创建临时文件
-                    FileMode fileMode = startPosition > 0 ? FileMode.Append : FileMode.Create;
+                    FileMode fileMode = startPosition > 0 ? FileMode.Open : FileMode.Create;
                     using (var fileStream = new FileStream(
                         task.TempFilePath,
                         fileMode,
@@ -431,7 +430,9 @@ namespace YTPlayer.Core.Download
                         FileShare.None,  // 独占访问，防止被删除
                         BUFFER_SIZE))
                     {
-                        // 保存文件句柄到任务（占用文件）
+                        if (fileStream.Length != startPosition) throw new IOException(L.T("Download resume position changed. Try again."));
+                    fileStream.Position = startPosition;
+                    // 保存文件句柄到任务（占用文件）
                         task.FileHandle = fileStream;
 
                         // 下载数据

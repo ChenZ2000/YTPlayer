@@ -266,8 +266,8 @@ namespace YTPlayer.Core.Download
         {
             double allocation = GetDownloadBandwidthAllocation();
             string state = _isPlaybackActive
-                ? (_isPrecacheActive ? "播放中+预加载" : "播放中")
-                : "无播放";
+                ? (_isPrecacheActive ? L.T("Playing and preloading") : L.T("Playing"))
+                : L.T("Playback inactive");
 
             DebugLogger.Log(
                 DebugLogger.LogLevel.Info,

@@ -69,7 +69,6 @@ namespace YTPlayer.Forms.Download
             this.tabPageActive.Padding = new System.Windows.Forms.Padding(3);
             this.tabPageActive.Size = new System.Drawing.Size(952, 465);
             this.tabPageActive.TabIndex = 0;
-            this.tabPageActive.Text = "下载中";
             this.tabPageActive.UseVisualStyleBackColor = true;
             //
             // lvActive
@@ -91,7 +90,6 @@ namespace YTPlayer.Forms.Download
             this.btnCancelAll.Name = "btnCancelAll";
             this.btnCancelAll.Size = new System.Drawing.Size(100, 34);
             this.btnCancelAll.TabIndex = 1;
-            this.btnCancelAll.Text = "全部取消";
             this.btnCancelAll.UseVisualStyleBackColor = true;
             this.btnCancelAll.Click += new System.EventHandler(this.BtnCancelAll_Click);
             //
@@ -104,7 +102,6 @@ namespace YTPlayer.Forms.Download
             this.tabPageUpload.Padding = new System.Windows.Forms.Padding(3);
             this.tabPageUpload.Size = new System.Drawing.Size(952, 465);
             this.tabPageUpload.TabIndex = 2;
-            this.tabPageUpload.Text = "上传中";
             this.tabPageUpload.UseVisualStyleBackColor = true;
             //
             // lvUpload
@@ -126,7 +123,6 @@ namespace YTPlayer.Forms.Download
             this.btnCancelAllUpload.Name = "btnCancelAllUpload";
             this.btnCancelAllUpload.Size = new System.Drawing.Size(100, 34);
             this.btnCancelAllUpload.TabIndex = 1;
-            this.btnCancelAllUpload.Text = "全部取消";
             this.btnCancelAllUpload.UseVisualStyleBackColor = true;
             this.btnCancelAllUpload.Click += new System.EventHandler(this.BtnCancelAllUpload_Click);
             //
@@ -139,7 +135,6 @@ namespace YTPlayer.Forms.Download
             this.tabPageCompleted.Padding = new System.Windows.Forms.Padding(3);
             this.tabPageCompleted.Size = new System.Drawing.Size(952, 465);
             this.tabPageCompleted.TabIndex = 1;
-            this.tabPageCompleted.Text = "已完成";
             this.tabPageCompleted.UseVisualStyleBackColor = true;
             //
             // lvCompleted
@@ -161,7 +156,6 @@ namespace YTPlayer.Forms.Download
             this.btnClearAll.Name = "btnClearAll";
             this.btnClearAll.Size = new System.Drawing.Size(100, 34);
             this.btnClearAll.TabIndex = 1;
-            this.btnClearAll.Text = "全部清除";
             this.btnClearAll.UseVisualStyleBackColor = true;
             this.btnClearAll.Click += new System.EventHandler(this.BtnClearAll_Click);
             //
@@ -173,11 +167,23 @@ namespace YTPlayer.Forms.Download
             this.Padding = new System.Windows.Forms.Padding(12);
             this.tabControl.Dock = System.Windows.Forms.DockStyle.Fill;
             this.Controls.Add(this.tabControl);
+            openDirectory = new System.Windows.Forms.Button
+            {
+                Name = "btnOpenDownloadDirectory",
+                TabIndex = 0
+            };
+            openDirectory.Click += (_, _) => DownloadDirectory.Open(this);
+            var footer = YTPlayer.Utils.DialogLayout.CreateButtonRow(openDirectory);
+            footer.Name = "transferFooter";
+            footer.Dock = System.Windows.Forms.DockStyle.Bottom;
+            footer.TabIndex = 1;
+            footer.Padding = new System.Windows.Forms.Padding(0, 6, 0, 0);
+            this.Controls.Add(footer);
             this.MinimumSize = new System.Drawing.Size(800, 400);
             this.Name = "DownloadManagerForm";
             this.ShowIcon = false;
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
-            this.Text = "传输管理";
+            ApplyTransferCaptions();
             this.tabControl.ResumeLayout(false);
             this.tabPageActive.ResumeLayout(false);
             this.tabPageUpload.ResumeLayout(false);
@@ -188,6 +194,7 @@ namespace YTPlayer.Forms.Download
 
         #endregion
 
+        private System.Windows.Forms.Button openDirectory;
         private System.Windows.Forms.TabControl tabControl;
         private System.Windows.Forms.TabPage tabPageActive;
         private System.Windows.Forms.TabPage tabPageUpload;

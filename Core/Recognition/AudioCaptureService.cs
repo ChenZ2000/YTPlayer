@@ -54,13 +54,13 @@ namespace YTPlayer.Core.Recognition
                 bool isDefault = !loopback && (info.Flags & Default) != 0;
                 if (isDefault && result.All(d => d.DeviceId != AudioInputDeviceInfo.WindowsDefaultId))
                     result.Insert(0, new AudioInputDeviceInfo { DeviceId = AudioInputDeviceInfo.WindowsDefaultId,
-                        DisplayName = "麦克风：Windows 默认输入设备", BassDeviceIndex = -1, IsDefault = true });
+                        DisplayName = L.T("Microphone: Windows default input"), BassDeviceIndex = -1, IsDefault = true });
                 if (name.Equals("Default", StringComparison.OrdinalIgnoreCase) || endpoint.Equals("Default", StringComparison.OrdinalIgnoreCase)) continue;
                 if (loopback && endpoint == defaultOutput)
                     result.Add(new AudioInputDeviceInfo { DeviceId = AudioInputDeviceInfo.LoopbackId,
-                        DisplayName = "系统内录：Windows 默认播放设备（" + name + "）", BassDeviceIndex = i, IsLoopback = true });
+                        DisplayName = L.F($"System audio: Windows default output ({name})"), BassDeviceIndex = i, IsLoopback = true });
                 result.Add(new AudioInputDeviceInfo { DeviceId = string.IsNullOrEmpty(endpoint) ? $"rec:{i}" : "endpoint:" + endpoint,
-                    DisplayName = (loopback ? "系统内录：" : "录音输入：") + name,
+                    DisplayName = (loopback ? L.T("System audio: ") : L.T("Audio input: ")) + name,
                     BassDeviceIndex = i, IsDefault = isDefault, IsLoopback = loopback });
             }
             return result;
@@ -102,12 +102,12 @@ namespace YTPlayer.Core.Recognition
             {
                 // Resolve endpoint identity afresh after USB/default-device changes.
                 var current = EnumerateDevices().FirstOrDefault(d => d.DeviceId == device.DeviceId)
-                    ?? throw new InvalidOperationException("所选音频设备已断开，请重新选择聆听设备。");
-                if (!BASS_RecordInit(current.BassDeviceIndex)) throw CaptureError("录音设备初始化失败");
+                    ?? throw new InvalidOperationException(L.T("The selected device disconnected. Choose another audio input."));
+                if (!BASS_RecordInit(current.BassDeviceIndex)) throw CaptureError(L.T("Could not initialize the recording device"));
                 ownsDevice = true;
                 recordingDevice = BASS_RecordGetDevice();
                 handle = BASS_RecordStart(8000, 1, 0, callback, IntPtr.Zero);
-                if (handle == 0) throw CaptureError("开始录制失败");
+                if (handle == 0) throw CaptureError(L.T("Could not start recording"));
                 var elapsed = Stopwatch.StartNew();
                 int target = Math.Min(3, durationSeconds) * 16000;
                 while (true)
@@ -116,7 +116,7 @@ namespace YTPlayer.Core.Recognition
                     byte[]? snapshot = null;
                     lock (bufferLock)
                     {
-                        if (callbackError != null) throw new InvalidOperationException("读取音频数据失败。", callbackError);
+                        if (callbackError != null) throw new InvalidOperationException(L.T("Could not read audio data."), callbackError);
                         if (written >= target) snapshot = buffer.AsSpan(0, target).ToArray();
                     }
                     if (snapshot != null)
@@ -126,9 +126,9 @@ namespace YTPlayer.Core.Recognition
                         target = Math.Min(buffer.Length, target + 3 * 16000);
                         continue;
                     }
-                    if (BASS_ChannelIsActive(handle) == 0) throw new InvalidOperationException("录音设备已停止，请检查设备连接或麦克风权限。");
+                    if (BASS_ChannelIsActive(handle) == 0) throw new InvalidOperationException(L.T("The recording device stopped. Check its connection and microphone permissions."));
                     if (elapsed.Elapsed.TotalSeconds > durationSeconds + 5)
-                        throw new InvalidOperationException(current.IsLoopback ? "没有收到足够的系统声音，请确认音乐正在所选播放设备上播放。" : "没有收到足够的录音，请检查麦克风权限和输入设备。");
+                        throw new InvalidOperationException(current.IsLoopback ? L.T("Not enough system audio recorded. Check that music is playing on the selected device.") : L.T("Not enough audio recorded. Check microphone permissions and input device."));
                     await Task.Delay(40, token).ConfigureAwait(false);
                 }
             }
@@ -146,8 +146,8 @@ namespace YTPlayer.Core.Recognition
         private static Exception CaptureError(string operation)
         {
             int code = BASS_ErrorGetCode();
-            string reason = code switch { 3 or 23 => "设备不可用或已断开", 6 => "设备不支持所需的录音格式", 14 or 46 => "设备正在被占用", 49 => "未获得录音权限，请检查 Windows 麦克风隐私设置", _ => $"音频错误 {code}" };
-            return new InvalidOperationException(operation + "：" + reason);
+            string reason = code switch { 3 or 23 => L.T("Device unavailable or disconnected"), 6 => L.T("The device does not support the required recording format."), 14 or 46 => L.T("The device is in use"), 49 => L.T("Recording access denied. Check the Windows microphone privacy settings."), _ => L.F($"Audio error {code}") };
+            return new InvalidOperationException(L.F($"{operation}: {reason}"));
         }
     }
 }

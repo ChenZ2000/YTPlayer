@@ -1,0 +1,9 @@
+<Project>
+  <!-- The English messages are literals in the shared sources. Deliberately
+       disable MSBuild's automatic culture splitting into satellite assemblies. -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)*.json" WithCulture="false">
+      <LogicalName>YTPlayer.Languages.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+</Project>

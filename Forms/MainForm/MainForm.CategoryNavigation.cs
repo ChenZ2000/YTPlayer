@@ -22,17 +22,17 @@ public partial class MainForm
 			{
 				SaveNavigationState();
 			}
-			UpdateStatusBar("正在加载 " + categoryId + "...");
+			UpdateStatusBar(L.F($"Loading {categoryId}…"));
 			if (!await TryLoadCategoryContentAsync(categoryId, pendingFocusIndex))
 			{
-				MessageBox.Show("未知的分类: " + categoryId, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				MessageBox.Show(L.F($"Unknown category: {categoryId}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
 		}
 		catch (Exception ex)
 		{
 			Debug.WriteLine($"[LoadCategoryContent] 异常: {ex}");
-			MessageBox.Show("加载分类内容失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("加载失败");
+			MessageBox.Show(L.F($"Could not load this category. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Loading failed"));
 		}
 	}
 
@@ -116,19 +116,19 @@ public partial class MainForm
 			await LoadNewSongs();
 			return true;
 		case "new_songs_all":
-			await LoadNewSongsByArea(0, "全部", "new_songs_all", categoryOffset, skipSave: true);
+			await LoadNewSongsByArea(0, L.T("All"), "new_songs_all", categoryOffset, skipSave: true);
 			return true;
 		case "new_songs_chinese":
-			await LoadNewSongsByArea(7, "华语", "new_songs_chinese", categoryOffset, skipSave: true);
+			await LoadNewSongsByArea(7, L.T("Chinese", "music category"), "new_songs_chinese", categoryOffset, skipSave: true);
 			return true;
 		case "new_songs_western":
-			await LoadNewSongsByArea(96, "欧美", "new_songs_western", categoryOffset, skipSave: true);
+			await LoadNewSongsByArea(96, L.T("Western"), "new_songs_western", categoryOffset, skipSave: true);
 			return true;
 		case "new_songs_japan":
-			await LoadNewSongsByArea(8, "日本", "new_songs_japan", categoryOffset, skipSave: true);
+			await LoadNewSongsByArea(8, L.T("Japanese", "music category"), "new_songs_japan", categoryOffset, skipSave: true);
 			return true;
 		case "new_songs_korea":
-			await LoadNewSongsByArea(16, "韩国", "new_songs_korea", categoryOffset, skipSave: true);
+			await LoadNewSongsByArea(16, L.T("Korean", "music category"), "new_songs_korea", categoryOffset, skipSave: true);
 			return true;
 		case "playlist_category":
 			await LoadPlaylistCategory();

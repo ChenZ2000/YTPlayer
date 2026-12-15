@@ -1,9 +1,18 @@
 # WinForms 布局回归
 
-在仓库根目录运行：
+在仓库根目录使用 PowerShell 7 运行。脚本默认测试简体中文。英文界面可通过当前进程的 `YTPLAYER_LAYOUT_LANGUAGE` 指定，分别保存报告可以避免覆盖。
 
 ```powershell
-.\scripts\Test-DialogLayout.ps1
+$previousLanguage = $env:YTPLAYER_LAYOUT_LANGUAGE
+try {
+    foreach ($language in "zh-CN", "en-US") {
+        $env:YTPLAYER_LAYOUT_LANGUAGE = $language
+        .\scripts\Test-DialogLayout.ps1 -ReportRoot "artifacts\layout\regression\$language"
+    }
+}
+finally {
+    $env:YTPLAYER_LAYOUT_LANGUAGE = $previousLanguage
+}
 ```
 
 脚本先使用项目指定的 Visual Studio MSBuild 构建 Debug/x64，检查成品更新器旁的 DPI 配置，再还原并运行 NUnitLite 5.0.0。测试工具包仅安装到 `artifacts/layout/packages`，不成为应用发布依赖。结果、UTF-8 控件尺寸记录和 PNG 渲染图保存在 `artifacts/layout/regression`。
@@ -16,7 +25,7 @@
 
 如果检测到随应用提供的 NVDA 控制 DLL，测试会输出 `nvdaController_testIfRunning` 的结果；`0` 表示 NVDA 正在运行。可访问性断言检查 WinForms/MSAA 名称、角色、完整文本和实际焦点，不等同于逐字核对 NVDA 合成语音。
 
-本次复现的主要问题：
+## 布局问题与检查依据
 
 | 位置 | 可验证的原因 | 修复方式 |
 | --- | --- | --- |

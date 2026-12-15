@@ -196,7 +196,7 @@ public class MessageTextTests
     {
         using var room = new ListenTogetherDialog();
         room.SetPlaybackSummary("歌曲\n进度\r状态");
-        var status = LayoutTests.Descendants(room).OfType<TextBox>().Single(box => box.AccessibleName == "房间播放状态");
+        var status = LayoutTests.Descendants(room).OfType<TextBox>().Single(box => box.AccessibleName == L.T("Room playback"));
         status.WordWrap = false;
         Assert.That(NativeLines(status), Is.EqualTo(3));
 

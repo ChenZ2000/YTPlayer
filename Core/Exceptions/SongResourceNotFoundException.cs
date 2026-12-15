@@ -9,7 +9,7 @@ namespace YTPlayer.Core
     /// </summary>
     public sealed class SongResourceNotFoundException : Exception
     {
-        private const string DefaultMessage = "请求的歌曲资源不存在或已被移除。";
+        private static string DefaultMessage => L.T("The requested song is unavailable or has been removed.");
 
         public SongResourceNotFoundException(IEnumerable<string>? songIds)
             : this(DefaultMessage, songIds, null)

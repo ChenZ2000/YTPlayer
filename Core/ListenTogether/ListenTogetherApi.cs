@@ -7,7 +7,7 @@ namespace YTPlayer.Core.ListenTogether
 {
     public sealed class ListenTogetherApiException : Exception
     {
-        public ListenTogetherApiException(int code, string message, string? operation = null) : base($"{message}（错误码 {code}）") { Code = code; Operation = operation; }
+        public ListenTogetherApiException(int code, string message, string? operation = null) : base(L.F($"{message} (error code {code})")) { Code = code; Operation = operation; }
         public int Code { get; }
         public string? Operation { get; }
     }
@@ -28,15 +28,15 @@ namespace YTPlayer.Core.ListenTogether
             int code = result.Value<int?>("code") ?? 0;
             if (code != 200)
             {
-                string message = result.Value<string>("message") ?? result.Value<string>("msg") ?? "网易云一起听请求失败";
-                if (code == 301) message = "登录会话已失效，请重新登录网易云音乐";
+                string message = result.Value<string>("message") ?? result.Value<string>("msg") ?? L.T("Listen Together request failed");
+                if (code == 301) message = L.T("Session expired. Sign in to NetEase Cloud Music again.");
                 throw new ListenTogetherApiException(code, message, operation);
             }
 
             var data = result["data"] as JObject
-                ?? throw new ListenTogetherApiException(-1, "网易云一起听响应缺少 data 对象", operation);
+                ?? throw new ListenTogetherApiException(-1, L.T("Listen Together response is missing the data object"), operation);
             if (data.Value<bool?>("success") == false || data.Value<bool?>("result") == false)
-                throw new ListenTogetherApiException(code, data.Value<string>("message") ?? "网易云未接受本次一起听操作", operation);
+                throw new ListenTogetherApiException(code, data.Value<string>("message") ?? L.T("NetEase Cloud Music did not accept this Listen Together action."), operation);
             return data;
         }
 
@@ -45,7 +45,7 @@ namespace YTPlayer.Core.ListenTogether
         {
             var data = await RequestAsync("status/get", new JObject(), token).ConfigureAwait(false);
             if (data["inRoom"]?.Type != JTokenType.Boolean)
-                throw new ListenTogetherApiException(-1, "网易云未返回有效的房间状态");
+                throw new ListenTogetherApiException(-1, L.T("NetEase Cloud Music did not return a valid room status."));
             return data;
         }
         public Task<JObject> CheckAsync(string roomId, CancellationToken token) => RequestAsync("room/check", new JObject { ["roomId"] = roomId }, token);
@@ -54,7 +54,7 @@ namespace YTPlayer.Core.ListenTogether
         {
             var data = await RequestAsync("end/v2", new JObject { ["roomId"] = roomId }, token).ConfigureAwait(false);
             if (data.Value<bool?>("success") != true)
-                throw new ListenTogetherApiException(-1, "网易云未确认退出房间");
+                throw new ListenTogetherApiException(-1, L.T("The service did not confirm that you left the room."));
             return data;
         }
         public Task<JObject> PlaylistAsync(string roomId, CancellationToken token) => RequestAsync("sync/playlist/get", new JObject { ["roomId"] = roomId }, token);

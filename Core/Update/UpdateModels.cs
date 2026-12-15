@@ -268,14 +268,14 @@ namespace YTPlayer.Update
 
             if (!File.Exists(filePath))
             {
-                throw new FileNotFoundException("未找到更新计划文件", filePath);
+                throw new FileNotFoundException(L.T("Update plan file not found"), filePath);
             }
 
             var json = File.ReadAllText(filePath);
             var plan = JsonConvert.DeserializeObject<UpdatePlan>(json);
             if (plan == null)
             {
-                throw new InvalidOperationException("无法解析更新计划文件");
+                throw new InvalidOperationException(L.T("Could not parse the update plan file"));
             }
 
             return plan;
@@ -335,7 +335,7 @@ namespace YTPlayer.Update
         public string ToHumanReadable()
         {
             string received = FormatBytes(BytesReceived);
-            string total = TotalBytes.HasValue ? FormatBytes(TotalBytes.Value) : "未知";
+            string total = TotalBytes.HasValue ? FormatBytes(TotalBytes.Value) : L.T("Unknown");
             if (Percentage.HasValue)
             {
                 return $"{received} / {total} ({Percentage.Value.ToString("0.0", CultureInfo.InvariantCulture)}%)";

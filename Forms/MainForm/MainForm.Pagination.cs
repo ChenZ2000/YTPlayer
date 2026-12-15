@@ -28,12 +28,12 @@ public partial class MainForm
 					int targetPage = _currentPage - 1;
 					if (!(await ReloadCurrentSearchPageAsync(targetPage)))
 					{
-						UpdateStatusBar("没有可用的上一页数据");
+						UpdateStatusBar(L.T("No previous page available"));
 					}
 				}
 				else
 				{
-					UpdateStatusBar("已经是第一页");
+					UpdateStatusBar(L.T("Already on the first page"));
 				}
 			}
 			else if (!string.IsNullOrEmpty(_currentViewSource) && _currentViewSource.StartsWith("artist_songs:", StringComparison.OrdinalIgnoreCase))
@@ -41,7 +41,7 @@ public partial class MainForm
 				ParseArtistListViewSource(_currentViewSource, out var artistId, out var offset, out var order);
 				if (offset <= 0)
 				{
-					UpdateStatusBar("已经是第一页");
+					UpdateStatusBar(L.T("Already on the first page"));
 				}
 				else
 				{
@@ -53,7 +53,7 @@ public partial class MainForm
 				ParseArtistListViewSource(_currentViewSource, out var artistId2, out var offset2, out var order2, "latest");
 				if (offset2 <= 0)
 				{
-					UpdateStatusBar("已经是第一页");
+					UpdateStatusBar(L.T("Already on the first page"));
 				}
 				else
 				{
@@ -65,7 +65,7 @@ public partial class MainForm
 				ParseArtistCategoryListViewSource(_currentViewSource, out var typeCode, out var areaCode, out var offset3);
 				if (offset3 <= 0)
 				{
-					UpdateStatusBar("已经是第一页");
+					UpdateStatusBar(L.T("Already on the first page"));
 				}
 				else
 				{
@@ -77,7 +77,7 @@ public partial class MainForm
 				ParseAlbumCategoryListViewSource(_currentViewSource, out var albumTypeCode, out var albumAreaCode, out var albumOffset);
 				if (albumOffset <= 0)
 				{
-					UpdateStatusBar("已经是第一页");
+					UpdateStatusBar(L.T("Already on the first page"));
 				}
 				else
 				{
@@ -89,11 +89,11 @@ public partial class MainForm
 				ParsePodcastViewSource(_currentViewSource, out var podcastId, out var offset4, out var ascending);
 				if (podcastId <= 0)
 				{
-					UpdateStatusBar("无法定位播客页码");
+					UpdateStatusBar(L.T("Cannot determine the podcast page"));
 				}
 				else if (offset4 <= 0)
 				{
-					UpdateStatusBar("已经是第一页");
+					UpdateStatusBar(L.T("Already on the first page"));
 				}
 				else
 				{
@@ -105,7 +105,7 @@ public partial class MainForm
 				ParsePodcastCategoryViewSource(_currentViewSource, out var categoryId, out var offset5);
 				if (offset5 <= 0)
 				{
-					UpdateStatusBar("已经是第一页");
+					UpdateStatusBar(L.T("Already on the first page"));
 				}
 				else
 				{
@@ -117,7 +117,7 @@ public partial class MainForm
 				ParsePlaylistCategoryViewSource(_currentViewSource, out var catName, out var offset6);
 				if (offset6 <= 0)
 				{
-					UpdateStatusBar("已经是第一页");
+					UpdateStatusBar(L.T("Already on the first page"));
 				}
 				else
 				{
@@ -128,11 +128,11 @@ public partial class MainForm
 			{
 				if (!TryParseNewSongsViewSource(_currentViewSource, out var areaType, out var areaName, out var offset7, out var baseSource))
 				{
-					UpdateStatusBar("无法定位新歌页码");
+					UpdateStatusBar(L.T("Cannot determine the new songs page"));
 				}
 				else if (offset7 <= 0)
 				{
-					UpdateStatusBar("已经是第一页");
+					UpdateStatusBar(L.T("Already on the first page"));
 				}
 				else
 				{
@@ -144,7 +144,7 @@ public partial class MainForm
 				ParseHighQualityViewSource(_currentViewSource, out var offset8);
 				if (offset8 <= 0)
 				{
-					UpdateStatusBar("已经是第一页");
+					UpdateStatusBar(L.T("Already on the first page"));
 				}
 				else
 				{
@@ -156,7 +156,7 @@ public partial class MainForm
 				ParseToplistViewSource(_currentViewSource, out var offset9);
 				if (offset9 <= 0)
 				{
-					UpdateStatusBar("已经是第一页");
+					UpdateStatusBar(L.T("Already on the first page"));
 				}
 				else
 				{
@@ -167,7 +167,7 @@ public partial class MainForm
 			{
 				if (_cloudPage <= 1)
 				{
-					UpdateStatusBar("已经是第一页");
+					UpdateStatusBar(L.T("Already on the first page"));
 					return;
 				}
 				_cloudPage = Math.Max(1, _cloudPage - 1);
@@ -175,7 +175,7 @@ public partial class MainForm
 			}
 			else
 			{
-				UpdateStatusBar("当前内容不支持翻页");
+				UpdateStatusBar(L.T("This view does not support paging"));
 			}
 		}
 	}
@@ -188,7 +188,7 @@ public partial class MainForm
 			{
 				if (!_hasNextSearchPage && _currentPage >= _maxPage)
 				{
-					UpdateStatusBar("已经是最后一页");
+					UpdateStatusBar(L.T("Already on the last page"));
 					return;
 				}
 				int targetPage = _currentPage + 1;
@@ -198,14 +198,14 @@ public partial class MainForm
 				}
 				if (!(await ReloadCurrentSearchPageAsync(targetPage)))
 				{
-					UpdateStatusBar("无法加载下一页数据");
+					UpdateStatusBar(L.T("Cannot load the next page"));
 				}
 			}
 			else if (!string.IsNullOrEmpty(_currentViewSource) && _currentViewSource.StartsWith("artist_songs:", StringComparison.OrdinalIgnoreCase))
 			{
 				if (!_currentArtistSongsHasMore)
 				{
-					UpdateStatusBar("已经是最后一页");
+					UpdateStatusBar(L.T("Already on the last page"));
 					return;
 				}
 				ParseArtistListViewSource(_currentViewSource, out var artistId, out var offset, out var order);
@@ -216,7 +216,7 @@ public partial class MainForm
 			{
 				if (!_currentArtistAlbumsHasMore)
 				{
-					UpdateStatusBar("已经是最后一页");
+					UpdateStatusBar(L.T("Already on the last page"));
 					return;
 				}
 				ParseArtistListViewSource(_currentViewSource, out var artistId2, out var offset2, out var order2, "latest");
@@ -227,7 +227,7 @@ public partial class MainForm
 			{
 				if (!_currentArtistCategoryHasMore)
 				{
-					UpdateStatusBar("已经是最后一页");
+					UpdateStatusBar(L.T("Already on the last page"));
 					return;
 				}
 				ParseArtistCategoryListViewSource(_currentViewSource, out var typeCode, out var areaCode, out var offset3);
@@ -238,7 +238,7 @@ public partial class MainForm
 			{
 				if (!_currentAlbumCategoryHasMore)
 				{
-					UpdateStatusBar("已经是最后一页");
+					UpdateStatusBar(L.T("Already on the last page"));
 					return;
 				}
 				ParseAlbumCategoryListViewSource(_currentViewSource, out var albumTypeCode, out var albumAreaCode, out var albumOffset);
@@ -249,7 +249,7 @@ public partial class MainForm
 			{
 				if (!_currentPodcastHasMore)
 				{
-					UpdateStatusBar("已经是最后一页");
+					UpdateStatusBar(L.T("Already on the last page"));
 					return;
 				}
 				ParsePodcastViewSource(_currentViewSource, out var podcastId, out var offset4, out var ascending);
@@ -260,7 +260,7 @@ public partial class MainForm
 			{
 				if (!_currentPodcastCategoryHasMore)
 				{
-					UpdateStatusBar("已经是最后一页");
+					UpdateStatusBar(L.T("Already on the last page"));
 					return;
 				}
 				ParsePodcastCategoryViewSource(_currentViewSource, out var categoryId, out var offset5);
@@ -271,7 +271,7 @@ public partial class MainForm
 			{
 				if (!_currentPlaylistCategoryHasMore)
 				{
-					UpdateStatusBar("已经是最后一页");
+					UpdateStatusBar(L.T("Already on the last page"));
 					return;
 				}
 				ParsePlaylistCategoryViewSource(_currentViewSource, out var catName, out var offset6);
@@ -282,12 +282,12 @@ public partial class MainForm
 			{
 				if (!_currentNewSongsHasMore)
 				{
-					UpdateStatusBar("已经是最后一页");
+					UpdateStatusBar(L.T("Already on the last page"));
 					return;
 				}
 				if (!TryParseNewSongsViewSource(_currentViewSource, out var areaType, out var areaName, out var offset7, out var baseSource))
 				{
-					UpdateStatusBar("无法定位新歌页码");
+					UpdateStatusBar(L.T("Cannot determine the new songs page"));
 					return;
 				}
 				int newOffset7 = offset7 + NewSongsPageSize;
@@ -297,7 +297,7 @@ public partial class MainForm
 			{
 				if (!_currentHighQualityHasMore)
 				{
-					UpdateStatusBar("已经是最后一页");
+					UpdateStatusBar(L.T("Already on the last page"));
 					return;
 				}
 				ParseHighQualityViewSource(_currentViewSource, out var offset8);
@@ -308,7 +308,7 @@ public partial class MainForm
 			{
 				if (!_currentToplistHasMore)
 				{
-					UpdateStatusBar("已经是最后一页");
+					UpdateStatusBar(L.T("Already on the last page"));
 					return;
 				}
 				ParseToplistViewSource(_currentViewSource, out var offset9);
@@ -319,7 +319,7 @@ public partial class MainForm
 			{
 				if (!_cloudHasMore)
 				{
-					UpdateStatusBar("已经是最后一页");
+					UpdateStatusBar(L.T("Already on the last page"));
 					return;
 				}
 				_cloudPage++;
@@ -327,7 +327,7 @@ public partial class MainForm
 			}
 			else
 			{
-				UpdateStatusBar("当前内容不支持翻页");
+				UpdateStatusBar(L.T("This view does not support paging"));
 			}
 		}
 	}
@@ -336,7 +336,7 @@ public partial class MainForm
         {
 		if (string.IsNullOrWhiteSpace(_currentViewSource))
 		{
-			UpdateStatusBar("当前内容不支持跳转");
+			UpdateStatusBar(L.T("Cannot jump to a page in this view"));
 			return;
 		}
 		string viewSource = _currentViewSource;
@@ -358,7 +358,7 @@ public partial class MainForm
 			{
 				if (!await ReloadCurrentSearchPageAsync(page))
 				{
-					UpdateStatusBar("无法加载指定页");
+					UpdateStatusBar(L.T("Cannot load the selected page"));
 				}
 			};
 		}
@@ -400,7 +400,7 @@ public partial class MainForm
 		{
 			if (_currentArtistCategoryLoadedAll)
 			{
-				UpdateStatusBar("已加载全部歌手，无法跳转");
+				UpdateStatusBar(L.T("All artists loaded. No more pages."));
 				return;
 			}
 			ParseArtistCategoryListViewSource(viewSource, out var typeCode, out var areaCode, out var offset3);
@@ -418,7 +418,7 @@ public partial class MainForm
 		{
 			if (_currentAlbumCategoryLoadedAll)
 			{
-				UpdateStatusBar("已加载全部专辑，无法跳转");
+				UpdateStatusBar(L.T("All albums loaded. No more pages."));
 				return;
 			}
 			ParseAlbumCategoryListViewSource(viewSource, out var albumTypeCode, out var albumAreaCode, out var albumOffset);
@@ -437,7 +437,7 @@ public partial class MainForm
 			ParsePodcastViewSource(viewSource, out var podcastId, out var offset4, out var ascending);
 			if (podcastId <= 0)
 			{
-				UpdateStatusBar("无法定位播客页码");
+				UpdateStatusBar(L.T("Cannot determine the podcast page"));
 				return;
 			}
 			currentPage = (offset4 / PodcastSoundPageSize) + 1;
@@ -480,7 +480,7 @@ public partial class MainForm
 		{
 			if (!TryParseNewSongsViewSource(viewSource, out var areaType, out var areaName, out var offset7, out var baseSource))
 			{
-				UpdateStatusBar("无法定位新歌页码");
+				UpdateStatusBar(L.T("Cannot determine the new songs page"));
 				return;
 			}
 			int totalCount = _currentNewSongsTotalCount;
@@ -508,7 +508,7 @@ public partial class MainForm
 		{
 			if (_currentHighQualityLoadedAll)
 			{
-				UpdateStatusBar("已加载全部精品歌单，无法跳转");
+				UpdateStatusBar(L.T("All featured playlists loaded. No more pages."));
 				return;
 			}
 			ParseHighQualityViewSource(viewSource, out var offset8);
@@ -558,7 +558,7 @@ public partial class MainForm
 		}
 		else
 		{
-			UpdateStatusBar("当前内容不支持跳转");
+			UpdateStatusBar(L.T("Cannot jump to a page in this view"));
 			return;
 		}
 		if (pageSize > 0 && !string.IsNullOrWhiteSpace(paginationKey))
@@ -567,12 +567,12 @@ public partial class MainForm
 		}
 		if (maxPage <= 0)
 		{
-			UpdateStatusBar("无法获取最大页数");
+			UpdateStatusBar(L.T("Cannot determine the last page"));
 			return;
 		}
 		if (maxPage <= 1)
 		{
-			UpdateStatusBar("只有一页，无法跳转");
+			UpdateStatusBar(L.T("Only one page available"));
 			return;
 		}
 		using PageJumpDialog dialog = new PageJumpDialog(currentPage, maxPage);
@@ -583,12 +583,12 @@ public partial class MainForm
 		int targetPage2 = dialog.TargetPage;
 		if (targetPage2 < 1 || targetPage2 > maxPage)
 		{
-			UpdateStatusBar("页码超出范围");
+			UpdateStatusBar(L.T("Page number out of range"));
 			return;
 		}
 		if (targetPage2 == currentPage)
 		{
-			UpdateStatusBar("已在该页");
+			UpdateStatusBar(L.T("Already on this page"));
 			return;
 		}
 		if (jumpAction != null)
@@ -714,8 +714,8 @@ public partial class MainForm
 			_currentHighQualityTotalCount = Math.Max(_currentHighQualityTotalCount, totalCount);
 		}
 		_currentHighQualityHasMore = false;
-		UpdateStatusBar("已经是最后一页");
-		ShowListErrorRow(viewSource, accessibleName, "加载失败：已经是最后一页，无法继续翻页。按回车重新跳转。");
+		UpdateStatusBar(L.T("Already on the last page"));
+		ShowListErrorRow(viewSource, accessibleName, L.T("Already on the last page. Press Enter to jump to another page."));
 	}
 
 	private async Task<int> FetchHighQualityPlaylistsCountAsync(CancellationToken token)
@@ -872,9 +872,9 @@ public partial class MainForm
 			SetPaginationOffsetCap(key, Math.Max(0, offset - 1));
 		}
 		int cappedMaxPage = ResolveCappedMaxPage(key, pageSize, int.MaxValue);
-		string hint = (cappedMaxPage > 0 && cappedMaxPage < int.MaxValue) ? $"页码过大，最大可到第 {cappedMaxPage} 页" : "页码过大";
-		UpdateStatusBar($"{hint}，请重新跳转");
-		ShowListErrorRow(viewSource, accessibleName, $"加载失败：{hint}，请重新跳转。按回车重新跳转。");
+		string hint = (cappedMaxPage > 0 && cappedMaxPage < int.MaxValue) ? L.F($"Page number too high. The last page is {cappedMaxPage}.") : L.T("Page number too high");
+		UpdateStatusBar(L.F($"{hint}. Enter the page number again."));
+		ShowListErrorRow(viewSource, accessibleName, L.F($"Could not load the page. {hint}. Press Enter to try another page."));
 		return true;
 	}
 
@@ -898,9 +898,9 @@ public partial class MainForm
 		}
 		SetPaginationOffsetCap(key, Math.Max(0, offset - 1));
 		int cappedMaxPage = ResolveCappedMaxPage(key, pageSize, int.MaxValue);
-		string hint = (cappedMaxPage > 0 && cappedMaxPage < int.MaxValue) ? $"接口限制最多到第 {cappedMaxPage} 页" : "接口限制导致无法继续翻页";
-		UpdateStatusBar($"{hint}，请重新跳转");
-		ShowListErrorRow(viewSource, accessibleName, $"加载失败：{hint}，请重新跳转。按回车重新跳转。");
+		string hint = (cappedMaxPage > 0 && cappedMaxPage < int.MaxValue) ? L.F($"The service allows navigation up to page {cappedMaxPage}.") : L.T("The service does not allow navigation beyond this page.");
+		UpdateStatusBar(L.F($"{hint}. Enter the page number again."));
+		ShowListErrorRow(viewSource, accessibleName, L.F($"Could not load the page. {hint}. Press Enter to try another page."));
 		return true;
 	}
 

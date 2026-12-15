@@ -92,15 +92,15 @@ namespace YTPlayer.Core.Lyrics
 
             data.AvailableLanguages = new List<LyricLanguageOption>
             {
-                new LyricLanguageOption("orig", "原文")
+                new LyricLanguageOption("orig", L.T("Original"))
             };
             if (data.HasTranslation)
             {
-                data.AvailableLanguages.Add(new LyricLanguageOption("trans", "翻译"));
+                data.AvailableLanguages.Add(new LyricLanguageOption("trans", L.T("Translation")));
             }
             if (data.HasRomaLyric)
             {
-                data.AvailableLanguages.Add(new LyricLanguageOption("roma", "罗马音"));
+                data.AvailableLanguages.Add(new LyricLanguageOption("roma", L.T("Romanization")));
             }
 
             data.DefaultLanguageKeys = new List<string> { "orig" };

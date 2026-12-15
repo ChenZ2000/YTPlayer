@@ -1200,12 +1200,12 @@ namespace YTPlayer.Core
 
             System.Diagnostics.Debug.WriteLine("[Cookie] ? 已清理 MUSIC_U 和 __csrf");
 
-            // ??? 移除 UpdateCookies() 调用 - 已全部清空，无需更新
-            // ??? 移除 ClearLoginProfile() 调用 - LogoutAsync 已经调用过了
+            // 移除 UpdateCookies() 调用 - 已全部清空，无需更新
+            // 移除 ClearLoginProfile() 调用 - LogoutAsync 已经调用过了
             // 原代码：UpdateCookies();
             // 原代码：_authContext?.ClearLoginProfile();
 
-            System.Diagnostics.Debug.WriteLine("[Cookie] ??? Cookie清理完成");
+            System.Diagnostics.Debug.WriteLine("[Cookie] Cookie清理完成");
         }
 
         /// <summary>
@@ -1666,7 +1666,7 @@ namespace YTPlayer.Core
 
         /// <summary>
         /// 退出登录
-        /// ??? 完全清理当前账户的所有数据，确保下次登录时使用全新状态
+        /// 完全清理当前账户的所有数据，确保下次登录时使用全新状态
         /// </summary>
         public async Task LogoutAsync()
         {
@@ -1690,7 +1690,7 @@ namespace YTPlayer.Core
                 // 3. 清理账户状态
                 _authContext?.ClearLoginProfile();
 
-                System.Diagnostics.Debug.WriteLine("[Logout] ??? 退出登录完成，所有数据已清理");
+                System.Diagnostics.Debug.WriteLine("[Logout] 退出登录完成，所有数据已清理");
             }
         }
 
@@ -1825,7 +1825,7 @@ namespace YTPlayer.Core
 
         /// <summary>
         /// 完成登录后的初始化工作
-        /// ??? 在登录成功后调用，确保Cookie完全同步并进行会话预热
+        /// 在登录成功后调用，确保Cookie完全同步并进行会话预热
         /// </summary>
         /// <param name="loginResult">登录结果</param>
         public async Task CompleteLoginAsync(LoginResult loginResult)
@@ -1850,7 +1850,7 @@ namespace YTPlayer.Core
                 await WarmupSessionAsync();
                 System.Diagnostics.Debug.WriteLine("[CompleteLogin] ? 会话预热完成");
 
-                System.Diagnostics.Debug.WriteLine("[CompleteLogin] ??? 登录初始化全部完成！");
+                System.Diagnostics.Debug.WriteLine("[CompleteLogin] 登录初始化全部完成！");
             }
             catch (Exception ex)
             {

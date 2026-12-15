@@ -13,11 +13,11 @@ namespace YTPlayer.Forms
 {
     internal sealed class SongRecognitionDialog : Form
     {
-        private readonly ComboBox _device = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, AccessibleName = "聆听设备" };
-        private readonly ComboBox _duration = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, AccessibleName = "最长聆听时间" };
-        private readonly TextBox _status = new ReadOnlyTextBox { Dock = DockStyle.Fill, AccessibleName = "识曲状态", Text = "选择麦克风收音，或选择系统内录识别电脑正在播放的音乐。识别成功后自动结束。" };
-        private readonly Button _start = new() { Text = "开始(&S)", AutoSize = true, AccessibleName = "开始听歌识曲" };
-        private readonly Button _cancel = new() { Text = "取消（Esc）(&C)", AutoSize = true, AccessibleName = "取消听歌识曲", DialogResult = DialogResult.Cancel };
+        private readonly ComboBox _device = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, AccessibleName = L.T("Audio input") };
+        private readonly ComboBox _duration = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, AccessibleName = L.T("Maximum listening time") };
+        private readonly TextBox _status = new ReadOnlyTextBox { Dock = DockStyle.Fill, AccessibleName = L.T("Recognition status"), Text = L.T("Use a microphone to identify music around you, or system audio for music on your PC. Listening stops at the first match.") };
+        private readonly Button _start = new() { Text = L.T("&Start"), AutoSize = true, AccessibleName = L.T("Start song recognition") };
+        private readonly Button _cancel = new() { Text = L.T("&Cancel (Esc)"), AutoSize = true, AccessibleName = L.T("Cancel song recognition"), DialogResult = DialogResult.Cancel };
         private readonly Func<AudioInputDeviceInfo, int, CancellationToken, IProgress<SongRecognitionProgress>, Task<SongRecognitionResult>> _recognize;
         private readonly CancellationToken _ownerToken;
         private CancellationTokenSource? _running;
@@ -30,11 +30,11 @@ namespace YTPlayer.Forms
             Func<AudioInputDeviceInfo, int, CancellationToken, IProgress<SongRecognitionProgress>, Task<SongRecognitionResult>> recognize,
             CancellationToken ownerToken = default)
         {
-            if (devices.Count == 0) throw new ArgumentException("设备列表不能为空。", nameof(devices));
+            if (devices.Count == 0) throw new ArgumentException(L.T("Select at least one device."), nameof(devices));
             SuspendLayout();
             _recognize = recognize; _ownerToken = ownerToken;
-            Text = "听歌识曲"; AccessibleName = Text;
-            AccessibleDescription = "识别过程中按 Esc 可取消；首次未匹配时会继续聆听。";
+            Text = L.T("Song recognition"); AccessibleName = Text;
+            AccessibleDescription = L.T("Press Esc to cancel. If there’s no match, YTPlayer keeps listening.");
             StartPosition = FormStartPosition.CenterParent; MinimizeBox = MaximizeBox = false; ShowInTaskbar = false;
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi; Font = new Font("Microsoft YaHei UI", 10F);
@@ -44,9 +44,9 @@ namespace YTPlayer.Forms
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             _status.MinimumSize = new Size(0, 60);
             for (int i = 0; i < 6; i++) layout.RowStyles.Add(new RowStyle(i == 4 ? SizeType.Percent : SizeType.AutoSize, i == 4 ? 100 : 0));
-            layout.Controls.Add(new Label { Text = "聆听设备", AutoSize = true }, 0, 0);
+            layout.Controls.Add(new Label { Text = L.T("Audio input"), AutoSize = true }, 0, 0);
             layout.Controls.Add(_device, 0, 1);
-            layout.Controls.Add(new Label { Text = "最长聆听时间", AutoSize = true, Margin = new Padding(0, 8, 0, 0) }, 0, 2);
+            layout.Controls.Add(new Label { Text = L.T("Maximum listening time"), AutoSize = true, Margin = new Padding(0, 8, 0, 0) }, 0, 2);
             layout.Controls.Add(_duration, 0, 3);
             _status.Margin = new Padding(0, 12, 0, 12); layout.Controls.Add(_status, 0, 4);
             var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
@@ -58,7 +58,7 @@ namespace YTPlayer.Forms
             if (selected < 0 && preferredDeviceId?.StartsWith("rec:", StringComparison.Ordinal) == true && int.TryParse(preferredDeviceId[4..], out int oldIndex))
                 selected = devices.ToList().FindIndex(d => d.BassDeviceIndex == oldIndex);
             _device.SelectedIndex = Math.Max(0, selected);
-            _duration.Items.AddRange(new object[] { "快速：最多 6 秒", "标准：最多 15 秒", "较难识别：最多 24 秒" });
+            _duration.Items.AddRange(new object[] { L.T("Quick: up to 6 seconds"), L.T("Standard: up to 15 seconds"), L.T("Extended: up to 24 seconds") });
             _duration.SelectedIndex = 1;
             _start.Click += async (_, _) => await RecognizeAsync();
             Shown += (_, _) => _device.Focus();
@@ -78,7 +78,7 @@ namespace YTPlayer.Forms
             var progress = new Progress<SongRecognitionProgress>(p =>
             {
                 if (!IsDisposed && _running == cancellation && !cancellation.IsCancellationRequested)
-                    _status.Text = p.Message + $"\r\n最长聆听 {p.MaximumSeconds} 秒；按 Esc 取消。";
+                    _status.Text = p.Message + L.F($"\r\nListening for up to {p.MaximumSeconds} seconds. Press Esc to cancel.");
             });
             bool success = false;
             try
@@ -86,10 +86,10 @@ namespace YTPlayer.Forms
                 Result = await _recognize(SelectedDevice, SelectedDurationSeconds, cancellation.Token, progress);
                 cancellation.Token.ThrowIfCancellationRequested();
                 if (Result.Matches.Count > 0) success = true;
-                else _status.Text = "暂未识别到歌曲。可选择更长聆听时间、调整音量，或确认所选系统内录设备与播放设备一致后重试。";
+                else _status.Text = L.T("No match. Try listening longer or adjusting the volume. For system audio, select the device playing the music.");
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { _closeRequested = true; }
-            catch (Exception ex) { _status.Text = "听歌识曲失败：" + ex.Message; }
+            catch (Exception ex) { _status.Text = L.F($"Song recognition failed. {ex.Message}"); }
             finally
             {
                 _running = null;
@@ -108,7 +108,7 @@ namespace YTPlayer.Forms
             {
                 e.Cancel = true; _closeRequested = true;
                 _running.Cancel(); _cancel.Enabled = false;
-                _status.Text = "正在取消并释放音频设备…";
+                _status.Text = L.T("Canceling and releasing the audio device…");
             }
             base.OnFormClosing(e);
         }

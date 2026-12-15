@@ -77,7 +77,7 @@ namespace YTPlayer.Models.Upload
         /// <summary>
         /// 当前阶段消息
         /// </summary>
-        public string StageMessage { get; set; } = "等待中";
+        public string StageMessage { get; set; } = L.T("Waiting");
 
         /// <summary>
         /// 文件大小（字节）

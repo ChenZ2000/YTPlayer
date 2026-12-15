@@ -63,7 +63,7 @@ public partial class MainForm
 		try
 		{
 			int requestFocusIndex = (pendingFocusIndex >= 0) ? pendingFocusIndex : 0;
-			ViewLoadRequest request = new ViewLoadRequest("daily_recommend", "每日推荐", "正在加载每日推荐...", cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
+			ViewLoadRequest request = new ViewLoadRequest("daily_recommend", L.T("Daily recommendations"), L.T("Loading daily recommendations…"), cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
 			ViewLoadResult<(List<ListItemInfo> Items, string StatusText)> loadResult = await RunViewLoadAsync(request, async delegate(CancellationToken viewToken)
 			{
 				(List<SongInfo> Songs, List<PlaylistInfo> Playlists) bundle = await FetchDailyRecommendBundleAsync(viewToken);
@@ -78,22 +78,22 @@ public partial class MainForm
 					{
 						Type = ListItemType.Category,
 						CategoryId = "daily_recommend_songs",
-						CategoryName = "每日推荐歌曲",
+						CategoryName = L.T("Daily song recommendations"),
 						ItemCount = ((songCount > 0) ? new int?(songCount) : ((int?)null)),
-						ItemUnit = ((songCount > 0) ? "首" : null)
+						ItemUnit = ((songCount > 0) ? L.T("songs") : null)
 					},
 					new ListItemInfo
 					{
 						Type = ListItemType.Category,
 						CategoryId = "daily_recommend_playlists",
-						CategoryName = "每日推荐歌单",
+						CategoryName = L.T("Daily playlist recommendations"),
 						ItemCount = ((playlistCount > 0) ? new int?(playlistCount) : ((int?)null)),
-						ItemUnit = ((playlistCount > 0) ? "个" : null)
+						ItemUnit = ((playlistCount > 0) ? L.T("items") : null)
 					}
 				};
-				string status = ((checked(songCount + playlistCount) > 0) ? $"每日推荐：歌曲 {songCount} 首 / 歌单 {playlistCount} 个" : "每日推荐");
+				string status = ((checked(songCount + playlistCount) > 0) ? L.F($"Daily recommendations. Songs: {songCount} / Playlists: {playlistCount}") : L.T("Daily recommendations"));
 				return (Items: items, StatusText: status);
-			}, "加载每日推荐已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Canceled loading daily recommendations")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				(List<ListItemInfo> Items, string StatusText) data = loadResult.Value;
@@ -116,7 +116,7 @@ public partial class MainForm
 		try
 		{
 			int requestFocusIndex = (pendingFocusIndex >= 0) ? pendingFocusIndex : 0;
-			ViewLoadRequest request = new ViewLoadRequest("personalized", "为您推荐", "正在加载为您推荐...", cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
+			ViewLoadRequest request = new ViewLoadRequest("personalized", L.T("For you"), L.T("Loading recommendations for you…"), cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
 			ViewLoadResult<(List<ListItemInfo> Items, string StatusText)> loadResult = await RunViewLoadAsync(request, async delegate(CancellationToken viewToken)
 			{
 				(List<PlaylistInfo> Playlists, List<SongInfo> Songs) bundle = await FetchPersonalizedBundleAsync(viewToken);
@@ -131,22 +131,22 @@ public partial class MainForm
 					{
 						Type = ListItemType.Category,
 						CategoryId = "personalized_newsongs",
-						CategoryName = "推荐新歌",
+						CategoryName = L.T("Recommended new songs"),
 						ItemCount = ((songCount > 0) ? new int?(songCount) : ((int?)null)),
-						ItemUnit = ((songCount > 0) ? "首" : null)
+						ItemUnit = ((songCount > 0) ? L.T("songs") : null)
 					},
 					new ListItemInfo
 					{
 						Type = ListItemType.Category,
 						CategoryId = "personalized_playlists",
-						CategoryName = "推荐歌单",
+						CategoryName = L.T("Recommended playlists"),
 						ItemCount = ((playlistCount > 0) ? new int?(playlistCount) : ((int?)null)),
-						ItemUnit = ((playlistCount > 0) ? "个" : null)
+						ItemUnit = ((playlistCount > 0) ? L.T("items") : null)
 					}
 				};
-				string status = ((checked(playlistCount + songCount) > 0) ? $"为您推荐：歌单 {playlistCount} 个 / 歌曲 {songCount} 首" : "为您推荐");
+				string status = ((checked(playlistCount + songCount) > 0) ? L.F($"For you. Playlists: {playlistCount} / Songs: {songCount}") : L.T("For you"));
 				return (Items: items, StatusText: status);
-			}, "加载个性化推荐已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Canceled loading personalized recommendations")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				(List<ListItemInfo> Items, string StatusText) data = loadResult.Value;
@@ -168,7 +168,7 @@ public partial class MainForm
 	{
 		if (!IsUserLoggedIn())
 		{
-			MessageBox.Show("请先登录网易云账号以使用私人 FM。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Sign in to use Personal FM."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			await LoadHomePageAsync(skipSave: true, showErrorDialog: false);
 			return;
 		}
@@ -176,7 +176,7 @@ public partial class MainForm
 		{
 			var mode = CapturePersonalFmMode();
 			int requestFocusIndex = ResolvePersonalFmFocusIndexForEntry(pendingFocusIndex);
-			ViewLoadRequest request = new ViewLoadRequest(PersonalFmCategoryId, PersonalFmAccessibleName, "正在加载私人 FM...", cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
+			ViewLoadRequest request = new ViewLoadRequest(PersonalFmCategoryId, PersonalFmAccessibleName, L.T("Loading Personal FM…"), cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
 			ViewLoadResult<List<SongInfo>> loadResult = await RunViewLoadAsync(request, async delegate(CancellationToken viewToken)
 			{
 				try
@@ -209,7 +209,7 @@ public partial class MainForm
 					// promote an error placeholder or announce cancellation over its result.
 					return new List<SongInfo>();
 				}
-			}, "加载私人 FM 已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Canceled loading Personal FM")).ConfigureAwait(continueOnCapturedContext: true);
 			if (loadResult.IsCanceled || mode.Token.IsCancellationRequested || mode.Generation != _personalFmModeGeneration)
 			{
 				return;
@@ -219,27 +219,27 @@ public partial class MainForm
 			if (songs.Count == 0)
 			{
 				ShowListRetryPlaceholderCore(PersonalFmCategoryId, PersonalFmAccessibleName, PersonalFmAccessibleName, announceHeader: true, suppressFocus: false);
-				UpdateStatusBar("暂无私人 FM 内容，刷新重试");
+				UpdateStatusBar(L.T("No Personal FM tracks. Refresh to try again."));
 				return;
 			}
 			int effectiveFocusIndex = ResolvePersonalFmFocusIndexForEntry(request.PendingFocusIndex, songs.Count);
 			RequestListFocus(PersonalFmCategoryId, effectiveFocusIndex);
 			DisplaySongs(songs, showPagination: false, hasNextPage: false, 1, preserveSelection: false, PersonalFmCategoryId, PersonalFmAccessibleName, skipAvailabilityCheck: false, announceHeader: true, suppressFocus: false);
 			ResetPersonalFmCache(songs, effectiveFocusIndex);
-			UpdateStatusBar(PersonalFmStatusName + $"，共 {songs.Count} 首");
+			UpdateStatusBar(PersonalFmStatusName + L.F($". Songs: {songs.Count}"));
 			FocusListAfterEnrich(effectiveFocusIndex, PersonalFmCategoryId);
 		}
 		catch (Exception ex)
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (TryHandleOperationCancelled(ex3, "加载私人 FM 已取消"))
+			if (TryHandleOperationCancelled(ex3, L.T("Canceled loading Personal FM")))
 			{
 				return;
 			}
 			Debug.WriteLine($"[LoadPersonalFm] 异常: {ex3}");
-			MessageBox.Show("加载私人 FM 失败: " + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("加载私人 FM 失败");
+			MessageBox.Show(L.F($"Could not load Personal FM. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not load Personal FM"));
 			ShowListRetryPlaceholderCore(PersonalFmCategoryId, resultListView?.AccessibleName, PersonalFmAccessibleName, announceHeader: true, suppressFocus: false);
 		}
 	}
@@ -260,7 +260,7 @@ public partial class MainForm
 				if (offsetClamped)
 				{
 					int page = (normalizedOffset / ToplistPageSize) + 1;
-					UpdateStatusBar($"页码过大，已跳到第 {page} 页");
+					UpdateStatusBar(L.F($"Page number too high. Moved to page {page}."));
 				}
 			}
 			offset = 0;
@@ -270,14 +270,14 @@ public partial class MainForm
 			}
 			string viewSource = BuildToplistViewSource(offset);
 			const int page2 = 1;
-			ViewLoadRequest request = new ViewLoadRequest(viewSource, "官方排行榜", "正在加载官方排行榜...", cancelActiveNavigation: true, pendingFocusIndex);
+			ViewLoadRequest request = new ViewLoadRequest(viewSource, L.T("Official charts"), L.T("Loading official charts…"), cancelActiveNavigation: true, pendingFocusIndex);
 			ViewLoadResult<SearchViewData<PlaylistInfo>> loadResult = await RunViewLoadAsync(request, delegate
 			{
 				using (WorkScopes.BeginSkeleton("Toplist", request.ViewSource))
 				{
-					return Task.FromResult(BuildSearchSkeletonViewData("官方排行榜", "歌单", page2, offset + 1, _currentPlaylists));
+					return Task.FromResult(BuildSearchSkeletonViewData(L.T("Official charts"), "歌单", page2, offset + 1, _currentPlaylists));
 				}
-			}, "加载排行榜已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Canceled loading charts")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				SearchViewData<PlaylistInfo> skeleton = loadResult.Value;
@@ -293,7 +293,7 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (TryHandleOperationCancelled(ex3, "加载排行榜已取消"))
+			if (TryHandleOperationCancelled(ex3, L.T("Canceled loading charts")))
 			{
 				return;
 			}
@@ -321,7 +321,7 @@ public partial class MainForm
 					{
 						SafeInvoke(delegate
 						{
-							UpdateStatusBar($"加载排行榜失败，正在重试（第 {attempt} 次）...");
+							UpdateStatusBar(L.F($"Could not load charts. Retrying (attempt {attempt})…"));
 						});
 					}).ConfigureAwait(continueOnCapturedContext: true)) ?? new List<PlaylistInfo>();
 					lock (_toplistCacheLock)
@@ -354,16 +354,16 @@ public partial class MainForm
 						FocusListAfterEnrich((pendingFocusIndex >= 0) ? pendingFocusIndex : (-1), viewSource);
 						if (_currentPlaylists.Count == 0)
 						{
-							MessageBox.Show("暂无排行榜数据。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-							UpdateStatusBar("暂无排行榜");
+							MessageBox.Show(L.T("No chart data available."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+							UpdateStatusBar(L.T("No charts"));
 						}
 						else if (totalCount > 0)
 						{
-							UpdateStatusBar($"官方排行榜：{_currentPlaylists.Count} 个");
+							UpdateStatusBar(L.F($"Official charts: {_currentPlaylists.Count}"));
 						}
 						else
 						{
-							UpdateStatusBar($"加载完成，本页 {_currentPlaylists.Count} 个排行榜");
+							UpdateStatusBar(L.F($"Charts loaded on this page: {_currentPlaylists.Count}"));
 						}
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
@@ -372,7 +372,7 @@ public partial class MainForm
 			catch (Exception ex)
 			{
 				Exception ex2 = ex;
-				if (TryHandleOperationCancelled(ex2, "加载排行榜已取消"))
+				if (TryHandleOperationCancelled(ex2, L.T("Canceled loading charts")))
 				{
 					return;
 				}
@@ -381,8 +381,8 @@ public partial class MainForm
 				{
 					if (!ShouldAbortViewRender(viewToken, "加载排行榜"))
 					{
-						MessageBox.Show("加载排行榜失败: " + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						UpdateStatusBar("加载排行榜失败");
+						MessageBox.Show(L.F($"Could not load charts. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+						UpdateStatusBar(L.T("Could not load charts"));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}
@@ -394,20 +394,20 @@ public partial class MainForm
 		try
 		{
 			int requestFocusIndex = (pendingFocusIndex >= 0) ? pendingFocusIndex : 0;
-			ViewLoadRequest request = new ViewLoadRequest("daily_recommend_songs", "每日推荐歌曲", "正在加载每日推荐歌曲...", cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
+			ViewLoadRequest request = new ViewLoadRequest("daily_recommend_songs", L.T("Daily song recommendations"), L.T("Loading daily song recommendations…"), cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
 			if (!(await RunViewLoadAsync(request, delegate
 			{
 				using (WorkScopes.BeginSkeleton("DailyRecommendSongs", request.ViewSource))
 				{
 					return Task.FromResult(result: true);
 				}
-			}, "加载每日推荐歌曲已取消").ConfigureAwait(continueOnCapturedContext: true)).IsCanceled)
+			}, L.T("Canceled loading daily song recommendations")).ConfigureAwait(continueOnCapturedContext: true)).IsCanceled)
 			{
 				List<SongInfo> cachedSongs = (IsRecommendationCacheFresh(_dailyRecommendSongsFetchedUtc) ? _dailyRecommendSongsCache : null);
 				if (cachedSongs != null && cachedSongs.Count > 0)
 				{
 					DisplaySongs(cachedSongs, showPagination: false, hasNextPage: false, 1, preserveSelection: true, request.ViewSource, request.AccessibleName, skipAvailabilityCheck: true);
-					UpdateStatusBar($"每日推荐歌曲（缓存）共 {cachedSongs.Count} 首，正在刷新...");
+					UpdateStatusBar(L.F($"Daily song recommendations (cached): {cachedSongs.Count}. Refreshing…"));
 					FocusListAfterEnrich(request.PendingFocusIndex, request.ViewSource);
 				}
 				else
@@ -421,7 +421,7 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (TryHandleOperationCancelled(ex3, "加载每日推荐歌曲已取消"))
+			if (TryHandleOperationCancelled(ex3, L.T("Canceled loading daily song recommendations")))
 			{
 				return;
 			}
@@ -447,7 +447,7 @@ public partial class MainForm
 						{
 							DisplaySongs(cachedSongs, showPagination: false, hasNextPage: false, 1, preserveSelection: true, viewSource, accessibleName, skipAvailabilityCheck: false, announceHeader: false);
 							FocusListAfterEnrich(pendingFocusIndex, viewSource);
-							UpdateStatusBar((cachedSongs.Count == 0) ? "暂无每日推荐歌曲" : $"每日推荐歌曲（缓存）共 {cachedSongs.Count} 首");
+							UpdateStatusBar((cachedSongs.Count == 0) ? L.T("No daily song recommendations") : L.F($"Daily song recommendations (cached): {cachedSongs.Count}"));
 						}
 					}).ConfigureAwait(continueOnCapturedContext: false);
 					return;
@@ -456,7 +456,7 @@ public partial class MainForm
 				{
 					SafeInvoke(delegate
 					{
-						UpdateStatusBar($"加载每日推荐歌曲失败，正在重试（第 {attempt} 次）...");
+						UpdateStatusBar(L.F($"Could not load daily song recommendations. Retrying (attempt {attempt})…"));
 					});
 				}).ConfigureAwait(continueOnCapturedContext: true)) ?? new List<SongInfo>();
 				_dailyRecommendSongsCache = CloneList(songsResult);
@@ -473,12 +473,12 @@ public partial class MainForm
 						FocusListAfterEnrich(pendingFocusIndex, viewSource);
 						if (songsResult.Count == 0)
 						{
-							MessageBox.Show("今日暂无推荐歌曲。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-							UpdateStatusBar("暂无每日推荐歌曲");
+							MessageBox.Show(L.T("No song recommendations today."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+							UpdateStatusBar(L.T("No daily song recommendations"));
 						}
 						else
 						{
-							UpdateStatusBar($"加载完成，共 {songsResult.Count} 首歌曲");
+							UpdateStatusBar(L.F($"Songs loaded: {songsResult.Count}"));
 						}
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
@@ -487,7 +487,7 @@ public partial class MainForm
 			catch (Exception ex)
 			{
 				Exception ex2 = ex;
-				if (TryHandleOperationCancelled(ex2, "加载每日推荐歌曲已取消"))
+				if (TryHandleOperationCancelled(ex2, L.T("Canceled loading daily song recommendations")))
 				{
 					return;
 				}
@@ -496,8 +496,8 @@ public partial class MainForm
 				{
 					if (!ShouldAbortViewRender(viewToken, "每日推荐歌曲"))
 					{
-						MessageBox.Show("加载每日推荐歌曲失败: " + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						UpdateStatusBar("加载每日推荐歌曲失败");
+						MessageBox.Show(L.F($"Could not load daily song recommendations. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+						UpdateStatusBar(L.T("Could not load daily song recommendations"));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}
@@ -509,20 +509,20 @@ public partial class MainForm
 		try
 		{
 			int requestFocusIndex = (pendingFocusIndex >= 0) ? pendingFocusIndex : 0;
-			ViewLoadRequest request = new ViewLoadRequest("daily_recommend_playlists", "每日推荐歌单", "正在加载每日推荐歌单...", cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
+			ViewLoadRequest request = new ViewLoadRequest("daily_recommend_playlists", L.T("Daily playlist recommendations"), L.T("Loading daily playlist recommendations…"), cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
 			if (!(await RunViewLoadAsync(request, delegate
 			{
 				using (WorkScopes.BeginSkeleton("DailyRecommendPlaylists", request.ViewSource))
 				{
 					return Task.FromResult(result: true);
 				}
-			}, "加载每日推荐歌单已取消").ConfigureAwait(continueOnCapturedContext: true)).IsCanceled)
+			}, L.T("Canceled loading daily playlist recommendations")).ConfigureAwait(continueOnCapturedContext: true)).IsCanceled)
 			{
 				List<PlaylistInfo> cachedPlaylists = (IsRecommendationCacheFresh(_dailyRecommendPlaylistsFetchedUtc) ? _dailyRecommendPlaylistsCache : null);
 				if (cachedPlaylists != null && cachedPlaylists.Count > 0)
 				{
 					DisplayPlaylists(cachedPlaylists, preserveSelection: true, request.ViewSource, request.AccessibleName, 1, showPagination: false, hasNextPage: false, announceHeader: false);
-					UpdateStatusBar($"每日推荐歌单（缓存）共 {cachedPlaylists.Count} 个，正在刷新...");
+					UpdateStatusBar(L.F($"Daily playlist recommendations (cached): {cachedPlaylists.Count}. Refreshing…"));
 					FocusListAfterEnrich(request.PendingFocusIndex, request.ViewSource);
 				}
 				else
@@ -536,7 +536,7 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (TryHandleOperationCancelled(ex3, "加载每日推荐歌单已取消"))
+			if (TryHandleOperationCancelled(ex3, L.T("Canceled loading daily playlist recommendations")))
 			{
 				return;
 			}
@@ -562,7 +562,7 @@ public partial class MainForm
 						{
 							DisplayPlaylists(cachedPlaylists, preserveSelection: true, viewSource, accessibleName, 1, showPagination: false, hasNextPage: false, announceHeader: false);
 							FocusListAfterEnrich(pendingFocusIndex, viewSource);
-							UpdateStatusBar((cachedPlaylists.Count == 0) ? "暂无每日推荐歌单" : $"每日推荐歌单（缓存）共 {cachedPlaylists.Count} 个");
+							UpdateStatusBar((cachedPlaylists.Count == 0) ? L.T("No daily playlist recommendations") : L.F($"Daily playlist recommendations (cached): {cachedPlaylists.Count}"));
 						}
 					}).ConfigureAwait(continueOnCapturedContext: false);
 					return;
@@ -571,7 +571,7 @@ public partial class MainForm
 				{
 					SafeInvoke(delegate
 					{
-						UpdateStatusBar($"加载每日推荐歌单失败，正在重试（第 {attempt} 次）...");
+						UpdateStatusBar(L.F($"Could not load daily playlist recommendations. Retrying (attempt {attempt})…"));
 					});
 				}).ConfigureAwait(continueOnCapturedContext: true)) ?? new List<PlaylistInfo>();
 				_dailyRecommendPlaylistsCache = CloneList(playlistsResult);
@@ -588,12 +588,12 @@ public partial class MainForm
 						FocusListAfterEnrich(pendingFocusIndex, viewSource);
 						if (playlistsResult.Count == 0)
 						{
-							MessageBox.Show("今日暂无推荐歌单。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-							UpdateStatusBar("暂无每日推荐歌单");
+							MessageBox.Show(L.T("No playlist recommendations today."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+							UpdateStatusBar(L.T("No daily playlist recommendations"));
 						}
 						else
 						{
-							UpdateStatusBar($"加载完成，共 {playlistsResult.Count} 个歌单");
+							UpdateStatusBar(L.F($"Playlists loaded: {playlistsResult.Count}"));
 						}
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
@@ -602,7 +602,7 @@ public partial class MainForm
 			catch (Exception ex)
 			{
 				Exception ex2 = ex;
-				if (TryHandleOperationCancelled(ex2, "加载每日推荐歌单已取消"))
+				if (TryHandleOperationCancelled(ex2, L.T("Canceled loading daily playlist recommendations")))
 				{
 					return;
 				}
@@ -611,8 +611,8 @@ public partial class MainForm
 				{
 					if (!ShouldAbortViewRender(viewToken, "每日推荐歌单"))
 					{
-						MessageBox.Show("加载每日推荐歌单失败: " + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						UpdateStatusBar("加载每日推荐歌单失败");
+						MessageBox.Show(L.F($"Could not load daily playlist recommendations. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+						UpdateStatusBar(L.T("Could not load daily playlist recommendations"));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}
@@ -624,20 +624,20 @@ public partial class MainForm
 		try
 		{
 			int requestFocusIndex = (pendingFocusIndex >= 0) ? pendingFocusIndex : 0;
-			ViewLoadRequest request = new ViewLoadRequest("personalized_playlists", "推荐歌单", "正在加载推荐歌单...", cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
+			ViewLoadRequest request = new ViewLoadRequest("personalized_playlists", L.T("Recommended playlists"), L.T("Loading recommended playlists…"), cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
 			if (!(await RunViewLoadAsync(request, delegate
 			{
 				using (WorkScopes.BeginSkeleton("PersonalizedPlaylists", request.ViewSource))
 				{
 					return Task.FromResult(result: true);
 				}
-			}, "加载推荐歌单已取消").ConfigureAwait(continueOnCapturedContext: true)).IsCanceled)
+			}, L.T("Canceled loading recommended playlists")).ConfigureAwait(continueOnCapturedContext: true)).IsCanceled)
 			{
 				List<PlaylistInfo> cachedPlaylists = (IsRecommendationCacheFresh(_personalizedCacheFetchedUtc) ? _personalizedPlaylistsCache : null);
 				if (cachedPlaylists != null && cachedPlaylists.Count > 0)
 				{
 					DisplayPlaylists(cachedPlaylists, preserveSelection: true, request.ViewSource, request.AccessibleName, 1, showPagination: false, hasNextPage: false, announceHeader: false);
-					UpdateStatusBar($"推荐歌单（缓存）共 {cachedPlaylists.Count} 个，正在刷新...");
+					UpdateStatusBar(L.F($"Recommended playlists (cached): {cachedPlaylists.Count}. Refreshing…"));
 					FocusListAfterEnrich(request.PendingFocusIndex, request.ViewSource);
 				}
 				else
@@ -651,7 +651,7 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (TryHandleOperationCancelled(ex3, "加载推荐歌单已取消"))
+			if (TryHandleOperationCancelled(ex3, L.T("Canceled loading recommended playlists")))
 			{
 				return;
 			}
@@ -677,7 +677,7 @@ public partial class MainForm
 						{
 							DisplayPlaylists(cachedPlaylists, preserveSelection: true, viewSource, accessibleName, 1, showPagination: false, hasNextPage: false, announceHeader: false);
 							FocusListAfterEnrich(pendingFocusIndex, viewSource);
-							UpdateStatusBar((cachedPlaylists.Count == 0) ? "暂无推荐歌单" : $"推荐歌单（缓存）共 {cachedPlaylists.Count} 个");
+							UpdateStatusBar((cachedPlaylists.Count == 0) ? L.T("No recommended playlists") : L.F($"Recommended playlists (cached): {cachedPlaylists.Count}"));
 						}
 					}).ConfigureAwait(continueOnCapturedContext: false);
 					return;
@@ -686,7 +686,7 @@ public partial class MainForm
 				{
 					SafeInvoke(delegate
 					{
-						UpdateStatusBar($"加载推荐歌单失败，正在重试（第 {attempt} 次）...");
+						UpdateStatusBar(L.F($"Could not load recommended playlists. Retrying (attempt {attempt})…"));
 					});
 				}).ConfigureAwait(continueOnCapturedContext: true)) ?? new List<PlaylistInfo>();
 				_personalizedPlaylistsCache = CloneList(playlistsResult);
@@ -703,12 +703,12 @@ public partial class MainForm
 						FocusListAfterEnrich(pendingFocusIndex, viewSource);
 						if (playlistsResult.Count == 0)
 						{
-							MessageBox.Show("暂无推荐歌单。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-							UpdateStatusBar("暂无推荐歌单");
+							MessageBox.Show(L.T("No recommended playlists."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+							UpdateStatusBar(L.T("No recommended playlists"));
 						}
 						else
 						{
-							UpdateStatusBar($"加载完成，共 {playlistsResult.Count} 个歌单");
+							UpdateStatusBar(L.F($"Playlists loaded: {playlistsResult.Count}"));
 						}
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
@@ -717,7 +717,7 @@ public partial class MainForm
 			catch (Exception ex)
 			{
 				Exception ex2 = ex;
-				if (TryHandleOperationCancelled(ex2, "加载推荐歌单已取消"))
+				if (TryHandleOperationCancelled(ex2, L.T("Canceled loading recommended playlists")))
 				{
 					return;
 				}
@@ -726,8 +726,8 @@ public partial class MainForm
 				{
 					if (!ShouldAbortViewRender(viewToken, "推荐歌单"))
 					{
-						MessageBox.Show("加载推荐歌单失败: " + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						UpdateStatusBar("加载推荐歌单失败");
+						MessageBox.Show(L.F($"Could not load recommended playlists. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+						UpdateStatusBar(L.T("Could not load recommended playlists"));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}
@@ -739,20 +739,20 @@ public partial class MainForm
 		try
 		{
 			int requestFocusIndex = (pendingFocusIndex >= 0) ? pendingFocusIndex : 0;
-			ViewLoadRequest request = new ViewLoadRequest("personalized_newsongs", "推荐新歌", "正在加载推荐新歌...", cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
+			ViewLoadRequest request = new ViewLoadRequest("personalized_newsongs", L.T("Recommended new songs"), L.T("Loading new song recommendations…"), cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
 			if (!(await RunViewLoadAsync(request, delegate
 			{
 				using (WorkScopes.BeginSkeleton("PersonalizedNewSongs", request.ViewSource))
 				{
 					return Task.FromResult(result: true);
 				}
-			}, "加载推荐新歌已取消").ConfigureAwait(continueOnCapturedContext: true)).IsCanceled)
+			}, L.T("Canceled loading new song recommendations")).ConfigureAwait(continueOnCapturedContext: true)).IsCanceled)
 			{
 				List<SongInfo> cachedSongs = (IsRecommendationCacheFresh(_personalizedCacheFetchedUtc) ? _personalizedNewSongsCache : null);
 				if (cachedSongs != null && cachedSongs.Count > 0)
 				{
 					DisplaySongs(cachedSongs, showPagination: false, hasNextPage: false, 1, preserveSelection: true, request.ViewSource, request.AccessibleName, skipAvailabilityCheck: false, announceHeader: false);
-					UpdateStatusBar($"推荐新歌（缓存）共 {cachedSongs.Count} 首，正在刷新...");
+					UpdateStatusBar(L.F($"Recommended new songs (cached): {cachedSongs.Count}. Refreshing…"));
 					FocusListAfterEnrich(request.PendingFocusIndex, request.ViewSource);
 				}
 				else
@@ -766,7 +766,7 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (TryHandleOperationCancelled(ex3, "加载推荐新歌已取消"))
+			if (TryHandleOperationCancelled(ex3, L.T("Canceled loading new song recommendations")))
 			{
 				return;
 			}
@@ -792,7 +792,7 @@ public partial class MainForm
 						{
 							DisplaySongs(cachedSongs, showPagination: false, hasNextPage: false, 1, preserveSelection: true, viewSource, accessibleName, skipAvailabilityCheck: false, announceHeader: false);
 							FocusListAfterEnrich(pendingFocusIndex, viewSource);
-							UpdateStatusBar((cachedSongs.Count == 0) ? "暂无推荐新歌" : $"推荐新歌（缓存）共 {cachedSongs.Count} 首");
+							UpdateStatusBar((cachedSongs.Count == 0) ? L.T("No recommended new songs") : L.F($"Recommended new songs (cached): {cachedSongs.Count}"));
 						}
 					}).ConfigureAwait(continueOnCapturedContext: false);
 					return;
@@ -801,7 +801,7 @@ public partial class MainForm
 				{
 					SafeInvoke(delegate
 					{
-						UpdateStatusBar($"加载推荐新歌失败，正在重试（第 {attempt} 次）...");
+						UpdateStatusBar(L.F($"Could not load recommended new songs. Retrying (attempt {attempt})…"));
 					});
 				}).ConfigureAwait(continueOnCapturedContext: true)) ?? new List<SongInfo>();
 				_personalizedNewSongsCache = CloneList(songsResult);
@@ -818,12 +818,12 @@ public partial class MainForm
 						FocusListAfterEnrich(pendingFocusIndex, viewSource);
 						if (songsResult.Count == 0)
 						{
-							MessageBox.Show("暂无推荐新歌。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-							UpdateStatusBar("暂无推荐新歌");
+							MessageBox.Show(L.T("No recommended new songs."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+							UpdateStatusBar(L.T("No recommended new songs"));
 						}
 						else
 						{
-							UpdateStatusBar($"加载完成，共 {songsResult.Count} 首歌曲");
+							UpdateStatusBar(L.F($"Songs loaded: {songsResult.Count}"));
 						}
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
@@ -832,7 +832,7 @@ public partial class MainForm
 			catch (Exception ex)
 			{
 				Exception ex2 = ex;
-				if (TryHandleOperationCancelled(ex2, "加载推荐新歌已取消"))
+				if (TryHandleOperationCancelled(ex2, L.T("Canceled loading new song recommendations")))
 				{
 					return;
 				}
@@ -841,8 +841,8 @@ public partial class MainForm
 				{
 					if (!ShouldAbortViewRender(viewToken, "推荐新歌"))
 					{
-						MessageBox.Show("加载推荐新歌失败: " + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						UpdateStatusBar("加载推荐新歌失败");
+						MessageBox.Show(L.F($"Could not load recommended new songs. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+						UpdateStatusBar(L.T("Could not load recommended new songs"));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}

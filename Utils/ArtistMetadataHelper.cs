@@ -10,37 +10,37 @@ namespace YTPlayer.Utils
     /// </summary>
     public static class ArtistMetadataHelper
     {
-        private static readonly Dictionary<int, string> AreaMappings = new Dictionary<int, string>
+        private static readonly Dictionary<int, Func<string>> AreaMappings = new Dictionary<int, Func<string>>
         {
-            { -1, "全部地区" },
-            { 7, "华语" },
-            { 96, "欧美" },
-            { 8, "日本" },
-            { 16, "韩国" },
-            { 0, "其他" }
+            { -1, () => L.T("All regions") },
+            { 7, () => L.T("Chinese", "music category") },
+            { 96, () => L.T("Western") },
+            { 8, () => L.T("Japanese", "music category") },
+            { 16, () => L.T("Korean", "music category") },
+            { 0, () => L.T("Other") }
         };
 
-        private static readonly Dictionary<int, string> TypeMappings = new Dictionary<int, string>
+        private static readonly Dictionary<int, Func<string>> TypeMappings = new Dictionary<int, Func<string>>
         {
-            { -1, "全部类型" },
-            { 1, "男歌手" },
-            { 2, "女歌手" },
-            { 3, "乐队/组合" }
+            { -1, () => L.T("All types") },
+            { 1, () => L.T("Male artists") },
+            { 2, () => L.T("Female artists") },
+            { 3, () => L.T("Bands and groups") }
         };
 
-        private static readonly Dictionary<int, (string DisplayName, string ApiToken)> NewAlbumAreaMappings = new Dictionary<int, (string, string)>
+        private static readonly Dictionary<int, (Func<string> DisplayName, string ApiToken)> NewAlbumAreaMappings = new Dictionary<int, (Func<string>, string)>
         {
-            { 0, ("全部地区", "ALL") },
-            { 7, ("华语", "ZH") },
-            { 96, ("欧美", "EA") },
-            { 8, ("日本", "JP") },
-            { 16, ("韩国", "KR") }
+            { 0, (() => L.T("All regions"), "ALL") },
+            { 7, (() => L.T("Chinese", "music category"), "ZH") },
+            { 96, (() => L.T("Western"), "EA") },
+            { 8, (() => L.T("Japanese", "music category"), "JP") },
+            { 16, (() => L.T("Korean", "music category"), "KR") }
         };
 
-        private static readonly Dictionary<int, (string DisplayName, string ApiToken)> NewAlbumPeriodMappings = new Dictionary<int, (string, string)>
+        private static readonly Dictionary<int, (Func<string> DisplayName, string ApiToken)> NewAlbumPeriodMappings = new Dictionary<int, (Func<string>, string)>
         {
-            { 0, ("本周新碟", "week") },
-            { 1, ("本月新碟", "month") }
+            { 0, (() => L.T("New albums this week"), "week") },
+            { 1, (() => L.T("New albums this month"), "month") }
         };
 
         /// <summary>
@@ -48,7 +48,7 @@ namespace YTPlayer.Utils
         /// </summary>
         public static IReadOnlyList<ArtistCategoryOption> GetAreaOptions(bool includeAll = true)
         {
-            IEnumerable<KeyValuePair<int, string>> items = AreaMappings;
+            IEnumerable<KeyValuePair<int, Func<string>>> items = AreaMappings;
 
             if (!includeAll)
             {
@@ -57,7 +57,7 @@ namespace YTPlayer.Utils
 
             return items
                 .OrderBy(kv => kv.Key == -1 ? int.MinValue : kv.Key)
-                .Select(kv => new ArtistCategoryOption { Code = kv.Key, DisplayName = kv.Value })
+                .Select(kv => new ArtistCategoryOption { Code = kv.Key, DisplayName = kv.Value() })
                 .ToList();
         }
 
@@ -66,7 +66,7 @@ namespace YTPlayer.Utils
         /// </summary>
         public static IReadOnlyList<ArtistCategoryOption> GetTypeOptions(bool includeAll = true)
         {
-            IEnumerable<KeyValuePair<int, string>> items = TypeMappings;
+            IEnumerable<KeyValuePair<int, Func<string>>> items = TypeMappings;
 
             if (!includeAll)
             {
@@ -75,7 +75,7 @@ namespace YTPlayer.Utils
 
             return items
                 .OrderBy(kv => kv.Key == -1 ? int.MinValue : kv.Key)
-                .Select(kv => new ArtistCategoryOption { Code = kv.Key, DisplayName = kv.Value })
+                .Select(kv => new ArtistCategoryOption { Code = kv.Key, DisplayName = kv.Value() })
                 .ToList();
         }
 
@@ -84,7 +84,7 @@ namespace YTPlayer.Utils
         /// </summary>
         public static IReadOnlyList<ArtistCategoryOption> GetNewAlbumAreaOptions(bool includeAll = true)
         {
-            IEnumerable<KeyValuePair<int, (string DisplayName, string ApiToken)>> items = NewAlbumAreaMappings;
+            IEnumerable<KeyValuePair<int, (Func<string> DisplayName, string ApiToken)>> items = NewAlbumAreaMappings;
 
             if (!includeAll)
             {
@@ -92,7 +92,7 @@ namespace YTPlayer.Utils
             }
 
             return items
-                .Select(kv => new ArtistCategoryOption { Code = kv.Key, DisplayName = kv.Value.DisplayName })
+                .Select(kv => new ArtistCategoryOption { Code = kv.Key, DisplayName = kv.Value.DisplayName() })
                 .ToList();
         }
 
@@ -102,7 +102,7 @@ namespace YTPlayer.Utils
         public static IReadOnlyList<ArtistCategoryOption> GetNewAlbumPeriodOptions()
         {
             return NewAlbumPeriodMappings
-                .Select(kv => new ArtistCategoryOption { Code = kv.Key, DisplayName = kv.Value.DisplayName })
+                .Select(kv => new ArtistCategoryOption { Code = kv.Key, DisplayName = kv.Value.DisplayName() })
                 .ToList();
         }
 

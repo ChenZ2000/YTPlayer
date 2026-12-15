@@ -147,7 +147,6 @@ public partial class MainForm
 	private void DisplaySongs(List<SongInfo> songs, bool showPagination = false, bool hasNextPage = false, int startIndex = 1, bool preserveSelection = false, string? viewSource = null, string? accessibleName = null, bool skipAvailabilityCheck = false, bool announceHeader = true, bool suppressFocus = false, bool allowSelection = true)
 	{
 		MarkListViewLayoutDataChanged();
-		_listLoadingPlaceholderActive = false;
 		ConfigureListViewDefault();
 		UpdateSequenceStartIndex(startIndex);
 		DebugLogListFocusState("DisplaySongs: start", viewSource);
@@ -171,7 +170,7 @@ public partial class MainForm
 		bool flag3 = ShouldUseVirtualSongList(list);
 		if (list == null || list.Count == 0)
 		{
-			string fallbackName = (!string.IsNullOrEmpty(viewSource) && viewSource.StartsWith("search:", StringComparison.OrdinalIgnoreCase)) ? "搜索结果" : "歌曲列表";
+			string fallbackName = (!string.IsNullOrEmpty(viewSource) && viewSource.StartsWith("search:", StringComparison.OrdinalIgnoreCase)) ? L.T("Search results") : L.T("Songs");
 			_currentPlaylistOwnedByUser = viewSource != null && viewSource.StartsWith("playlist:", StringComparison.OrdinalIgnoreCase) && _currentPlaylist != null && IsPlaylistOwnedByUser(_currentPlaylist, GetCurrentUserId());
 			ShowListRetryPlaceholderCore(viewSource, accessibleName, fallbackName, announceHeader, suppressFocus: IsSearchViewSource(viewSource));
 			DebugLogListFocusState("DisplaySongs: empty", viewSource);
@@ -184,19 +183,16 @@ public partial class MainForm
 			resultListView.VirtualListSize = 0;
 		}
 		resultListView.Items.Clear();
-		int num2 = startIndex;
-		int num3 = 0;
 		checked
 		{
-			foreach (SongInfo item in list)
+			var rows = new ListViewItem[list.Count];
+			for (int i = 0; i < rows.Length; i++)
 			{
-				ListViewItem listViewItem = new ListViewItem(new string[6]);
-				FillListViewItemFromSongInfo(listViewItem, item, num2);
-				listViewItem.Tag = num3;
-				resultListView.Items.Add(listViewItem);
-				num2++;
-				num3++;
+				var row = new ListViewItem(new string[6]) { Tag = i };
+				FillListViewItemFromSongInfo(row, list[i], startIndex + i);
+				rows[i] = row;
 			}
+			resultListView.Items.AddRange(rows);
 			if (showPagination)
 			{
 				if (flag2)
@@ -204,49 +200,49 @@ public partial class MainForm
 					ListViewItem listViewItem2 = resultListView.Items.Add(new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"上一页",
+						L.T("Previous page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
 						string.Empty
 					}));
 					listViewItem2.Tag = -2;
-					SetListViewItemPrimaryText(listViewItem2, "上一页");
+					SetListViewItemPrimaryText(listViewItem2, L.T("Previous page"));
 				}
 				if (hasNextPage)
 				{
 					ListViewItem listViewItem3 = resultListView.Items.Add(new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"下一页",
+						L.T("Next page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
 						string.Empty
 					}));
 					listViewItem3.Tag = -3;
-					SetListViewItemPrimaryText(listViewItem3, "下一页");
+					SetListViewItemPrimaryText(listViewItem3, L.T("Next page"));
 				}
 				if (flag2 || hasNextPage)
 				{
 					ListViewItem listViewItem4 = resultListView.Items.Add(new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"跳转",
+						L.T("Go to page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
 						string.Empty
 					}));
 					listViewItem4.Tag = -4;
-					SetListViewItemPrimaryText(listViewItem4, "跳转");
+					SetListViewItemPrimaryText(listViewItem4, L.T("Go to page"));
 				}
 			}
 			EndListViewUpdateAndRefreshAccessibility();
 			string text = accessibleName;
 			if (string.IsNullOrWhiteSpace(text))
 			{
-				text = ((!string.IsNullOrEmpty(viewSource) && viewSource.StartsWith("search:", StringComparison.OrdinalIgnoreCase)) ? "搜索结果" : "歌曲列表");
+				text = ((!string.IsNullOrEmpty(viewSource) && viewSource.StartsWith("search:", StringComparison.OrdinalIgnoreCase)) ? L.T("Search results") : L.T("Songs"));
 			}
                         ApplyListViewContext(viewSource, text, announceHeader);
 			int num4 = -1;
@@ -345,7 +341,7 @@ public partial class MainForm
 		{
 			return string.Empty;
 		}
-		string text = string.IsNullOrWhiteSpace(song.Name) ? "未知" : song.Name;
+		string text = string.IsNullOrWhiteSpace(song.Name) ? L.T("Unknown") : song.Name;
 		if (song.RequiresVip)
 		{
 			text += "  [VIP]";
@@ -402,14 +398,14 @@ public partial class MainForm
 		if (resolvedIndex < 0)
 		{
 			Debug.WriteLine("[MainForm] Placeholder playback queued but index resolution failed");
-			UpdateStatusBar("歌曲仍在加载中，请稍候...");
+			UpdateStatusBar(L.T("Still loading this song…"));
 			return true;
 		}
 
 		_pendingPlaceholderPlaybackIndex = resolvedIndex;
 		_pendingPlaceholderPlaybackViewSource = string.IsNullOrWhiteSpace(pendingViewSource) ? _currentViewSource : pendingViewSource;
 		Debug.WriteLine($"[MainForm] Queued placeholder playback: index={resolvedIndex}, view={_pendingPlaceholderPlaybackViewSource ?? "unknown"}");
-		UpdateStatusBar("歌曲仍在加载中，请稍候...");
+		UpdateStatusBar(L.T("Still loading this song…"));
 		return true;
 	}
 
@@ -611,38 +607,45 @@ public partial class MainForm
 
 	private void FillListViewItemFromSongInfo(ListViewItem item, SongInfo? song, int displayIndex)
 	{
+		// A metadata batch can contain many unchanged rows. Assigning even the
+		// same subitem text can send another native ListView update.
+		static void SetColumn(ListViewItem.ListViewSubItem column, string value)
+		{
+			if (column.Text != value) column.Text = value;
+		}
+
 		EnsureSubItemCount(item, 6);
-		if (IsPlaceholderSong(song))
-		{
-			item.SubItems[1].Text = FormatIndex(displayIndex);
-			item.SubItems[2].Text = ListLoadingPlaceholderText;
-			item.SubItems[3].Text = string.Empty;
-			item.SubItems[4].Text = string.Empty;
-			item.SubItems[5].Text = string.Empty;
-			SetListViewItemPrimaryText(item, item.SubItems[2].Text);
-			item.ForeColor = SystemColors.WindowText;
-			item.ToolTipText = null;
-			return;
-		}
-		string text = BuildSongPrimaryText(song);
-		item.SubItems[1].Text = FormatIndex(displayIndex);
-		item.SubItems[2].Text = text;
-		item.SubItems[3].Text = string.IsNullOrWhiteSpace(song.Artist) ? string.Empty : song.Artist;
-		item.SubItems[4].Text = string.IsNullOrWhiteSpace(song.Album) ? string.Empty : song.Album;
-		item.SubItems[5].Text = song.FormattedDuration;
-		SetListViewItemPrimaryText(item, text);
-		if (song.IsAvailable == false)
-		{
-			item.ForeColor = SystemColors.GrayText;
-			string formattedDuration = song.FormattedDuration;
-			item.SubItems[5].Text = string.IsNullOrWhiteSpace(formattedDuration) ? "不可播放" : (formattedDuration + " (不可播放)");
-			item.ToolTipText = "歌曲已下架或暂不可播放";
-		}
-		else
-		{
-			item.ForeColor = SystemColors.WindowText;
-			item.ToolTipText = null;
-		}
+		bool pending = IsPlaceholderSong(song);
+		bool unavailable = !pending && song.IsAvailable == false;
+		string duration = pending ? string.Empty : song.FormattedDuration;
+		if (unavailable)
+			duration = string.IsNullOrWhiteSpace(duration) ? L.T("Unavailable") : L.F($"{duration} (unavailable)");
+
+		var columns = item.SubItems;
+		SetColumn(columns[1], FormatIndex(displayIndex));
+		SetColumn(columns[2], pending ? ListLoadingPlaceholderText : BuildSongPrimaryText(song));
+		SetColumn(columns[3], pending || string.IsNullOrWhiteSpace(song.Artist) ? string.Empty : song.Artist);
+		SetColumn(columns[4], pending || string.IsNullOrWhiteSpace(song.Album) ? string.Empty : song.Album);
+		SetColumn(columns[5], duration);
+		Color color = unavailable ? SystemColors.GrayText : SystemColors.WindowText;
+		if (item.ListView == null || item.ForeColor != color) item.ForeColor = color;
+		string hint = unavailable ? L.T("This song has been removed or is temporarily unavailable.") : string.Empty;
+		if (item.ToolTipText != hint) item.ToolTipText = hint;
+		SetSongRowName(item);
+	}
+
+	// Column zero is the native row name. Keyboard navigation can move to
+	// any row before the visible-range COM refresh or a key-up. Publish the
+	// completed columns together and never briefly put just the title here.
+	private void SetSongRowName(ListViewItem item)
+	{
+		string name = BuildListViewItemSearchText(item);
+		if (string.Equals(item.Text, name, StringComparison.Ordinal)) return;
+		item.Text = name;
+		if (item.ListView == null || _annotatedRows.Count == 0) return;
+		int index = item.Index;
+		if (_annotatedRows.TryGetValue(index, out var annotation) && annotation.Name != name)
+			SetResultRowProperties(index, name, annotation.Role);
 	}
 
 	private void RefreshAvailabilityIndicatorsInCurrentView(string? songId = null, SongInfo? sourceSong = null)
@@ -695,6 +698,7 @@ public partial class MainForm
 				resultListView.Invalidate();
 				return;
 			}
+			var focusedBefore = CaptureFocusedResult();
 			int baseIndex = Math.Max(1, _currentSequenceStartIndex);
 			resultListView.BeginUpdate();
 			try
@@ -718,6 +722,7 @@ public partial class MainForm
 			{
 				EndListViewUpdateAndRefreshAccessibility();
 			}
+			FinishFocusedResultUpdate(focusedBefore);
 		});
 	}
 
@@ -816,20 +821,20 @@ public partial class MainForm
 					{
 						EnsureSubItemCount(listViewItem, 6);
 						string a = ((listViewItem.SubItems.Count > 1) ? listViewItem.SubItems[1].Text : listViewItem.Text);
-						bool flag = (listViewItem.Tag is int num && num == -2) || string.Equals(a, "上一页", StringComparison.Ordinal);
-						bool flag2 = (listViewItem.Tag is int num2 && num2 == -3) || string.Equals(a, "下一页", StringComparison.Ordinal);
-						bool flag3 = (listViewItem.Tag is int num3 && num3 == -4) || string.Equals(a, "跳转", StringComparison.Ordinal);
+						bool flag = (listViewItem.Tag is int num && num == -2) || string.Equals(a, L.T("Previous page"), StringComparison.Ordinal);
+						bool flag2 = (listViewItem.Tag is int num2 && num2 == -3) || string.Equals(a, L.T("Next page"), StringComparison.Ordinal);
+						bool flag3 = (listViewItem.Tag is int num3 && num3 == -4) || string.Equals(a, L.T("Go to page"), StringComparison.Ordinal);
 						if (flag)
 						{
-							listViewItem.SubItems[1].Text = "上一页";
+							listViewItem.SubItems[1].Text = L.T("Previous page");
 						}
 						else if (flag2)
 						{
-							listViewItem.SubItems[1].Text = "下一页";
+							listViewItem.SubItems[1].Text = L.T("Next page");
 						}
 						else if (flag3)
 						{
-							listViewItem.SubItems[1].Text = "跳转";
+							listViewItem.SubItems[1].Text = L.T("Go to page");
 						}
 						else if (hideSequence)
 						{
@@ -843,6 +848,10 @@ public partial class MainForm
 								dataIndex = tagIndex;
 							}
 							listViewItem.SubItems[1].Text = FormatIndex(checked(baseIndex + dataIndex));
+						}
+						if (IsSongResult(listViewItem))
+						{
+							SetSongRowName(listViewItem);
 						}
 					}
 				}
@@ -858,6 +867,7 @@ public partial class MainForm
 	{
 		MarkListViewLayoutDataChanged();
 		UpdateSequenceStartIndex(startIndex);
+		var focusedBefore = CaptureFocusedResult();
 		int num = ((resultListView.SelectedIndices.Count > 0) ? resultListView.SelectedIndices[0] : pendingFocusIndex);
 		List<SongInfo> list = (_currentSongs = CloneList(songs));
 		ApplySongLikeStates(list);
@@ -871,13 +881,11 @@ public partial class MainForm
 		if (list.Count == 0)
 		{
 			string viewSource = _currentViewSource ?? string.Empty;
-			string fallbackName = (!string.IsNullOrEmpty(viewSource) && viewSource.StartsWith("search:", StringComparison.OrdinalIgnoreCase)) ? "搜索结果" : "歌曲列表";
+			string fallbackName = (!string.IsNullOrEmpty(viewSource) && viewSource.StartsWith("search:", StringComparison.OrdinalIgnoreCase)) ? L.T("Search results") : L.T("Songs");
 			ShowListRetryPlaceholderCore(viewSource, resultListView?.AccessibleName, fallbackName, announceHeader: true, suppressFocus: IsSearchViewSource(viewSource));
 			return;
 		}
 		bool flag = _isVirtualSongListActive || ShouldUseVirtualSongList(list);
-		int focusedListViewIndex = GetFocusedListViewIndex();
-		bool shouldAnnounceFocusedRefresh = false;
 		resultListView.BeginUpdate();
 		bool flag2 = false;
 		int count = list.Count;
@@ -889,24 +897,8 @@ public partial class MainForm
 			{
 				SongInfo song = list[i];
 				ListViewItem listViewItem = resultListView.Items[i];
-				string beforeSpeech = null;
-				bool trackFocusedChange = !allowSelection && i == focusedListViewIndex;
-				if (trackFocusedChange)
-				{
-					EnsureSubItemCount(listViewItem, 6);
-					beforeSpeech = BuildListViewItemSpeech(listViewItem);
-				}
 				FillListViewItemFromSongInfo(listViewItem, song, startIndex + i);
 				listViewItem.Tag = i;
-				if (trackFocusedChange)
-				{
-					EnsureSubItemCount(listViewItem, 6);
-					string afterSpeech = BuildListViewItemSpeech(listViewItem);
-					if (!string.Equals(beforeSpeech, afterSpeech, StringComparison.Ordinal))
-					{
-						shouldAnnounceFocusedRefresh = true;
-					}
-				}
 			}
 			for (int j = count2; j < count; j++)
 			{
@@ -927,7 +919,7 @@ public partial class MainForm
 					ListViewItem value = new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"上一页",
+						L.T("Previous page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
@@ -936,7 +928,7 @@ public partial class MainForm
 					{
 						Tag = -2
 					};
-					SetListViewItemPrimaryText(value, "上一页");
+					SetListViewItemPrimaryText(value, L.T("Previous page"));
 					resultListView.Items.Add(value);
 				}
 				if (hasNextPage)
@@ -944,7 +936,7 @@ public partial class MainForm
 					ListViewItem value2 = new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"下一页",
+						L.T("Next page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
@@ -953,7 +945,7 @@ public partial class MainForm
 					{
 						Tag = -3
 					};
-					SetListViewItemPrimaryText(value2, "下一页");
+					SetListViewItemPrimaryText(value2, L.T("Next page"));
 					resultListView.Items.Add(value2);
 				}
 				if (hasPreviousPage || hasNextPage)
@@ -961,7 +953,7 @@ public partial class MainForm
 					ListViewItem value3 = new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"跳转",
+						L.T("Go to page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
@@ -970,7 +962,7 @@ public partial class MainForm
 					{
 						Tag = -4
 					};
-					SetListViewItemPrimaryText(value3, "跳转");
+					SetListViewItemPrimaryText(value3, L.T("Go to page"));
 					resultListView.Items.Add(value3);
 				}
 			}
@@ -1023,11 +1015,7 @@ public partial class MainForm
 					resultListView.Focus();
 				}
 			}
-			TryAnnounceLoadingPlaceholderReplacement();
-			if (!allowSelection && shouldAnnounceFocusedRefresh)
-			{
-				QueueFocusedListViewItemRefreshAnnouncement(focusedListViewIndex);
-			}
+			FinishFocusedResultUpdate(focusedBefore);
 			if (!skipAvailabilityCheck)
 			{
 				ScheduleAvailabilityCheck(list);
@@ -1084,7 +1072,7 @@ public partial class MainForm
                 }
                 else if (string.IsNullOrWhiteSpace(resultListView.AccessibleName))
                 {
-                        resultListView.AccessibleName = "列表内容";
+                        resultListView.AccessibleName = L.T("List contents");
                 }
         }
 
@@ -1113,23 +1101,14 @@ public partial class MainForm
                 return string.IsNullOrWhiteSpace(accessibleName) ? fallbackName : accessibleName;
         }
 
-        private void ApplyListViewContext(string? viewSource, string? accessibleName, string fallbackName, bool announceHeader)
-        {
-                string resolvedName = ResolveAccessibleName(accessibleName, fallbackName);
-                SetViewContext(viewSource, resolvedName);
-                if (announceHeader)
-                {
-                        AnnounceListViewHeaderIfNeeded(resolvedName);
-                }
-        }
+        private void ApplyListViewContext(string? viewSource, string? accessibleName, string fallbackName, bool announceHeader) =>
+            ApplyListViewContext(viewSource, ResolveAccessibleName(accessibleName, fallbackName), announceHeader);
 
         private void ApplyListViewContext(string? viewSource, string resolvedName, bool announceHeader)
         {
-                SetViewContext(viewSource, resolvedName);
-                if (announceHeader)
-                {
-                        AnnounceListViewHeaderIfNeeded(resolvedName);
-                }
+            resolvedName = ResolveResultTitle(viewSource) ?? resolvedName;
+            SetViewContext(viewSource, resolvedName);
+            if (announceHeader) AnnounceListViewHeaderIfNeeded(resolvedName);
         }
 
         private void ApplyStandardListViewSelection(int fallbackIndex, bool allowSelection, bool suppressFocus)

@@ -5,7 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using YTPlayer.Utils;
 using MessageBox = YTPlayer.MessageBox;
-using System.ComponentModel;
+using System.ComponentModel;
 using System.Windows.Forms;
 using YTPlayer.Update;
 
@@ -23,7 +23,7 @@ namespace YTPlayer.Forms
         {
             InitializeComponent();
             ThemeManager.ApplyTheme(this);
-            currentVersionLabel.Text = $"当前版本：v{VersionInfo.Version}";
+            currentVersionLabel.Text = L.F($"Current version: v{VersionInfo.Version}");
             _updateClient = new UpdateServiceClient(UpdateConstants.DefaultEndpoint, "YTPlayer", VersionInfo.Version);
         }
 
@@ -43,7 +43,7 @@ namespace YTPlayer.Forms
             {
                 _cts.Cancel();
                 cancelButton.Enabled = false;
-                statusLabel.Text = "正在取消，请稍候...";
+                statusLabel.Text = L.T("Canceling…");
                 e.Cancel = true;
                 return;
             }
@@ -72,12 +72,12 @@ namespace YTPlayer.Forms
             retryButton.Visible = false;
             retryButton.Enabled = false;
             updateButton.Visible = false;
-            cancelButton.Text = "取消";
+            cancelButton.Text = L.T("Cancel");
             cancelButton.Enabled = true;
-            statusLabel.Text = "正在检查更新...";
+            statusLabel.Text = L.T("Checking for updates…");
             progressBar.Value = 0;
             progressBar.Style = ProgressBarStyle.Marquee;
-            SetResultText("正在检查更新，请稍候…");
+            SetResultText(L.T("Checking for a new version…"));
             _cts?.Cancel();
             _cts?.Dispose();
             _cts = new CancellationTokenSource();
@@ -114,8 +114,8 @@ namespace YTPlayer.Forms
                 if (_state == UpdateDialogState.Checking)
                 {
                     _state = UpdateDialogState.Cancelled;
-                    statusLabel.Text = "检查已取消";
-                    cancelButton.Text = "关闭";
+                    statusLabel.Text = L.T("Check canceled");
+                    cancelButton.Text = L.T("Close");
                     cancelButton.Enabled = true;
                     retryButton.Visible = true;
                     retryButton.Enabled = true;
@@ -149,14 +149,14 @@ namespace YTPlayer.Forms
         private void ShowPendingStatus(UpdateCheckResult result, int nextDelaySeconds)
         {
             _state = UpdateDialogState.Checking;
-            cancelButton.Text = "取消";
+            cancelButton.Text = L.T("Cancel");
             cancelButton.Enabled = true;
             retryButton.Visible = false;
             retryButton.Enabled = false;
             updateButton.Visible = false;
 
             string status = string.IsNullOrWhiteSpace(result.Status) ? "pending" : result.Status;
-            string message = result.Response.Message ?? "正在准备更新...";
+            string message = result.Response.Message ?? L.T("Preparing update…");
             statusLabel.Text = message;
 
             var combined = result.CombinedProgress;
@@ -173,7 +173,7 @@ namespace YTPlayer.Forms
 
             var lines = new List<string>
             {
-                $"状态：{status}",
+                L.F($"Status: {status}"),
                 message
             };
 
@@ -188,10 +188,10 @@ namespace YTPlayer.Forms
 
             if (result.Response.Data?.Cache?.Ready == false && result.Response.Data.Cache.Asset?.Name != null)
             {
-                lines.Add($"正在准备：{result.Response.Data.Cache.Asset.Name}");
+                lines.Add(L.F($"Preparing: {result.Response.Data.Cache.Asset.Name}"));
             }
 
-            lines.Add($"下次尝试：约 {nextDelaySeconds} 秒后");
+            lines.Add(L.F($"Next attempt in about {nextDelaySeconds} seconds"));
 
             SetResultText(lines);
         }
@@ -220,71 +220,71 @@ namespace YTPlayer.Forms
         {
             _state = UpdateDialogState.ReadyToInstall;
             string versionLabel = UpdateFormatting.FormatVersionLabel(plan, result?.Response?.Data?.Latest?.SemanticVersion);
-            statusLabel.Text = $"有新版本 {versionLabel}";
+            statusLabel.Text = L.F($"Version {versionLabel} is available");
 
             updateButton.Visible = true;
             updateButton.Enabled = true;
-            cancelButton.Text = "取消";
+            cancelButton.Text = L.T("Cancel");
             cancelButton.Enabled = true;
             retryButton.Visible = false;
 
             var summaryLines = new List<string>
             {
-                $"当前版本：v{VersionInfo.Version}",
-                $"最新版本：{versionLabel}",
-                $"更新包：{plan.AssetName}（{UpdateFormatting.FormatSize(plan.AssetSize)}）"
+                L.F($"Current version: v{VersionInfo.Version}"),
+                L.F($"Latest version: {versionLabel}"),
+                L.F($"Update package: {plan.AssetName} ({UpdateFormatting.FormatSize(plan.AssetSize)})")
             };
 
             if (!string.IsNullOrWhiteSpace(plan.ReleaseTitle))
             {
-                summaryLines.Add($"标题：{plan.ReleaseTitle}");
+                summaryLines.Add(L.F($"Title: {plan.ReleaseTitle}"));
             }
 
             if (plan.PublishedAt.HasValue)
             {
-                summaryLines.Add($"发布时间：{plan.PublishedAt.Value:yyyy-MM-dd HH:mm}");
+                summaryLines.Add(L.F($"Published: {plan.PublishedAt.Value:yyyy-MM-dd HH:mm}"));
             }
 
             if (!string.IsNullOrWhiteSpace(plan.ReleasePage))
             {
-                summaryLines.Add($"发布页：{plan.ReleasePage}");
+                summaryLines.Add(L.F($"Release page: {plan.ReleasePage}"));
             }
 
-            summaryLines.Add("选择“立即更新”开始安装或稍后再说。");
+            summaryLines.Add(L.T("Select “Update now” to install or close this window to update later."));
             SetResultText(summaryLines);
         }
 
         private void ShowUpToDate(UpdateCheckResult? result)
         {
             _state = UpdateDialogState.UpToDate;
-            statusLabel.Text = "您的版本已经是最新的了！";
-            cancelButton.Text = "关闭";
+            statusLabel.Text = L.T("YTPlayer is up to date.");
+            cancelButton.Text = L.T("Close");
             cancelButton.Enabled = true;
             retryButton.Visible = false;
             updateButton.Visible = false;
 
             string latestText = result?.Response?.Data?.Latest != null
-                ? $"最新版本：{UpdateFormatting.FormatVersionLabel(null, result.Response.Data.Latest.SemanticVersion)}"
-                : "未获取到最新版本信息。";
+                ? L.F($"Latest version: {UpdateFormatting.FormatVersionLabel(null, result.Response.Data.Latest.SemanticVersion)}")
+                : L.T("Could not retrieve the latest version information.");
 
             SetResultText(
-                $"当前版本：v{VersionInfo.Version}",
+                L.F($"Current version: v{VersionInfo.Version}"),
                 latestText,
-                "您使用的是最新版本！");
+                L.T("You have the latest version."));
         }
 
         private void ShowError(string message)
         {
             _state = UpdateDialogState.Error;
-            statusLabel.Text = $"检查更新失败：{message}";
-            cancelButton.Text = "关闭";
+            statusLabel.Text = L.F($"Could not check for updates. {message}");
+            cancelButton.Text = L.T("Close");
             cancelButton.Enabled = true;
             retryButton.Visible = true;
             retryButton.Enabled = true;
             updateButton.Visible = false;
             progressBar.Style = ProgressBarStyle.Continuous;
             progressBar.Value = 0;
-            SetResultText($"检查更新失败：{message}", "请检查网络连接或稍后再试。");
+            SetResultText(L.F($"Could not check for updates. {message}"), L.T("Check your internet connection or try again later."));
         }
 
         private void retryButton_Click(object sender, EventArgs e)
@@ -297,7 +297,7 @@ namespace YTPlayer.Forms
             if (_state == UpdateDialogState.Checking && _cts != null && !_cts.IsCancellationRequested)
             {
                 cancelButton.Enabled = false;
-                statusLabel.Text = "正在取消，请稍候...";
+                statusLabel.Text = L.T("Canceling…");
                 _cts.Cancel();
                 return;
             }
@@ -315,7 +315,7 @@ namespace YTPlayer.Forms
 
             if (UpdateLauncher == null)
             {
-                MessageBox.Show(this, "未配置更新安装程序。", "无法启动更新", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, L.T("No update installer is configured."), L.T("Cannot start update"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -329,12 +329,12 @@ namespace YTPlayer.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, $"启动更新程序失败：{ex.Message}", "更新失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, L.F($"Could not start the updater. {ex.Message}"), L.T("Update failed"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
 
             if (started)
             {
-                statusLabel.Text = "更新程序已启动，应用即将关闭...";
+                statusLabel.Text = L.T("The updater has started. YTPlayer is closing…");
                 DialogResult = DialogResult.OK;
                 Close();
             }
@@ -347,7 +347,7 @@ namespace YTPlayer.Forms
 
         private void SetResultText(params string[] lines)
         {
-            resultView.SetDocument(new SemanticDocumentBuilder("更新检查结果")
+            resultView.SetDocument(new SemanticDocumentBuilder(L.T("Update check results"))
                 .List((lines ?? Array.Empty<string>()).Where(line => !string.IsNullOrWhiteSpace(line))).Build());
         }
 

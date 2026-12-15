@@ -35,7 +35,7 @@ namespace YTPlayer.Updater
             this.headingLabel.Name = "headingLabel";
             this.headingLabel.Size = new System.Drawing.Size(156, 27);
             this.headingLabel.TabIndex = 0;
-            this.headingLabel.Text = "正在更新至 v0";
+            this.headingLabel.Text = L.T("Updating to v0");
             // 
             // versionLabel
             // 
@@ -44,7 +44,7 @@ namespace YTPlayer.Updater
             this.versionLabel.Name = "versionLabel";
             this.versionLabel.Size = new System.Drawing.Size(125, 20);
             this.versionLabel.TabIndex = 1;
-            this.versionLabel.Text = "目标版本：v0.0.0";
+            this.versionLabel.Text = L.T("Target version: v0.0.0");
             // 
             // statusLabel
             // 
@@ -53,7 +53,7 @@ namespace YTPlayer.Updater
             this.statusLabel.Name = "statusLabel";
             this.statusLabel.Size = new System.Drawing.Size(506, 23);
             this.statusLabel.TabIndex = 2;
-            this.statusLabel.Text = "准备开始...";
+            this.statusLabel.Text = L.T("Getting ready…");
             // 
             // progressBar
             // 
@@ -78,7 +78,7 @@ namespace YTPlayer.Updater
             this.logListBox.Dock = System.Windows.Forms.DockStyle.Fill;
             this.logListBox.FormattingEnabled = true;
             this.logListBox.IntegralHeight = false;
-            this.logListBox.AccessibleName = "更新日志";
+            this.logListBox.AccessibleName = L.T("Update log");
             this.logListBox.HorizontalScrollbar = true;
             this.logListBox.ItemHeight = 20;
             this.logListBox.Name = "logListBox";
@@ -93,7 +93,7 @@ namespace YTPlayer.Updater
             this.logPlaceholderLabel.Name = "logPlaceholderLabel";
             this.logPlaceholderLabel.Size = new System.Drawing.Size(506, 184);
             this.logPlaceholderLabel.TabIndex = 1;
-            this.logPlaceholderLabel.Text = "暂无日志";
+            this.logPlaceholderLabel.Text = L.T("No log entries yet");
             this.logPlaceholderLabel.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             // 
             // cancelButton
@@ -103,7 +103,7 @@ namespace YTPlayer.Updater
             this.cancelButton.Name = "cancelButton";
             this.cancelButton.Size = new System.Drawing.Size(111, 32);
             this.cancelButton.TabIndex = 5;
-            this.cancelButton.Text = "关闭";
+            this.cancelButton.Text = L.T("Close");
             this.cancelButton.UseVisualStyleBackColor = true;
             this.cancelButton.Click += new System.EventHandler(this.cancelButton_Click);
             //
@@ -113,7 +113,7 @@ namespace YTPlayer.Updater
             this.resumeButton.Name = "resumeButton";
             this.resumeButton.Size = new System.Drawing.Size(111, 32);
             this.resumeButton.TabIndex = 6;
-            this.resumeButton.Text = "回到易听";
+            this.resumeButton.Text = L.T("Return to YTPlayer");
             this.resumeButton.UseVisualStyleBackColor = true;
             this.resumeButton.Visible = false;
             this.resumeButton.Click += new System.EventHandler(this.resumeButton_Click);
@@ -137,7 +137,7 @@ namespace YTPlayer.Updater
             this.MinimizeBox = false;
             this.Name = "UpdaterForm";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "易听 - 更新程序";
+            this.Text = L.T("YTPlayer - Updater");
             this.logPanel.ResumeLayout(false);
             this.ResumeLayout(false);
             this.PerformLayout();

@@ -10,188 +10,92 @@ namespace YTPlayer.Utils
         private const uint ObjIdClient = 0xFFFFFFFC;
         private static readonly Guid NamePropertyId = new Guid("608D3DF8-8128-4AA7-A428-F55E49267291");
         private static readonly Guid RolePropertyId = new Guid("CB905FF2-7BD1-4C05-B3C8-E6C2413642D2");
-        private static readonly object _lock = new object();
-        private static IAccPropServices? _service;
-        private static bool _serviceFailed;
+        // An STA's RCW is disconnected when its message loop and COM apartment
+        // shut down. A later UI thread must acquire its own service.
+        [ThreadStatic] private static INativeAccPropServices? _service;
+        private static INativeAccPropServices Service =>
+            _service ??= (INativeAccPropServices)(object)new CAccPropServicesClass();
 
-        public static void TrySetListItemName(IntPtr hwnd, int itemIndex, string name)
+        // The Accessibility interop assembly exposes the remoting wire type
+        // _RemotableHandle by ref. The local oleacc.h vtable takes an HWND by
+        // value. In particular, hInproc and hRemote are overlapping union fields.
+        // Retain the unused slots to keep the native method order.
+        [ComImport, Guid("6e26e776-04f0-495d-80e4-3330352e3169"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface INativeAccPropServices
         {
-            TrySetListItemProperties(hwnd, itemIndex, name, role: null);
+            void SetPropValue();
+            void SetPropServer();
+            void ClearProps();
+            void SetHwndProp(nint hwnd, uint objectId, uint childId, Guid propertyId, [MarshalAs(UnmanagedType.Struct)] object value);
+            void SetHwndPropStr(nint hwnd, uint objectId, uint childId, Guid propertyId, [MarshalAs(UnmanagedType.LPWStr)] string value);
+            void SetHwndPropServer();
+            void ClearHwndProps(nint hwnd, uint objectId, uint childId, [In] Guid[] propertyIds, int count);
         }
+
+        public static void TrySetListItemName(IntPtr hwnd, int itemIndex, string name) =>
+            TrySetListItemProperties(hwnd, itemIndex, name, role: null);
 
         public static void TrySetListItemProperties(IntPtr hwnd, int itemIndex, string name, int? role)
         {
-            if (hwnd == IntPtr.Zero || itemIndex < 0 || name == null)
-            {
-                return;
-            }
-
-            IAccPropServices? service = GetService();
-            if (service == null)
-            {
-                return;
-            }
-
-            try
-            {
-                _RemotableHandle handle = CreateHandle(hwnd);
-                uint childId = checked((uint)(itemIndex + 1));
-                service.SetHwndPropStr(ref handle, ObjIdClient, childId, NamePropertyId, name);
-                if (role.HasValue)
-                {
-                    service.SetHwndProp(ref handle, ObjIdClient, childId, RolePropertyId, role.Value);
-                }
-            }
-            catch (COMException)
-            {
-                _serviceFailed = true;
-            }
-            catch (Exception)
-            {
-            }
+            if (itemIndex >= 0 && name != null)
+                TrySetProperties(hwnd, (uint)itemIndex + 1, name, role);
         }
 
-        public static void TrySetTreeItemName(IntPtr hwnd, IntPtr itemHandle, string name)
-        {
+        public static void TrySetTreeItemName(IntPtr hwnd, IntPtr itemHandle, string name) =>
             TrySetTreeItemProperties(hwnd, itemHandle, name, role: null);
-        }
 
-        public static void TrySetTreeItemNameByChildId(IntPtr hwnd, int childId, string name)
-        {
+        public static void TrySetTreeItemNameByChildId(IntPtr hwnd, int childId, string name) =>
             TrySetTreeItemPropertiesByChildId(hwnd, childId, name, role: null);
-        }
 
         public static void TrySetTreeItemProperties(IntPtr hwnd, IntPtr itemHandle, string name, int? role)
         {
-            if (hwnd == IntPtr.Zero || itemHandle == IntPtr.Zero || string.IsNullOrWhiteSpace(name))
-            {
-                return;
-            }
-
-            IAccPropServices? service = GetService();
-            if (service == null)
-            {
-                return;
-            }
-
-            try
-            {
-                _RemotableHandle handle = CreateHandle(hwnd);
-                long rawHandle = itemHandle.ToInt64();
-                if (rawHandle == 0)
-                {
-                    return;
-                }
-
-                uint childId = unchecked((uint)rawHandle);
-                service.SetHwndPropStr(ref handle, ObjIdClient, childId, NamePropertyId, name);
-                if (role.HasValue)
-                {
-                    service.SetHwndProp(ref handle, ObjIdClient, childId, RolePropertyId, role.Value);
-                }
-            }
-            catch (COMException)
-            {
-                _serviceFailed = true;
-            }
-            catch (Exception)
-            {
-            }
+            if (itemHandle != IntPtr.Zero && !string.IsNullOrWhiteSpace(name))
+                TrySetProperties(hwnd, unchecked((uint)itemHandle.ToInt64()), name, role);
         }
 
         public static void TrySetTreeItemPropertiesByChildId(IntPtr hwnd, int childId, string name, int? role)
         {
-            if (hwnd == IntPtr.Zero || childId <= 0 || string.IsNullOrWhiteSpace(name))
-            {
-                return;
-            }
+            if (childId > 0 && !string.IsNullOrWhiteSpace(name))
+                TrySetProperties(hwnd, (uint)childId, name, role);
+        }
 
-            IAccPropServices? service = GetService();
-            if (service == null)
-            {
-                return;
-            }
+        public static void TrySetControlRole(IntPtr hwnd, AccessibleRole role) =>
+            TrySetProperties(hwnd, 0, null, (int)role);
 
+        // The simple native status bar has one pane (MSAA child ID 1).
+        // Updating its queryable name does not raise a second speech event.
+        internal static bool TrySetStatusBarText(IntPtr hwnd, string text) =>
+            TrySetProperties(hwnd, 1, text, null);
+
+        private static bool TrySetProperties(IntPtr hwnd, uint childId, string? name, int? role)
+        {
+            if (hwnd == IntPtr.Zero) return false;
             try
             {
-                _RemotableHandle handle = CreateHandle(hwnd);
-                uint accId = unchecked((uint)childId);
-                service.SetHwndPropStr(ref handle, ObjIdClient, accId, NamePropertyId, name);
-                if (role.HasValue)
-                {
-                    service.SetHwndProp(ref handle, ObjIdClient, accId, RolePropertyId, role.Value);
-                }
+                var service = Service;
+                if (name != null) service.SetHwndPropStr(hwnd, ObjIdClient, childId, NamePropertyId, name);
+                if (role.HasValue) service.SetHwndProp(hwnd, ObjIdClient, childId, RolePropertyId, role.Value);
+                return true;
             }
-            catch (COMException)
+            catch (Exception ex) when (ex is COMException or InvalidComObjectException or InvalidCastException)
             {
-                _serviceFailed = true;
-            }
-            catch (Exception)
-            {
+                _service = null;
+                return false;
             }
         }
 
-        public static void TrySetControlRole(IntPtr hwnd, AccessibleRole role)
+        internal static void ClearItemProperties(IntPtr hwnd, int index)
         {
-            if (hwnd == IntPtr.Zero)
-            {
-                return;
-            }
-
-            IAccPropServices? service = GetService();
-            if (service == null)
-            {
-                return;
-            }
-
+            if (hwnd == IntPtr.Zero || index < 0) return;
             try
             {
-                _RemotableHandle handle = CreateHandle(hwnd);
-                service.SetHwndProp(ref handle, ObjIdClient, 0, RolePropertyId, (int)role);
+                var ids = new[] { NamePropertyId, RolePropertyId };
+                Service.ClearHwndProps(hwnd, ObjIdClient, (uint)index + 1, ids, ids.Length);
             }
-            catch (COMException)
+            catch (Exception ex) when (ex is COMException or InvalidComObjectException or InvalidCastException)
             {
-                _serviceFailed = true;
+                _service = null;
             }
-            catch (Exception)
-            {
-            }
-        }
-
-        private static IAccPropServices? GetService()
-        {
-            lock (_lock)
-            {
-                if (_serviceFailed)
-                {
-                    return null;
-                }
-                if (_service == null)
-                {
-                    try
-                    {
-                        _service = new CAccPropServicesClass();
-                    }
-                    catch (Exception)
-                    {
-                        _serviceFailed = true;
-                        return null;
-                    }
-                }
-                return _service;
-            }
-        }
-
-        private static _RemotableHandle CreateHandle(IntPtr hwnd)
-        {
-            _RemotableHandle handle = new _RemotableHandle();
-            handle.fContext = 0;
-            handle.u = new __MIDL_IWinTypes_0009
-            {
-                hInproc = unchecked((int)hwnd.ToInt64()),
-                hRemote = 0
-            };
-            return handle;
         }
     }
 }

@@ -14,6 +14,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        YTPlayer.L.Initialize("zh-CN");
         string root = Path.Combine(AppContext.BaseDirectory, "test-data-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root); Environment.SetEnvironmentVariable("YTPLAYER_ROOT", root);
         try

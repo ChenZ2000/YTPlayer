@@ -58,15 +58,19 @@ namespace YTPlayer.Core
         public static string GetQualityDisplayName(string level)
         {
             if (string.IsNullOrEmpty(level))
-                return "未知";
+                return L.T("Unknown");
 
-            foreach (var kvp in QualityMap)
+            return level switch
             {
-                if (kvp.Value == level)
-                    return kvp.Key;
-            }
-
-            return level;
+                "standard" => L.T("Standard"),
+                "exhigh" => L.T("Very high"),
+                "lossless" => L.T("Lossless"),
+                "hires" => L.T("Hi-Res"),
+                "jyeffect" => L.T("HD surround"),
+                "sky" => L.T("Immersive surround"),
+                "jymaster" => L.T("Master quality"),
+                _ => level
+            };
         }
 
         /// <summary>

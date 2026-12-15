@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using YTPlayer.Core;
+using YTPlayer.Core.Download;
 
 namespace YTPlayer.Models.Download
 {
@@ -140,15 +141,15 @@ namespace YTPlayer.Models.Download
             get
             {
                 if (Status == DownloadStatus.Paused)
-                    return "已暂停";
+                    return L.T("Paused");
                 if (Status == DownloadStatus.Pending)
-                    return "等待中";
+                    return L.T("Waiting");
                 if (Status == DownloadStatus.Failed)
-                    return "失败";
+                    return L.T("Failed");
                 if (Status == DownloadStatus.Cancelled)
-                    return "已取消";
+                    return L.T("Canceled");
                 if (Status == DownloadStatus.Completed)
-                    return "已完成";
+                    return L.T("Completed");
 
                 if (DownloadSpeed < 1024)
                     return $"{DownloadSpeed:F0} B/s";
@@ -161,7 +162,10 @@ namespace YTPlayer.Models.Download
         /// <summary>
         /// 获取临时下载文件路径
         /// </summary>
-        public string TempFilePath => DestinationPath + ".downloading";
+        public string TempFilePath => _tempFilePath ??= DownloadFileHelper.GetTempFilePath(DestinationPath,
+            $"{ContentType}:{Song?.Id ?? Id}:{Quality}:{Song?.IsTrial}");
+
+        private string? _tempFilePath;
 
         /// <summary>
         /// 释放资源

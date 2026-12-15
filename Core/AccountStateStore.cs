@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using Newtonsoft.Json.Linq;
 using Newtonsoft.Json;
 using YTPlayer.Models;
 using YTPlayer.Models.Auth;
@@ -19,8 +21,18 @@ namespace YTPlayer.Core
 
         private static string AccountFilePath => ApplicationStorage.AccountFilePath;
 
-        public AccountStateStore()
+        private static readonly ConditionalWeakTable<AccountState, JObject> Snapshots = new ConditionalWeakTable<AccountState, JObject>();
+
+        internal static void InheritSnapshot(AccountState? original, AccountState replacement)
         {
+            if (original != null && Snapshots.TryGetValue(original, out var snapshot))
+                Snapshots.AddOrUpdate(replacement, snapshot);
+        }
+
+        internal static AccountState Track(AccountState state)
+        {
+            Snapshots.AddOrUpdate(state, JObject.FromObject(state));
+            return state;
         }
 
         /// <summary>
@@ -34,25 +46,26 @@ namespace YTPlayer.Core
             {
                 try
                 {
+                    using var transaction = StorageTransaction.Enter();
                     string accountFilePath = AccountFilePath;
                     if (!File.Exists(accountFilePath))
                     {
                         System.Diagnostics.Debug.WriteLine("[AccountStateStore] account.json 不存在，返回未登录状态");
-                        return CreateEmptyState();
+                        return Track(CreateEmptyState());
                     }
 
                     string json = File.ReadAllText(accountFilePath);
                     if (string.IsNullOrWhiteSpace(json))
                     {
                         System.Diagnostics.Debug.WriteLine("[AccountStateStore] account.json 为空，返回未登录状态");
-                        return CreateEmptyState();
+                        return Track(CreateEmptyState());
                     }
 
                     var state = JsonConvert.DeserializeObject<AccountState>(json);
                     if (state == null)
                     {
                         System.Diagnostics.Debug.WriteLine("[AccountStateStore] account.json 反序列化失败，返回未登录状态");
-                        return CreateEmptyState();
+                        return Track(CreateEmptyState());
                     }
 
                     // 确保集合不为空
@@ -70,6 +83,7 @@ namespace YTPlayer.Core
                         state.Nickname = null;
                         state.AvatarUrl = null;
                         state.VipType = 0;
+                        state.AccountDetail = null;
                         state.Cookie = null;
                         state.MusicU = null;
                         state.CsrfToken = null;
@@ -78,152 +92,118 @@ namespace YTPlayer.Core
                     }
                     else
                     {
-                        System.Diagnostics.Debug.WriteLine($"[AccountStateStore] 加载登录状态成功：用户={state.Nickname}, ID={state.UserId}, VipType={state.VipType}");
+                        System.Diagnostics.Debug.WriteLine("[AccountStateStore] 加载登录状态成功");
                     }
 
-                    return state;
+                    return Track(state);
                 }
                 catch (Exception ex)
                 {
                     System.Diagnostics.Debug.WriteLine($"[AccountStateStore] 读取 account.json 失败: {ex.Message}");
-                    return CreateEmptyState();
+                    return Track(CreateEmptyState());
                 }
             }
         }
 
         /// <summary>
-        /// 保存 AccountState 到 account.json。
-        /// 使用原子写入方式（先写临时文件，再替换），并保留备份。
+        /// Persist changes without restoring another instance's stale login or
+        /// replacing its per-song choices. A session transition is indivisible.
         /// </summary>
         public void Save(AccountState state)
         {
-            if (state == null)
-            {
-                throw new ArgumentNullException(nameof(state));
-            }
-
+            ArgumentNullException.ThrowIfNull(state);
             lock (_storageLock)
             {
+                using var transaction = StorageTransaction.Enter();
+                Directory.CreateDirectory(ApplicationStorage.CurrentDataDirectory);
+                JObject disk;
                 try
                 {
-                    string accountFilePath = AccountFilePath;
+                    disk = File.Exists(AccountFilePath) ? StorageTransaction.ReadObject(AccountFilePath) : new JObject();
+                }
+                catch (JsonException)
+                {
+                    StorageTransaction.BackupCorruptedFile(AccountFilePath);
+                    disk = new JObject();
+                }
+                Snapshots.TryGetValue(state, out JObject? baseline);
+                state.Cookies ??= new List<CookieItem>();
+                NormalizeSongLyricLanguagePreferences(state);
+                var local = JObject.FromObject(state);
+                if (baseline != null && !SameSession(baseline, disk))
+                {
+                    // Background token refresh, metadata or lyric writes from a
+                    // superseded instance must not log an old account back in.
+                    if (!state.IsLoggedIn || string.IsNullOrEmpty(state.MusicU) ||
+                        string.Equals(state.MusicU, baseline.Value<string>(nameof(state.MusicU)), StringComparison.Ordinal))
+                        return;
+                }
 
-                    // 更新时间戳
+                if (baseline != null && state.IsLoggedIn && baseline.Value<string>(nameof(state.UserId)) is string oldUser &&
+                    !string.IsNullOrEmpty(state.UserId) && oldUser != state.UserId)
+                {
+                    state.SongLyricLanguagePreferences.Clear();
+                    local = JObject.FromObject(state);
+                }
+                bool sameSession = disk.HasValues && baseline != null && SameSession(baseline, local) && SameSession(baseline, disk);
+                var merged = StorageTransaction.Merge(disk, sameSession ? baseline : null, local, "AntiCheatToken");
+                if (sameSession)
+                {
+                    const string prefs = nameof(AccountState.SongLyricLanguagePreferences);
+                    if (baseline![prefs] is JObject before && local[prefs] is JObject current && disk[prefs] is JObject latest)
+                    {
+                        var choices = StorageTransaction.Merge(latest, before, current);
+                        foreach (var entry in before.Properties())
+                            if (!current.ContainsKey(entry.Name)) choices.Remove(entry.Name);
+                        merged[prefs] = choices;
+                    }
+                }
+                if (!JToken.DeepEquals(merged, disk))
+                {
                     state.LastUpdated = DateTimeOffset.UtcNow;
-                    state.Cookies = state.Cookies ?? new List<CookieItem>();
-
-                    // 确保目录存在
-                    string? directory = Path.GetDirectoryName(accountFilePath);
-                    if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
-                    {
-                        Directory.CreateDirectory(directory);
-                    }
-
-                    // 序列化配置
-                    var settings = new JsonSerializerSettings
-                    {
-                        Formatting = Formatting.Indented,
-                        NullValueHandling = NullValueHandling.Include  // 包含 null 值，以便用户清楚看到字段结构
-                    };
-
-                    string json = JsonConvert.SerializeObject(state, settings);
-
-                    // 原子写入：先写临时文件，再覆盖，取消 .bak 生成以精简目录
-                    string tempFile = accountFilePath + ".tmp";
-                    File.WriteAllText(tempFile, json);
-
-                    File.Copy(tempFile, accountFilePath, true);
-                    File.Delete(tempFile);
-
-                    // 确保不存在历史 .bak 残留
-                    string bakFile = accountFilePath + ".bak";
-                    if (File.Exists(bakFile))
-                    {
-                        File.Delete(bakFile);
-                    }
-
-                    if (state.IsLoggedIn)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"[AccountStateStore] 保存登录状态成功：用户={state.Nickname}");
-                    }
-                    else
-                    {
-                        System.Diagnostics.Debug.WriteLine("[AccountStateStore] 保存未登录状态");
-                    }
+                    merged[nameof(state.LastUpdated)] = local[nameof(state.LastUpdated)] = state.LastUpdated;
+                    StorageTransaction.WriteJson(AccountFilePath, merged);
                 }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"[AccountStateStore] 保存 account.json 失败: {ex.Message}");
-                    throw;  // 抛出异常，让调用者知道保存失败
-                }
+                Snapshots.AddOrUpdate(state, local);
             }
         }
 
-        /// <summary>
-        /// 清空登录状态。
-        /// 将 IsLoggedIn 设置为 false，清空用户和认证信息，但保留设备指纹。
-        /// 不删除文件，允许保留设备指纹以便下次登录使用。
-        /// </summary>
-        public void Clear()
+        private static bool SameSession(JObject a, JObject b)
         {
-            System.Diagnostics.Debug.WriteLine("[AccountStateStore] 清空登录状态");
+            bool loggedIn = a.Value<bool?>(nameof(AccountState.IsLoggedIn)) == true;
+            if (loggedIn != (b.Value<bool?>(nameof(AccountState.IsLoggedIn)) == true)) return false;
+            if (!loggedIn) return true;
+            return a.Value<string>(nameof(AccountState.UserId)) == b.Value<string>(nameof(AccountState.UserId))
+                && a.Value<string>(nameof(AccountState.MusicU)) == b.Value<string>(nameof(AccountState.MusicU));
+        }
+
+        public void Clear() => Clear(null);
+
+        internal bool Clear(AccountState? expected)
+        {
             lock (_storageLock)
             {
-                try
-                {
-                    string accountFilePath = AccountFilePath;
-
-                    // 尝试加载现有状态以保留设备指纹
-                    AccountState state;
-                    if (File.Exists(accountFilePath))
-                    {
-                        try
-                        {
-                            string json = File.ReadAllText(accountFilePath);
-                            state = JsonConvert.DeserializeObject<AccountState>(json) ?? CreateEmptyState();
-                        }
-                        catch
-                        {
-                            state = CreateEmptyState();
-                        }
-                    }
-                    else
-                    {
-                        state = CreateEmptyState();
-                    }
-
-                    // 清空登录状态和用户信息，但保留设备指纹
-                    state.IsLoggedIn = false;
-                    state.UserId = null;
-                    state.Nickname = null;
-                    state.AvatarUrl = null;
-                    state.VipType = 0;
-                    state.Cookie = null;
-                    state.MusicU = null;
-                    state.CsrfToken = null;
-                    state.Cookies?.Clear();
-                    state.SongLyricLanguagePreferences?.Clear();
-
-                    // 保留设备指纹字段：
-                    // DeviceId, SDeviceId, DeviceMachineId, DeviceOs, DeviceOsVersion,
-                    // DeviceAppVersion, DeviceBuildVersion, DeviceVersionCode, DeviceUserAgent,
-                    // DeviceResolution, DeviceChannel, DeviceMobileName, DesktopUserAgent,
-                    // DeviceMark, DeviceMConfigInfo, MusicA, NmtId, NtesNuid, WnmCid,
-                    // AntiCheatToken, AntiCheatTokenGeneratedAt, AntiCheatTokenExpiresAt
-
-                    Save(state);
-                    System.Diagnostics.Debug.WriteLine("[AccountStateStore] 登录状态已清空，设备指纹已保留");
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"[AccountStateStore] 清空登录状态失败: {ex.Message}");
-                }
+                using var transaction = StorageTransaction.Enter();
+                var state = Load();
+                if (expected != null && Snapshots.TryGetValue(expected, out var original) &&
+                    !SameSession(original, JObject.FromObject(state))) return false;
+                state.IsLoggedIn = false;
+                state.UserId = null;
+                state.Nickname = null;
+                state.AvatarUrl = null;
+                state.VipType = 0;
+                state.AccountDetail = null;
+                state.Cookie = null;
+                state.MusicU = null;
+                state.CsrfToken = null;
+                state.Cookies.Clear();
+                state.SongLyricLanguagePreferences.Clear();
+                Save(state);
+                return true;
             }
         }
 
-        /// <summary>
-        /// 检查 account.json 是否存在
-        /// </summary>
+        /// <summary>检查登录状态文件是否存在。</summary>
         public bool Exists()
         {
             lock (_storageLock)

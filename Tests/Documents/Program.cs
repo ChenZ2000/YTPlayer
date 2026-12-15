@@ -24,6 +24,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        YTPlayer.L.Initialize("zh-CN");
         Console.OutputEncoding = new UTF8Encoding(false);
         Trace.Listeners.Add(new ConsoleTraceListener());
         Directory.CreateDirectory(Output);
@@ -148,7 +149,7 @@ internal static class Program
             Check((int)(await Evaluate(view, "document.querySelectorAll('a:not([tabindex=\"-1\"])').length")) == 0, name + " links do not trap Tab");
             if (name == "shortcuts")
             {
-                string[] shortcutLines = DocumentationLoader.ReadMarkdown("Docs.KeyboardShortcuts.md").Split('\n');
+                string[] shortcutLines = DocumentationLoader.ReadMarkdown("KeyboardShortcuts.md").Split('\n');
                 int expected = shortcutLines.Count(line => line.TrimStart().StartsWith("- ") && line.Contains('|'));
                 Check((int)(await Evaluate(view, "document.querySelectorAll('tbody tr').length")) == expected, "every shortcut preserved");
                 int expectedGroups = shortcutLines.Count(line => line.TrimStart().StartsWith("### "));

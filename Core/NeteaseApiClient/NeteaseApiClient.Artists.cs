@@ -118,19 +118,19 @@ namespace YTPlayer.Core
             var identifyDesc = artistNode?["identifyDesc"]?.Value<string>();
             if (!string.IsNullOrWhiteSpace(identifyDesc))
             {
-                detail.ExtraMetadata["认证信息"] = identifyDesc;
+                detail.ExtraMetadata[L.T("Verification")] = identifyDesc;
             }
 
             var companies = artistNode?["company"]?.Value<string>() ?? artistNode?["briefDescCompany"]?.Value<string>();
             if (!string.IsNullOrWhiteSpace(companies))
             {
-                detail.ExtraMetadata["经纪公司"] = companies;
+                detail.ExtraMetadata[L.T("Agency")] = companies;
             }
 
             var birthTimestamp = artistNode?["birth"]?.Value<long?>() ?? dataNode?["birth"]?.Value<long?>();
             if (birthTimestamp.HasValue && birthTimestamp.Value > 0)
             {
-                detail.ExtraMetadata["出生日期"] = DateTimeOffset.FromUnixTimeMilliseconds(birthTimestamp.Value)
+                detail.ExtraMetadata[L.T("Date of birth")] = DateTimeOffset.FromUnixTimeMilliseconds(birthTimestamp.Value)
                     .DateTime.ToString("yyyy-MM-dd");
             }
 

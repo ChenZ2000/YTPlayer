@@ -204,6 +204,25 @@ namespace YTPlayer.Utils
         [DllImport("user32.dll")]
         private static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
 
+        // Called from the UI thread. GetFocus alone can still describe a
+        // background input queue. Check both the active window and focus owner,
+        // including other dialogs in this player but excluding other instances.
+        internal static bool HasKeyboardFocusInProcess()
+        {
+            IntPtr foreground = GetForegroundWindow();
+            IntPtr focus = GetFocus();
+            return foreground != IntPtr.Zero && focus != IntPtr.Zero &&
+                GetWindowThreadProcessId(foreground, out uint activeProcess) != 0 &&
+                activeProcess == GetCurrentProcessId() &&
+                GetWindowThreadProcessId(focus, out uint focusedProcess) != 0 && focusedProcess == activeProcess;
+        }
+
+        [DllImport("kernel32.dll")]
+        private static extern uint GetCurrentProcessId();
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetFocus();
+
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
 

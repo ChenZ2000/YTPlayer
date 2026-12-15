@@ -201,7 +201,7 @@ private void ActivateMixedSearchTypeOption()
 		{
 			IEnumerable<string> values = list.Take(5).Select((string value, int index) => $"{checked(index + 1)}. {value}");
 			string text = ((list.Count > 5) ? "\n..." : string.Empty);
-			errorMessage = "以下链接无法解析：\n" + string.Join("\n", values) + text;
+			errorMessage = L.F($"Could not parse these links:\n{string.Join("\n", values)}{text}");
 			matches.Clear();
 			return false;
 		}
@@ -271,25 +271,15 @@ private void ActivateMixedSearchTypeOption()
 		return matches.Count > 0;
 	}
 
-	private static string GetEntityDisplayName(NeteaseUrlType type)
+	private static string GetEntityDisplayName(NeteaseUrlType type) => type switch
 	{
-		if (1 == 0)
-		{
-		}
-		string result = type switch
-		{
-			NeteaseUrlType.Playlist => "歌单", 
-			NeteaseUrlType.Album => "专辑", 
-			NeteaseUrlType.Artist => "歌手", 
-			NeteaseUrlType.Podcast => "播客", 
-			NeteaseUrlType.PodcastEpisode => "播客节目", 
-			_ => "歌曲", 
-		};
-		if (1 == 0)
-		{
-		}
-		return result;
-	}
+		NeteaseUrlType.Playlist => L.T("Playlist"),
+		NeteaseUrlType.Album => L.T("Album"),
+		NeteaseUrlType.Artist => L.T("Artist"),
+		NeteaseUrlType.Podcast => L.T("Podcast"),
+		NeteaseUrlType.PodcastEpisode => L.T("Podcast episodes"),
+		_ => L.T("Song")
+	};
 
 	private async Task<List<SongInfo>> FetchRecentSongsAsync(int limit, CancellationToken cancellationToken = default(CancellationToken))
 	{
@@ -419,7 +409,7 @@ private void ActivateMixedSearchTypeOption()
 
 	private string BuildSearchSkeletonStatus(string keyword, int cachedCount, string resourceName)
 	{
-		return (cachedCount > 0) ? $"正在刷新{resourceName}搜索结果（缓存 {cachedCount} 条）..." : ("正在搜索 " + keyword + "...");
+		return (cachedCount > 0) ? L.F($"Refreshing {resourceName} search results. Cached: {cachedCount}…") : (L.F($"Searching for {keyword}…"));
 	}
 
 	private async Task PerformSearch()
@@ -427,7 +417,7 @@ private void ActivateMixedSearchTypeOption()
 		string keyword = searchTextBox.Text.Trim();
 		if (string.IsNullOrEmpty(keyword))
 		{
-			MessageBox.Show("请输入搜索关键词", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Enter a search term"), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			searchTextBox.Focus();
 			return;
 		}
@@ -438,7 +428,7 @@ private void ActivateMixedSearchTypeOption()
 		{
 			if (!TryParseMultiUrlInput(multiSegments, out var parsedMatches, out var parseError))
 			{
-				MessageBox.Show(parseError, "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				MessageBox.Show(parseError, L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 				return;
 			}
 			if (parsedMatches.Count > 1)
@@ -477,7 +467,7 @@ private void ActivateMixedSearchTypeOption()
 		CancellationToken searchToken = currentSearchCts.Token;
 		try
 		{
-			UpdateStatusBar("正在搜索: " + keyword + "...");
+			UpdateStatusBar(L.F($"Searching: {keyword}…"));
 			_isHomePage = false;
                 if (isMultiUrlSearch && multiMatches != null)
                 {
@@ -498,15 +488,15 @@ private void ActivateMixedSearchTypeOption()
 		}
 		catch (OperationCanceledException) when (searchToken.IsCancellationRequested)
 		{
-			UpdateStatusBar("搜索已取消");
+			UpdateStatusBar(L.T("Search canceled"));
 		}
 		catch (Exception ex2)
 		{
 			Exception ex3 = ex2;
 			Exception ex4 = ex3;
 			Debug.WriteLine($"[Search] 执行搜索失败: {ex4}");
-			MessageBox.Show("搜索失败: " + ex4.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("搜索失败");
+			MessageBox.Show(L.F($"Search failed. {ex4.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Search failed"));
 		}
 		finally
 		{
@@ -558,19 +548,19 @@ private void ActivateMixedSearchTypeOption()
 		{
 			int offset = Math.Max(0, (page - 1) * _resultsPerPage);
 			string viewSource = $"search:song:{keyword}:page{page}";
-			string accessibleName = "搜索: " + keyword;
-			ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, "正在搜索 " + keyword + "...", !skipSaveNavigation, (pendingFocusIndex >= 0) ? pendingFocusIndex : 0);
+			string accessibleName = SearchResultsTitle("歌曲", keyword);
+			ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, L.F($"Searching for {keyword}…"), !skipSaveNavigation, (pendingFocusIndex >= 0) ? pendingFocusIndex : 0);
 			ViewLoadResult<SearchViewData<SongInfo>> loadResult = await RunViewLoadAsync(request, delegate
 			{
 				using (WorkScopes.BeginSkeleton("SearchSong", viewSource))
 				{
 					return Task.FromResult(BuildSearchSkeletonViewData(keyword, "歌曲", page, offset + 1, _currentSongs));
 				}
-			}, "搜索歌曲已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Song search canceled")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				SearchViewData<SongInfo> skeleton = loadResult.Value;
-				string statusText = BuildSearchSkeletonStatus(keyword, skeleton.Items.Count, "歌曲");
+				string statusText = BuildSearchSkeletonStatus(keyword, skeleton.Items.Count, L.T("Song"));
 				_currentPlaylist = null;
 				if (HasSkeletonItems(skeleton.Items))
 				{
@@ -584,7 +574,7 @@ private void ActivateMixedSearchTypeOption()
 
 	private async Task EnrichSongSearchResultsAsync(string keyword, int page, int offset, string viewSource, string accessibleName, bool showEmptyPrompt, CancellationToken searchToken, int pendingFocusIndex = -1)
 	{
-		await EnrichExpandableSearchResultsAsync(keyword, page, offset, "歌曲", "song", "首", "SearchSong", viewSource, accessibleName, showEmptyPrompt, searchToken, pendingFocusIndex, (int pageOffset, CancellationToken ct) => _apiClient.SearchSongsAsync(keyword, _resultsPerPage, pageOffset, ct), delegate(List<SongInfo> items, int startIndex, int focusIndex, bool allowSelection)
+		await EnrichExpandableSearchResultsAsync(keyword, page, offset, "歌曲", "song", L.T("songs"), "SearchSong", viewSource, accessibleName, showEmptyPrompt, searchToken, pendingFocusIndex, (int pageOffset, CancellationToken ct) => _apiClient.SearchSongsAsync(keyword, _resultsPerPage, pageOffset, ct), delegate(List<SongInfo> items, int startIndex, int focusIndex, bool allowSelection)
 		{
 			_currentSongs = CloneList(items);
 			_currentPlaylist = null;
@@ -599,19 +589,19 @@ private void ActivateMixedSearchTypeOption()
 		{
 			int offset = Math.Max(0, (page - 1) * _resultsPerPage);
 			string viewSource = $"search:playlist:{keyword}:page{page}";
-			string accessibleName = "搜索歌单: " + keyword;
-			ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, "正在搜索 " + keyword + "...", !skipSaveNavigation, (pendingFocusIndex >= 0) ? pendingFocusIndex : 0);
+			string accessibleName = SearchResultsTitle("歌单", keyword);
+			ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, L.F($"Searching for {keyword}…"), !skipSaveNavigation, (pendingFocusIndex >= 0) ? pendingFocusIndex : 0);
 			ViewLoadResult<SearchViewData<PlaylistInfo>> loadResult = await RunViewLoadAsync(request, delegate
 			{
 				using (WorkScopes.BeginSkeleton("SearchPlaylist", viewSource))
 				{
 					return Task.FromResult(BuildSearchSkeletonViewData(keyword, "歌单", page, offset + 1, _currentPlaylists));
 				}
-			}, "搜索歌单已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Playlist search canceled")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				SearchViewData<PlaylistInfo> skeleton = loadResult.Value;
-				string statusText = BuildSearchSkeletonStatus(keyword, skeleton.Items.Count, "歌单");
+				string statusText = BuildSearchSkeletonStatus(keyword, skeleton.Items.Count, L.T("Playlist"));
 				if (HasSkeletonItems(skeleton.Items))
 				{
 					DisplayPlaylists(skeleton.Items, preserveSelection: false, viewSource, accessibleName, skeleton.StartIndex);
@@ -624,7 +614,7 @@ private void ActivateMixedSearchTypeOption()
 
 	private async Task EnrichPlaylistSearchResultsAsync(string keyword, int page, int offset, string viewSource, string accessibleName, bool showEmptyPrompt, CancellationToken searchToken, int pendingFocusIndex = -1)
 	{
-		await EnrichExpandableSearchResultsAsync(keyword, page, offset, "歌单", "playlist", "个", "SearchPlaylist", viewSource, accessibleName, showEmptyPrompt, searchToken, pendingFocusIndex, (int pageOffset, CancellationToken ct) => _apiClient.SearchPlaylistsAsync(keyword, _resultsPerPage, pageOffset, ct), delegate(List<PlaylistInfo> items, int startIndex, int focusIndex, bool allowSelection)
+		await EnrichExpandableSearchResultsAsync(keyword, page, offset, "歌单", "playlist", L.T("items"), "SearchPlaylist", viewSource, accessibleName, showEmptyPrompt, searchToken, pendingFocusIndex, (int pageOffset, CancellationToken ct) => _apiClient.SearchPlaylistsAsync(keyword, _resultsPerPage, pageOffset, ct), delegate(List<PlaylistInfo> items, int startIndex, int focusIndex, bool allowSelection)
 		{
 			_currentPlaylists = CloneList(items);
 			PatchPlaylists(_currentPlaylists, startIndex, showPagination: false, hasPreviousPage: false, hasNextPage: false, pendingFocusIndex: focusIndex, allowSelection: allowSelection);
@@ -638,19 +628,19 @@ private void ActivateMixedSearchTypeOption()
 		{
 			int offset = Math.Max(0, (page - 1) * _resultsPerPage);
 			string viewSource = $"search:album:{keyword}:page{page}";
-			string accessibleName = "搜索专辑: " + keyword;
-			ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, "正在搜索 " + keyword + "...", !skipSaveNavigation, (pendingFocusIndex >= 0) ? pendingFocusIndex : 0);
+			string accessibleName = SearchResultsTitle("专辑", keyword);
+			ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, L.F($"Searching for {keyword}…"), !skipSaveNavigation, (pendingFocusIndex >= 0) ? pendingFocusIndex : 0);
 			ViewLoadResult<SearchViewData<AlbumInfo>> loadResult = await RunViewLoadAsync(request, delegate
 			{
 				using (WorkScopes.BeginSkeleton("SearchAlbum", viewSource))
 				{
 					return Task.FromResult(BuildSearchSkeletonViewData(keyword, "专辑", page, offset + 1, _currentAlbums));
 				}
-			}, "搜索专辑已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Album search canceled")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				SearchViewData<AlbumInfo> skeleton = loadResult.Value;
-				string statusText = BuildSearchSkeletonStatus(keyword, skeleton.Items.Count, "专辑");
+				string statusText = BuildSearchSkeletonStatus(keyword, skeleton.Items.Count, L.T("Album"));
 				if (HasSkeletonItems(skeleton.Items))
 				{
 					DisplayAlbums(skeleton.Items, preserveSelection: false, viewSource, accessibleName, skeleton.StartIndex);
@@ -663,7 +653,7 @@ private void ActivateMixedSearchTypeOption()
 
 	private async Task EnrichAlbumSearchResultsAsync(string keyword, int page, int offset, string viewSource, string accessibleName, bool showEmptyPrompt, CancellationToken searchToken, int pendingFocusIndex = -1)
 	{
-		await EnrichExpandableSearchResultsAsync(keyword, page, offset, "专辑", "album", "张", "SearchAlbum", viewSource, accessibleName, showEmptyPrompt, searchToken, pendingFocusIndex, (int pageOffset, CancellationToken ct) => _apiClient.SearchAlbumsAsync(keyword, _resultsPerPage, pageOffset, ct), delegate(List<AlbumInfo> items, int startIndex, int focusIndex, bool allowSelection)
+		await EnrichExpandableSearchResultsAsync(keyword, page, offset, "专辑", "album", L.T("albums"), "SearchAlbum", viewSource, accessibleName, showEmptyPrompt, searchToken, pendingFocusIndex, (int pageOffset, CancellationToken ct) => _apiClient.SearchAlbumsAsync(keyword, _resultsPerPage, pageOffset, ct), delegate(List<AlbumInfo> items, int startIndex, int focusIndex, bool allowSelection)
 		{
 			_currentAlbums = CloneList(items);
 			PatchAlbums(_currentAlbums, startIndex, showPagination: false, hasPreviousPage: false, hasNextPage: false, pendingFocusIndex: focusIndex, allowSelection: allowSelection);
@@ -677,19 +667,19 @@ private void ActivateMixedSearchTypeOption()
 		{
 			int offset = Math.Max(0, (page - 1) * _resultsPerPage);
 			string viewSource = $"search:artist:{keyword}:page{page}";
-			string accessibleName = "搜索歌手: " + keyword;
-			ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, "正在搜索 " + keyword + "...", !skipSaveNavigation, (pendingFocusIndex >= 0) ? pendingFocusIndex : 0);
+			string accessibleName = SearchResultsTitle("歌手", keyword);
+			ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, L.F($"Searching for {keyword}…"), !skipSaveNavigation, (pendingFocusIndex >= 0) ? pendingFocusIndex : 0);
 			ViewLoadResult<SearchViewData<ArtistInfo>> loadResult = await RunViewLoadAsync(request, delegate
 			{
 				using (WorkScopes.BeginSkeleton("SearchArtist", viewSource))
 				{
 					return Task.FromResult(BuildSearchSkeletonViewData(keyword, "歌手", page, offset + 1, _currentArtists));
 				}
-			}, "搜索歌手已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Artist search canceled")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				SearchViewData<ArtistInfo> skeleton = loadResult.Value;
-				string statusText = BuildSearchSkeletonStatus(keyword, skeleton.Items.Count, "歌手");
+				string statusText = BuildSearchSkeletonStatus(keyword, skeleton.Items.Count, L.T("Artist"));
 				if (HasSkeletonItems(skeleton.Items))
 				{
 					DisplayArtists(skeleton.Items, showPagination: false, hasNextPage: false, skeleton.StartIndex, preserveSelection: false, viewSource, accessibleName);
@@ -702,7 +692,7 @@ private void ActivateMixedSearchTypeOption()
 
 	private async Task EnrichArtistSearchResultsAsync(string keyword, int page, int offset, string viewSource, string accessibleName, bool showEmptyPrompt, CancellationToken searchToken, int pendingFocusIndex = -1)
 	{
-		await EnrichExpandableSearchResultsAsync(keyword, page, offset, "歌手", "artist", "位", "SearchArtist", viewSource, accessibleName, showEmptyPrompt, searchToken, pendingFocusIndex, (int pageOffset, CancellationToken ct) => _apiClient.SearchArtistsAsync(keyword, _resultsPerPage, pageOffset, ct), delegate(List<ArtistInfo> items, int startIndex, int focusIndex, bool allowSelection)
+		await EnrichExpandableSearchResultsAsync(keyword, page, offset, "歌手", "artist", L.T("artists"), "SearchArtist", viewSource, accessibleName, showEmptyPrompt, searchToken, pendingFocusIndex, (int pageOffset, CancellationToken ct) => _apiClient.SearchArtistsAsync(keyword, _resultsPerPage, pageOffset, ct), delegate(List<ArtistInfo> items, int startIndex, int focusIndex, bool allowSelection)
 		{
 			_currentArtists = CloneList(items);
 			PatchArtists(_currentArtists, startIndex, showPagination: false, hasPreviousPage: false, hasNextPage: false, pendingFocusIndex: focusIndex, allowSelection: allowSelection, refreshArtistDetails: allowSelection);
@@ -716,19 +706,19 @@ private void ActivateMixedSearchTypeOption()
 		{
 			int offset = Math.Max(0, (page - 1) * _resultsPerPage);
 			string viewSource = $"search:podcast:{keyword}:page{page}";
-			string accessibleName = "搜索播客: " + keyword;
-			ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, "正在搜索 " + keyword + "...", !skipSaveNavigation, (pendingFocusIndex >= 0) ? pendingFocusIndex : 0);
+			string accessibleName = SearchResultsTitle("播客", keyword);
+			ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, L.F($"Searching for {keyword}…"), !skipSaveNavigation, (pendingFocusIndex >= 0) ? pendingFocusIndex : 0);
 			ViewLoadResult<SearchViewData<PodcastRadioInfo>> loadResult = await RunViewLoadAsync(request, delegate
 			{
 				using (WorkScopes.BeginSkeleton("SearchPodcast", viewSource))
 				{
 					return Task.FromResult(BuildSearchSkeletonViewData(keyword, "播客", page, offset + 1, _currentPodcasts));
 				}
-			}, "搜索播客已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Podcast search canceled")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				SearchViewData<PodcastRadioInfo> skeleton = loadResult.Value;
-				string statusText = BuildSearchSkeletonStatus(keyword, skeleton.Items.Count, "播客");
+				string statusText = BuildSearchSkeletonStatus(keyword, skeleton.Items.Count, L.T("Podcast"));
 				if (HasSkeletonItems(skeleton.Items))
 				{
 					DisplayPodcasts(skeleton.Items, showPagination: false, hasNextPage: false, skeleton.StartIndex, preserveSelection: false, viewSource, accessibleName);
@@ -741,7 +731,7 @@ private void ActivateMixedSearchTypeOption()
 
 	private async Task EnrichPodcastSearchResultsAsync(string keyword, int page, int offset, string viewSource, string accessibleName, bool showEmptyPrompt, CancellationToken searchToken, int pendingFocusIndex = -1)
 	{
-		await EnrichExpandableSearchResultsAsync(keyword, page, offset, "播客", "podcast", "个", "SearchPodcast", viewSource, accessibleName, showEmptyPrompt, searchToken, pendingFocusIndex, (int pageOffset, CancellationToken ct) => _apiClient.SearchPodcastsAsync(keyword, _resultsPerPage, pageOffset, ct), delegate(List<PodcastRadioInfo> items, int startIndex, int focusIndex, bool allowSelection)
+		await EnrichExpandableSearchResultsAsync(keyword, page, offset, "播客", "podcast", L.T("items"), "SearchPodcast", viewSource, accessibleName, showEmptyPrompt, searchToken, pendingFocusIndex, (int pageOffset, CancellationToken ct) => _apiClient.SearchPodcastsAsync(keyword, _resultsPerPage, pageOffset, ct), delegate(List<PodcastRadioInfo> items, int startIndex, int focusIndex, bool allowSelection)
 		{
 			_currentPodcasts = CloneList(items);
 			PatchPodcasts(_currentPodcasts, startIndex, showPagination: false, hasPreviousPage: false, hasNextPage: false, pendingFocusIndex: focusIndex, allowSelection: allowSelection);
@@ -776,7 +766,7 @@ private void ActivateMixedSearchTypeOption()
 						{
 							SafeInvoke(delegate
 							{
-								UpdateStatusBar($"搜索{typeName}失败，正在重试（第 {attempt} 次）...");
+								UpdateStatusBar(L.F($"{Forms.SearchTypeComboBox.DisplayName(typeName)} search failed. Retrying (attempt {attempt})…"));
 							});
 						}).ConfigureAwait(continueOnCapturedContext: true);
 						List<T> pageItems = searchResult?.Items ?? new List<T>();
@@ -802,7 +792,7 @@ private void ActivateMixedSearchTypeOption()
 						allItems.AddRange(pageItems);
 						await ExecuteOnUiThreadAsync(delegate
 						{
-							if (!ShouldAbortViewRender(viewToken, "搜索" + typeName))
+							if (!ShouldAbortViewRender(viewToken, $"搜索{Forms.SearchTypeComboBox.DisplayName(typeName)}"))
 							{
 								_currentPage = Math.Max(1, page);
 								_maxPage = 1;
@@ -832,16 +822,16 @@ private void ActivateMixedSearchTypeOption()
 					{
 						await ExecuteOnUiThreadAsync(delegate
 						{
-							if (!ShouldAbortViewRender(viewToken, "搜索" + typeName))
+							if (!ShouldAbortViewRender(viewToken, $"搜索{Forms.SearchTypeComboBox.DisplayName(typeName)}"))
 							{
 								_currentPage = Math.Max(1, page);
 								_maxPage = 1;
 								_hasNextSearchPage = false;
 								applyResults(allItems, startIndex, pendingFocusIndex, true);
-								UpdateStatusBar("未找到结果");
+								UpdateStatusBar(L.T("No results found"));
 								if (showEmptyPrompt)
 								{
-									MessageBox.Show("未找到相关" + typeName + ": " + keyword, "搜索结果", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+									MessageBox.Show(L.F($"No results in {Forms.SearchTypeComboBox.DisplayName(typeName)} for “{keyword}”."), L.T("Search results"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 								}
 							}
 						}).ConfigureAwait(continueOnCapturedContext: false);
@@ -855,17 +845,17 @@ private void ActivateMixedSearchTypeOption()
 					{
 						return;
 					}
-					if (TryHandleOperationCancelled(ex2, "搜索" + typeName + "已取消"))
+					if (TryHandleOperationCancelled(ex2, L.F($"{Forms.SearchTypeComboBox.DisplayName(typeName)} search canceled")))
 					{
 						return;
 					}
-					Debug.WriteLine($"[Search] 搜索{typeName}失败: {ex2}");
+					Debug.WriteLine($"[Search] 搜索{Forms.SearchTypeComboBox.DisplayName(typeName)}失败: {ex2}");
 					await ExecuteOnUiThreadAsync(delegate
 					{
-						if (!ShouldAbortViewRender(viewToken, "搜索" + typeName))
+						if (!ShouldAbortViewRender(viewToken, $"搜索{Forms.SearchTypeComboBox.DisplayName(typeName)}"))
 						{
-							MessageBox.Show("搜索" + typeName + "失败: " + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-							UpdateStatusBar("搜索" + typeName + "失败");
+							MessageBox.Show(L.F($"{Forms.SearchTypeComboBox.DisplayName(typeName)} search failed. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+							UpdateStatusBar(L.F($"{Forms.SearchTypeComboBox.DisplayName(typeName)} search failed"));
 						}
 					}).ConfigureAwait(continueOnCapturedContext: false);
 				}
@@ -885,12 +875,12 @@ private void ActivateMixedSearchTypeOption()
 		{
 			if (safeTotal > 0)
 			{
-				return $"搜索{typeName}：已加载 {safeLoaded} / {safeTotal} {unit}，正在自动加载更多";
+				return L.F($"{Forms.SearchTypeComboBox.DisplayName(typeName)} search: {safeLoaded} of {safeTotal} {unit} loaded. Loading more…");
 			}
-			return $"搜索{typeName}：已加载 {safeLoaded} {unit}，正在自动加载更多";
+			return L.F($"{Forms.SearchTypeComboBox.DisplayName(typeName)} search: {safeLoaded} {unit} loaded. Loading more…");
 		}
 		int finalCount = (safeTotal > 0) ? Math.Max(safeLoaded, safeTotal) : safeLoaded;
-		return $"搜索{typeName}：加载完成，共 {finalCount} {unit}";
+		return L.F($"{Forms.SearchTypeComboBox.DisplayName(typeName)} search complete. Total: {finalCount} {unit}");
 	}
 
 	private async Task HandleNeteaseUrlSearchAsync(NeteaseUrlMatch match, CancellationToken cancellationToken)
@@ -899,7 +889,7 @@ private void ActivateMixedSearchTypeOption()
 		{
 		case NeteaseUrlType.Song:
 			await HandleSongUrlAsync(match, cancellationToken);
-			UpdateStatusBar("已定位歌曲");
+			UpdateStatusBar(L.T("Song located"));
 			break;
 		case NeteaseUrlType.Playlist:
 			await HandlePlaylistUrlAsync(match, cancellationToken);
@@ -917,15 +907,15 @@ private void ActivateMixedSearchTypeOption()
 			await HandlePodcastEpisodeUrlAsync(match, cancellationToken);
 			break;
 		default:
-			MessageBox.Show("暂不支持该链接类型。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-			UpdateStatusBar("不支持的链接类型");
+			MessageBox.Show(L.T("This link type is not supported yet."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			UpdateStatusBar(L.T("Unsupported link type"));
 			break;
 		}
 	}
 
 	private async Task HandleSongUrlAsync(NeteaseUrlMatch match, CancellationToken cancellationToken)
 	{
-		if (TryValidateNeteaseResourceId(match.ResourceId, "歌曲", out var parsedSongId))
+		if (TryValidateNeteaseResourceId(match.ResourceId, L.T("Song"), out var parsedSongId))
 		{
 			string resolvedSongId = parsedSongId.ToString();
 			List<SongInfo> songs = await _apiClient.GetSongDetailAsync(new string[1] { resolvedSongId }, cancellationToken);
@@ -933,8 +923,8 @@ private void ActivateMixedSearchTypeOption()
 			SongInfo song = songs?.FirstOrDefault();
 			if (song == null)
 			{
-				MessageBox.Show("未能找到该链接指向的歌曲。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("未找到歌曲");
+				MessageBox.Show(L.T("Could not find the song at this link."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Song not found"));
 			}
 			else
 			{
@@ -955,8 +945,8 @@ private void ActivateMixedSearchTypeOption()
 			SongInfo song = (await _apiClient.GetSongDetailAsync(new string[1] { songId }))?.FirstOrDefault();
 			if (song == null)
 			{
-				MessageBox.Show("未能找到该链接指向的歌曲。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("未找到歌曲");
+				MessageBox.Show(L.T("Could not find the song at this link."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Song not found"));
 				return false;
 			}
 			return DisplaySongFromUrl(song, songId, skipSave);
@@ -964,8 +954,8 @@ private void ActivateMixedSearchTypeOption()
 		catch (Exception ex)
 		{
 			Debug.WriteLine($"[Navigation] 加载歌曲失败: {ex}");
-			MessageBox.Show("加载歌曲失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("加载歌曲失败");
+			MessageBox.Show(L.F($"Could not load the song. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not load song"));
 			return false;
 		}
 	}
@@ -979,7 +969,7 @@ private void ActivateMixedSearchTypeOption()
 		string text = ((!string.IsNullOrWhiteSpace(song.Id)) ? song.Id : (fallbackSongId ?? string.Empty));
 		if (string.IsNullOrWhiteSpace(text))
 		{
-			MessageBox.Show("无法显示该歌曲，缺少有效的歌曲ID。", "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			MessageBox.Show(L.T("Cannot display the song without a valid ID."), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			return false;
 		}
 		if (!skipSave)
@@ -993,7 +983,7 @@ private void ActivateMixedSearchTypeOption()
 		_maxPage = 1;
 		_hasNextSearchPage = false;
 		string viewSource = (_currentViewSource = "url:song:" + text);
-		string accessibleName = (string.IsNullOrWhiteSpace(song.Name) ? ("歌曲: " + text) : ("歌曲: " + song.Name));
+		string accessibleName = (string.IsNullOrWhiteSpace(song.Name) ? (L.F($"Track: {text}")) : (L.F($"Track: {song.Name}")));
 		DisplaySongs(_currentSongs, showPagination: false, hasNextPage: false, 1, preserveSelection: false, viewSource, accessibleName);
 		FocusListAfterEnrich(0, viewSource);
 		return true;
@@ -1001,7 +991,7 @@ private void ActivateMixedSearchTypeOption()
 
 	private async Task HandlePlaylistUrlAsync(NeteaseUrlMatch match, CancellationToken cancellationToken)
 	{
-		if (TryValidateNeteaseResourceId(match.ResourceId, "歌单", out var parsedPlaylistId))
+		if (TryValidateNeteaseResourceId(match.ResourceId, L.T("Playlist"), out var parsedPlaylistId))
 		{
 			await LoadPlaylistById(parsedPlaylistId.ToString());
 			FocusListAfterEnrich(0, "playlist:" + parsedPlaylistId);
@@ -1010,7 +1000,7 @@ private void ActivateMixedSearchTypeOption()
 
 	private async Task HandleAlbumUrlAsync(NeteaseUrlMatch match, CancellationToken cancellationToken)
 	{
-		if (TryValidateNeteaseResourceId(match.ResourceId, "专辑", out var parsedAlbumId))
+		if (TryValidateNeteaseResourceId(match.ResourceId, L.T("Album"), out var parsedAlbumId))
 		{
 			await LoadAlbumById(parsedAlbumId.ToString());
 			FocusListAfterEnrich(0, "album:" + parsedAlbumId);
@@ -1019,12 +1009,12 @@ private void ActivateMixedSearchTypeOption()
 
 	private async Task HandleArtistUrlAsync(NeteaseUrlMatch match, CancellationToken cancellationToken)
 	{
-		if (TryValidateNeteaseResourceId(match.ResourceId, "歌手", out var artistId))
+		if (TryValidateNeteaseResourceId(match.ResourceId, L.T("Artist"), out var artistId))
 		{
 			ArtistInfo artist = new ArtistInfo
 			{
 				Id = artistId,
-				Name = $"歌手 {artistId}"
+				Name = L.F($"Artist {artistId}")
 			};
 			await OpenArtistAsync(artist);
 		}
@@ -1032,14 +1022,14 @@ private void ActivateMixedSearchTypeOption()
 
 	private async Task HandlePodcastUrlAsync(NeteaseUrlMatch match, CancellationToken cancellationToken)
 	{
-		if (TryValidateNeteaseResourceId(match.ResourceId, "播客", out var podcastId))
+		if (TryValidateNeteaseResourceId(match.ResourceId, L.T("Podcast"), out var podcastId))
 		{
 			PodcastRadioInfo podcast = await _apiClient.GetPodcastRadioDetailAsync(podcastId, cancellationToken);
 			cancellationToken.ThrowIfCancellationRequested();
 			if (podcast == null)
 			{
-				MessageBox.Show("未能找到该播客。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("未找到播客");
+				MessageBox.Show(L.T("Could not find this podcast."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Podcast not found"));
 			}
 			else
 			{
@@ -1056,14 +1046,14 @@ private void ActivateMixedSearchTypeOption()
 
 	private async Task HandlePodcastEpisodeUrlAsync(NeteaseUrlMatch match, CancellationToken cancellationToken)
 	{
-		if (TryValidateNeteaseResourceId(match.ResourceId, "播客节目", out var programId))
+		if (TryValidateNeteaseResourceId(match.ResourceId, L.T("Podcast episodes"), out var programId))
 		{
 			PodcastEpisodeInfo episode = await _apiClient.GetPodcastEpisodeDetailAsync(programId, cancellationToken);
 			cancellationToken.ThrowIfCancellationRequested();
 			if (episode == null)
 			{
-				MessageBox.Show("未能找到该播客节目。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("未找到播客节目");
+				MessageBox.Show(L.T("Could not find this podcast episode."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Podcast episode not found"));
 			}
 			else if (episode.Song != null)
 			{
@@ -1071,8 +1061,8 @@ private void ActivateMixedSearchTypeOption()
 			}
 			else
 			{
-				MessageBox.Show("该播客节目暂无可播放的音频。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("无法播放播客节目");
+				MessageBox.Show(L.T("No playable audio is available for this episode."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Cannot play podcast episode"));
 			}
 		}
 	}
@@ -1090,7 +1080,7 @@ private void ActivateMixedSearchTypeOption()
 			string entityName = GetEntityDisplayName(match.Type);
 			if (!TryValidateNeteaseResourceId(match.ResourceId, entityName, out var parsedId))
 			{
-				parseFailures.Add(entityName + "（" + match.ResourceId + "）");
+				parseFailures.Add(L.F($"{entityName} ({match.ResourceId})"));
 			}
 			else
 			{
@@ -1099,9 +1089,9 @@ private void ActivateMixedSearchTypeOption()
 		}
 		if (normalizedMatches.Count == 0)
 		{
-			string failureMessage = ((parseFailures.Count > 0) ? ("以下链接无法解析：\n" + string.Join("\n", parseFailures.Take(5))) : "未能解析任何有效的链接。");
-			MessageBox.Show(failureMessage, "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-			UpdateStatusBar("链接解析失败");
+			string failureMessage = ((parseFailures.Count > 0) ? (L.F($"Could not parse these links:\n{string.Join("\n", parseFailures.Take(5))}")) : L.T("No valid links were found."));
+			MessageBox.Show(failureMessage, L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			UpdateStatusBar(L.T("Could not parse links"));
 			return;
 		}
 		if (!skipSave)
@@ -1112,7 +1102,7 @@ private void ActivateMixedSearchTypeOption()
 		List<NeteaseUrlMatch> normalizedForKey = normalizedMatches.Select((NormalizedUrlMatch n) => new NeteaseUrlMatch(n.Type, n.IdText, n.IdText)).ToList();
 		string targetMixedKey = mixedQueryKeyOverride ?? BuildMixedQueryKey(normalizedForKey);
 		string viewSource = "url:mixed:" + targetMixedKey;
-		ViewLoadRequest request = new ViewLoadRequest(viewSource, "结果", "正在解析链接...", !skipSave);
+		ViewLoadRequest request = new ViewLoadRequest(viewSource, L.T("Results"), L.T("Resolving links…"), !skipSave);
 		ViewLoadResult<MultiUrlViewData?> loadResult = await RunViewLoadAsync(request, async delegate(CancellationToken viewToken)
 		{
 			CancellationTokenSource linkedCts = null;
@@ -1125,7 +1115,7 @@ private void ActivateMixedSearchTypeOption()
 			{
 				linkedCts?.Dispose();
 			}
-		}, "链接解析已取消").ConfigureAwait(continueOnCapturedContext: true);
+		}, L.T("Link resolution canceled")).ConfigureAwait(continueOnCapturedContext: true);
 		if (loadResult.IsCanceled)
 		{
 			return;
@@ -1139,11 +1129,11 @@ private void ActivateMixedSearchTypeOption()
 				List<string> failures = data.Failures;
 				if (failures != null && failures.Count > 0)
 				{
-					obj = "未能加载任何结果：\n" + string.Join("\n", data.Failures.Take(5));
+					obj = L.F($"No results could be loaded.\n{string.Join("\n", data.Failures.Take(5))}");
 					goto IL_042c;
 				}
 			}
-			obj = "未能加载任何结果。";
+			obj = L.T("No results could be loaded.");
 			goto IL_042c;
 		}
 		_currentMixedQueryKey = targetMixedKey;
@@ -1165,24 +1155,24 @@ private void ActivateMixedSearchTypeOption()
 				item.PodcastEpisode.Song.ViewSource = viewSource;
 			}
 		}
-		DisplayListItems(data.Items, viewSource, "结果");
+		DisplayListItems(data.Items, viewSource, L.T("Results"));
 		_currentSongs.Clear();
 		if (data.AggregatedSongs.Count > 0)
 		{
 			_currentSongs.AddRange(data.AggregatedSongs);
 		}
-		UpdateStatusBar($"已加载 {data.Items.Count} 个链接结果");
+		UpdateStatusBar(L.F($"Link results loaded: {data.Items.Count}"));
 		if (data.Failures.Count > 0)
 		{
 			IEnumerable<string> preview = data.Failures.Take(5);
-			MessageBox.Show(string.Concat("部分链接未能加载：\n", str2: (data.Failures.Count > 5) ? "\n..." : string.Empty, str1: string.Join("\n", preview)), "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(string.Concat(L.T("Some links could not be loaded:\n"), str2: (data.Failures.Count > 5) ? "\n..." : string.Empty, str1: string.Join("\n", preview)), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 		}
 		FocusListAfterEnrich(0, viewSource);
 		return;
 		IL_042c:
 		string failureMessage2 = (string)obj;
-		MessageBox.Show(failureMessage2, "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-		UpdateStatusBar("链接加载失败");
+		MessageBox.Show(failureMessage2, L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+		UpdateStatusBar(L.T("Could not load links"));
 	}
 
 	private async Task<MultiUrlViewData?> BuildMultiUrlViewDataAsync(List<NormalizedUrlMatch> normalizedMatches, List<string> initialFailures, CancellationToken cancellationToken)
@@ -1234,7 +1224,7 @@ private void ActivateMixedSearchTypeOption()
 				}
 				else
 				{
-					failures.Add(normalized.EntityName + "（" + normalized.IdText + "）");
+					failures.Add(L.F($"{normalized.EntityName} ({normalized.IdText})"));
 				}
 				break;
 			case NeteaseUrlType.Playlist:
@@ -1257,7 +1247,7 @@ private void ActivateMixedSearchTypeOption()
 				}
 				else
 				{
-					failures.Add(normalized.EntityName + "（" + normalized.IdText + "）");
+					failures.Add(L.F($"{normalized.EntityName} ({normalized.IdText})"));
 				}
 				break;
 			case NeteaseUrlType.Album:
@@ -1280,7 +1270,7 @@ private void ActivateMixedSearchTypeOption()
 				}
 				else
 				{
-					failures.Add(normalized.EntityName + "（" + normalized.IdText + "）");
+					failures.Add(L.F($"{normalized.EntityName} ({normalized.IdText})"));
 				}
 				break;
 			case NeteaseUrlType.Artist:
@@ -1293,7 +1283,7 @@ private void ActivateMixedSearchTypeOption()
 						artist = new ArtistInfo
 						{
 							Id = normalized.NumericId,
-							Name = (string.IsNullOrWhiteSpace(detail.Name) ? $"歌手 {normalized.NumericId}" : detail.Name)
+							Name = (string.IsNullOrWhiteSpace(detail.Name) ? L.F($"Artist {normalized.NumericId}") : detail.Name)
 						};
 						ApplyArtistDetailToArtist(artist, detail);
 						artistCache[normalized.NumericId] = artist;
@@ -1309,7 +1299,7 @@ private void ActivateMixedSearchTypeOption()
 				}
 				else
 				{
-					failures.Add(normalized.EntityName + "（" + normalized.IdText + "）");
+					failures.Add(L.F($"{normalized.EntityName} ({normalized.IdText})"));
 				}
 				break;
 			case NeteaseUrlType.Podcast:
@@ -1326,7 +1316,7 @@ private void ActivateMixedSearchTypeOption()
 				}
 				else
 				{
-					failures.Add(normalized.EntityName + "（" + normalized.IdText + "）");
+					failures.Add(L.F($"{normalized.EntityName} ({normalized.IdText})"));
 				}
 				break;
 			}
@@ -1348,12 +1338,12 @@ private void ActivateMixedSearchTypeOption()
 				}
 				else
 				{
-					failures.Add(normalized.EntityName + "（" + normalized.IdText + "）");
+					failures.Add(L.F($"{normalized.EntityName} ({normalized.IdText})"));
 				}
 				break;
 			}
 			default:
-				failures.Add(normalized.EntityName + "（" + normalized.IdText + "）");
+				failures.Add(L.F($"{normalized.EntityName} ({normalized.IdText})"));
 				break;
 			}
 			song = null;
@@ -1368,7 +1358,7 @@ private void ActivateMixedSearchTypeOption()
 	{
 		if (!TryParseMixedQueryKey(mixedQueryKey, out var matches) || matches.Count == 0)
 		{
-			MessageBox.Show("无法恢复混合链接结果。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Could not restore mixed link results."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return false;
 		}
 		await HandleMultipleNeteaseUrlSearchAsync(matches, CancellationToken.None, skipSave: true, mixedQueryKey);
@@ -1398,8 +1388,8 @@ private void ActivateMixedSearchTypeOption()
 		parsedId = 0L;
 		if (string.IsNullOrWhiteSpace(resourceId) || !long.TryParse(resourceId, out parsedId) || parsedId <= 0)
 		{
-			MessageBox.Show(entityName + "链接格式不正确。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-			UpdateStatusBar("无法解析" + entityName + "链接");
+			MessageBox.Show(L.F($"Invalid link format for {entityName}."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			UpdateStatusBar(L.F($"Cannot parse the link for {entityName}"));
 			return false;
 		}
 		return true;

@@ -289,12 +289,12 @@ namespace YTPlayer.Core
         {
             if (selection == null)
             {
-                return AudioDeviceSwitchResult.Failure("请选择有效的输出设备");
+                return AudioDeviceSwitchResult.Failure(L.T("Select a valid output device."));
             }
 
             if (!await TryEnterPlaySemaphoreAsync(cancellationToken).ConfigureAwait(false))
             {
-                return AudioDeviceSwitchResult.Failure("音频引擎已释放");
+                return AudioDeviceSwitchResult.Failure(L.T("The audio engine has been shut down."));
             }
 
             bool lockTaken = true;
@@ -311,7 +311,7 @@ namespace YTPlayer.Core
 
                     if (!resolution.success)
                     {
-                        result = AudioDeviceSwitchResult.Failure(resolution.errorMessage ?? "输出设备不可用");
+                        result = AudioDeviceSwitchResult.Failure(resolution.errorMessage ?? L.T("Output device unavailable"));
                     }
                     else if (resolution.deviceIndex == _currentDeviceIndex &&
                              string.Equals(_activeOutputDeviceId, resolution.resolvedId, StringComparison.OrdinalIgnoreCase))
@@ -320,12 +320,12 @@ namespace YTPlayer.Core
                     }
                     else if (!EnsureDeviceInitialized(resolution.deviceIndex, out var initError))
                     {
-                        result = AudioDeviceSwitchResult.Failure(initError ?? "输出设备初始化失败");
+                        result = AudioDeviceSwitchResult.Failure(initError ?? L.T("Could not initialize the output device"));
                     }
                     else if (_currentStream != 0 && !BASS_ChannelSetDevice(_currentStream, resolution.deviceIndex))
                     {
                         int errorCode = BASS_ErrorGetCode();
-                        result = AudioDeviceSwitchResult.Failure($"无法迁移当前播放流: {GetErrorMessage(errorCode)}");
+                        result = AudioDeviceSwitchResult.Failure(L.F($"Could not move the playing stream. {GetErrorMessage(errorCode)}"));
                     }
                     else
                     {
@@ -368,7 +368,7 @@ namespace YTPlayer.Core
             if (song == null || string.IsNullOrEmpty(song.Url))
             {
                 if (preloadedData != null) await Task.Run(preloadedData.Dispose).ConfigureAwait(false);
-                OnPlaybackError("无效的歌曲信息或 URL");
+                OnPlaybackError(L.T("Invalid song information or URL"));
                 return false;
             }
             preloadedData ??= ConsumeGaplessPreload(song.Id);
@@ -421,10 +421,10 @@ namespace YTPlayer.Core
                         var (_, contentLength) = await HttpRangeHelper.CheckRangeSupportAsync(song.Url, _httpClient, cancellationToken, song.CustomHeaders).ConfigureAwait(false);
                         totalSize = contentLength;
                     }
-                    if (totalSize <= 0) throw new InvalidOperationException("无法获取音频文件大小");
+                    if (totalSize <= 0) throw new InvalidOperationException(L.T("Could not get the audio file size"));
                     preparedCacheManager = await GetOrCreateCacheManagerAsync(song, totalSize, cancellationToken, song.CustomHeaders).ConfigureAwait(false);
                     if (!await preparedCacheManager.WaitForCacheReadyAsync(0, true, cancellationToken).ConfigureAwait(false))
-                        throw new TimeoutException("缓存加载超时");
+                        throw new TimeoutException(L.T("Cache loading timed out"));
                     cancellationToken.ThrowIfCancellationRequested();
                     stage = "decoder";
                     preparedStreamProvider = new BassStreamProvider(preparedCacheManager);
@@ -461,7 +461,7 @@ namespace YTPlayer.Core
             catch (Exception ex)
             {
                 DebugLogger.Log(DebugLogger.LogLevel.Error, "PlaybackStart", $"Failed song={song.Id}, stage={stage}, error={ex.GetType().Name}, elapsedMs={elapsed.ElapsedMilliseconds}");
-                OnPlaybackError($"播放错误: {ex.Message}");
+                OnPlaybackError(L.F($"Playback error. {ex.Message}"));
                 return false;
             }
             finally
@@ -480,17 +480,17 @@ namespace YTPlayer.Core
             failure = "";
             EnsureDeviceContext();
             if (stream == 0 || !ValidatePreparedStream(stream, expectedSize, reportFailure: false))
-            { failure = $"音频流不可用 (BASS={BASS_ErrorGetCode()})"; return false; }
+            { failure = L.F($"Audio stream unavailable (BASS={BASS_ErrorGetCode()})"); return false; }
             if (!BASS_ChannelSetDevice(stream, _currentDeviceIndex))
-            { failure = $"无法绑定输出设备 (BASS={BASS_ErrorGetCode()})"; return false; }
+            { failure = L.F($"Could not bind the output device (BASS={BASS_ErrorGetCode()})"); return false; }
             if (rewind && !BASS_ChannelSetPosition(stream, 0, BASS_POS_BYTE))
-            { failure = $"预加载定位失败 (BASS={BASS_ErrorGetCode()})"; return false; }
+            { failure = L.F($"Could not seek in the preloaded stream (BASS={BASS_ErrorGetCode()})"); return false; }
             BASS_ChannelSetAttribute(stream, BASS_ATTRIB_VOL, _volume);
             if (!BASS_ChannelPlay(stream, false))
-            { failure = $"播放启动失败 (BASS={BASS_ErrorGetCode()})"; return false; }
+            { failure = L.F($"Playback could not start (BASS={BASS_ErrorGetCode()})"); return false; }
             int state = BASS_ChannelIsActive(stream);
             if (state != BASS_ACTIVE_PLAYING && state != BASS_ACTIVE_STALLED)
-            { failure = $"播放启动状态异常 (state={state}, BASS={BASS_ErrorGetCode()})"; return false; }
+            { failure = L.F($"Unexpected playback state on startup (state={state}, BASS={BASS_ErrorGetCode()})"); return false; }
             return true;
         }
 
@@ -558,7 +558,7 @@ namespace YTPlayer.Core
             if (channelLength <= 0)
             {
                 Debug.WriteLine($"[BassAudioEngine] ❌❌❌ Channel长度无效: {channelLength}，无法播放");
-                if (reportFailure) OnPlaybackError($"音频格式识别失败: stream长度无效 ({channelLength} bytes)");
+                if (reportFailure) OnPlaybackError(L.F($"Could not detect the audio format. Invalid stream length ({channelLength} bytes)."));
                 return false;
             }
 
@@ -1074,14 +1074,14 @@ namespace YTPlayer.Core
                 var descriptors = EnumerateBassDevices();
                 if (descriptors.Count == 0)
                 {
-                    throw new InvalidOperationException("系统未检测到可用的声音输出设备");
+                    throw new InvalidOperationException(L.T("No audio output devices found"));
                 }
 
                 var selectedDescriptor = ResolvePreferredDescriptor(preferredDeviceId, descriptors, out string resolvedId);
 
                 if (!EnsureDeviceInitialized(selectedDescriptor.Index, out var error))
                 {
-                    throw new InvalidOperationException($"BASS 初始化失败: {error ?? "未知错误"}");
+                    throw new InvalidOperationException(L.F($"BASS initialization failed. {error ?? L.T("Unknown error")}"));
                 }
 
                 _currentDeviceIndex = selectedDescriptor.Index;
@@ -1181,7 +1181,7 @@ namespace YTPlayer.Core
             try
             {
                 if (!await manager.InitializeAsync(token).ConfigureAwait(false))
-                    throw new InvalidOperationException("缓存初始化失败");
+                    throw new InvalidOperationException(L.T("Could not initialize the cache"));
                 return manager;
             }
             catch
@@ -1297,7 +1297,7 @@ namespace YTPlayer.Core
                                 Debug.WriteLine($"[BassAudioEngine] Buffering timeout exceeded {MaxBufferingDuration.TotalSeconds:F0}s, stopping playback");
                                 StopInternal(raiseEvent: false);
                                 _stateMachine.TransitionTo(PlaybackState.Idle);
-                                OnPlaybackError($"缓冲超时（{MaxBufferingDuration.TotalSeconds:F0} 秒）");
+                                OnPlaybackError(L.F($"Buffering timed out ({MaxBufferingDuration.TotalSeconds:F0} seconds)"));
                                 break;
                             }
                         }
@@ -1749,7 +1749,7 @@ namespace YTPlayer.Core
 
             var fallback = descriptors.FirstOrDefault(d => d.IsEnabled && d.IsDefault) ??
                            descriptors.FirstOrDefault(d => d.IsEnabled) ??
-                           throw new InvalidOperationException("系统未检测到可用的声音输出设备");
+                           throw new InvalidOperationException(L.T("No audio output devices found"));
 
             resolvedId = AudioOutputDeviceInfo.WindowsDefaultId;
             return fallback;
@@ -1762,7 +1762,7 @@ namespace YTPlayer.Core
 
             while (BASS_GetDeviceInfo(deviceIndex, out var info))
             {
-                string name = Marshal.PtrToStringAnsi(info.name) ?? $"设备 {deviceIndex}";
+                string name = Marshal.PtrToStringAnsi(info.name) ?? L.F($"Device {deviceIndex}");
                 string driver = Marshal.PtrToStringAnsi(info.driver) ?? string.Empty;
                 Guid? guid = info.guid != IntPtr.Zero ? Marshal.PtrToStructure<Guid>(info.guid) : (Guid?)null;
                 bool enabled = (info.flags & BASS_DEVICE_ENABLED_FLAG) != 0;
@@ -1804,8 +1804,8 @@ namespace YTPlayer.Core
         private AudioOutputDeviceInfo CreateDefaultDeviceInfo(BassDeviceDescriptor descriptor)
         {
             string displayName = string.IsNullOrWhiteSpace(descriptor.Name)
-                ? "Windows 默认"
-                : $"Windows 默认（当前：{descriptor.Name}）";
+                ? L.T("Windows default")
+                : L.F($"Windows default (currently {descriptor.Name})");
 
             return new AudioOutputDeviceInfo
             {
@@ -1823,7 +1823,7 @@ namespace YTPlayer.Core
         private AudioOutputDeviceInfo CreateDeviceInfo(BassDeviceDescriptor descriptor)
         {
             string displayName = string.IsNullOrWhiteSpace(descriptor.Name)
-                ? $"设备 {descriptor.Index}"
+                ? L.F($"Device {descriptor.Index}")
                 : descriptor.Name;
 
             return new AudioOutputDeviceInfo
@@ -1865,7 +1865,7 @@ namespace YTPlayer.Core
                                  descriptors.FirstOrDefault(d => d.IsEnabled);
                 if (descriptor == null)
                 {
-                    return (false, 0, AudioOutputDeviceInfo.WindowsDefaultId, "系统没有可用的声音输出设备");
+                    return (false, 0, AudioOutputDeviceInfo.WindowsDefaultId, L.T("No audio output devices are available."));
                 }
 
                 return (true, descriptor.Index, AudioOutputDeviceInfo.WindowsDefaultId, null);
@@ -1881,7 +1881,7 @@ namespace YTPlayer.Core
 
             if (match == null || !match.IsEnabled)
             {
-                return (false, 0, selection.DeviceId, "所选输出设备不可用");
+                return (false, 0, selection.DeviceId, L.T("The selected output device is unavailable."));
             }
 
             return (true, match.Index, selection.DeviceId, null);
@@ -2090,7 +2090,7 @@ namespace YTPlayer.Core
                     DebugLogger.Log(DebugLogger.LogLevel.Warning, "PlaybackRead", $"Read exhausted: song={_currentSong?.Id}, offset={e.Position}");
                     StopInternal(raiseEvent: false);
                     _stateMachine.TransitionTo(PlaybackState.Idle);
-                    OnPlaybackError($"音频流读取失败: {e.Reason}");
+                    OnPlaybackError(L.F($"Could not read the audio stream. {e.Reason}"));
                 }
                 catch (ObjectDisposedException) { }
                 finally
@@ -2122,15 +2122,15 @@ namespace YTPlayer.Core
             return errorCode switch
             {
                 0 => "OK",
-                1 => "内存不足",
-                2 => "无法打开文件",
-                3 => "驱动不可用",
-                4 => "缓冲区不足",
-                5 => "无效句柄",
-                6 => "不支持的格式",
-                7 => "无效位置",
-                18 => "未知错误",
-                _ => $"错误代码 {errorCode}"
+                1 => L.T("Out of memory"),
+                2 => L.T("Cannot open file"),
+                3 => L.T("Driver unavailable"),
+                4 => L.T("Insufficient buffer space"),
+                5 => L.T("Invalid handle"),
+                6 => L.T("Unsupported format"),
+                7 => L.T("Invalid position"),
+                18 => L.T("Unknown error"),
+                _ => L.F($"Error code {errorCode}")
             };
         }
 

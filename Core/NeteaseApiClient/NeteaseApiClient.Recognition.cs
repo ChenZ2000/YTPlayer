@@ -54,11 +54,11 @@ namespace YTPlayer.Core
                     using var http = await _httpClient.SendAsync(request, timeout.Token).ConfigureAwait(false);
                     http.EnsureSuccessStatusCode();
                     string json = await http.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
-                    if (string.IsNullOrWhiteSpace(json)) throw new HttpRequestException("识曲服务返回空响应。");
+                    if (string.IsNullOrWhiteSpace(json)) throw new HttpRequestException(L.T("Song recognition returned an empty response."));
                     response = JObject.Parse(json);
                 }
                 catch (OperationCanceledException) when (!token.IsCancellationRequested)
-                { throw new TimeoutException("识曲服务响应超时，请检查网络后重试。"); }
+                { throw new TimeoutException(L.T("Song recognition timed out. Check your connection and try again.")); }
             }
             token.ThrowIfCancellationRequested();
             return ParseRecognitionResponse(response);
@@ -66,10 +66,10 @@ namespace YTPlayer.Core
 
         internal static JObject BuildRecognitionPayload(string fingerprint, double duration, string sessionId, int attempt)
         {
-            if (string.IsNullOrWhiteSpace(fingerprint)) throw new ArgumentException("音频指纹不能为空。", nameof(fingerprint));
+            if (string.IsNullOrWhiteSpace(fingerprint)) throw new ArgumentException(L.T("The audio fingerprint cannot be empty."), nameof(fingerprint));
             _ = Convert.FromBase64String(fingerprint);
             if (!double.IsFinite(duration) || duration <= 0 || duration > 30) throw new ArgumentOutOfRangeException(nameof(duration));
-            if (string.IsNullOrWhiteSpace(sessionId)) throw new ArgumentException("识别会话不能为空。", nameof(sessionId));
+            if (string.IsNullOrWhiteSpace(sessionId)) throw new ArgumentException(L.T("A recognition session is required."), nameof(sessionId));
             if (attempt < 1 || attempt > 10) throw new ArgumentOutOfRangeException(nameof(attempt));
             return new JObject { ["rawdata"] = fingerprint, ["duration"] = duration.ToString("0.0###", CultureInfo.InvariantCulture),
                 ["times"] = attempt.ToString(CultureInfo.InvariantCulture), ["sessionId"] = sessionId,
@@ -80,11 +80,11 @@ namespace YTPlayer.Core
         {
             int code = response?.Value<int?>("code") ?? -1;
             if (code != 200) throw new SongRecognitionException(code,
-                response?.Value<string>("message") ?? response?.Value<string>("msg") ?? "识曲接口返回了异常状态。");
+                response?.Value<string>("message") ?? response?.Value<string>("msg") ?? L.T("The recognition service returned an unexpected status."));
             if (response?["data"] is not JObject data || !data.ContainsKey("result"))
-                throw new SongRecognitionException(-1, "识曲响应缺少结果字段，请稍后重试。");
+                throw new SongRecognitionException(-1, L.T("The recognition response is missing the results. Try again later."));
             if (data["result"]?.Type == JTokenType.Null) return new List<SongInfo>();
-            if (data["result"] is not JArray items) throw new SongRecognitionException(-1, "识曲响应格式无效。");
+            if (data["result"] is not JArray items) throw new SongRecognitionException(-1, L.T("Invalid recognition response."));
             var songs = new List<SongInfo>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var item in items.OfType<JObject>())
@@ -97,7 +97,7 @@ namespace YTPlayer.Core
                 song.ViewSource = "listen-match";
                 songs.Add(song);
             }
-            if (items.Count > 0 && songs.Count == 0) throw new SongRecognitionException(-1, "识曲服务返回的歌曲信息不完整。");
+            if (items.Count > 0 && songs.Count == 0) throw new SongRecognitionException(-1, L.T("The recognition service returned incomplete song information."));
             return songs;
         }
     }

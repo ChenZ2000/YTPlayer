@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -68,6 +69,41 @@ namespace YTPlayer.Utils
             catch (Exception ex) { Debug.WriteLine("[MenuAccessibility] Priming: " + ex.Message); }
         }
 
+        // ZDSR does not consistently announce WinForms' ExpandCollapse pattern. Only
+        // augment the accessible name, so the native role, shortcut, checked state
+        // and single focus event remain the same as for ordinary menu navigation.
+        private static readonly ConditionalWeakTable<ToolStripItem, SubmenuName> SubmenuNames = new();
+
+        private sealed record SubmenuName(string? Original, string Announced, string? Text, string Language);
+
+        internal static void RefreshSubmenuNames(ToolStripDropDown menu, bool needsHint)
+        {
+            foreach (ToolStripItem item in menu.Items)
+            {
+                if (item.IsDisposed || item is not ToolStripDropDownItem parent) continue;
+                bool expandable = needsHint && item.Available && parent.HasDropDownItems &&
+                    parent.DropDownItems.Cast<ToolStripItem>().Any(child =>
+                        child.Available && !child.IsDisposed && child is not ToolStripSeparator);
+                if (SubmenuNames.TryGetValue(item, out var previous))
+                {
+                    // Opened may follow a later Opening handler that populated a
+                    // menu. Don't issue any property changes for unchanged names.
+                    if (expandable && item.AccessibleName == previous.Announced &&
+                        previous.Text == item.Text && previous.Language == L.Language) continue;
+                    // Do not overwrite a new name supplied by a dynamic menu.
+                    if (item.AccessibleName == previous.Announced) item.AccessibleName = previous.Original;
+                    SubmenuNames.Remove(item);
+                }
+
+                if (!expandable) continue;
+                string? name = item.AccessibilityObject.Name;
+                if (string.IsNullOrWhiteSpace(name)) continue;
+                string announced = L.F($"{name}, submenu");
+                SubmenuNames.Add(item, new SubmenuName(item.AccessibleName, announced, item.Text, L.Language));
+                item.AccessibleName = announced;
+            }
+        }
+
         /// <summary>An Up/Down key in a one-item menu is still a navigation request. Report its
         /// actual item without toggling selection, adding fake items, or invoking a speech API.</summary>
         public static void NotifySingleItemNavigation(ToolStrip menu, ToolStripItem item, bool wasSelected)
@@ -113,9 +149,24 @@ namespace YTPlayer.Utils
             internal OpeningState(ToolStripDropDown menu)
             {
                 _menu = menu;
-                menu.Opening += (_, _) => { Reset(); PrimeForAccessibility(menu); };
-                menu.Opened += (_, _) => Schedule(menu.Name, null);
-                menu.Closed += (_, _) => Reset();
+                menu.Opening += (_, args) =>
+                {
+                    Reset();
+                    if (args.Cancel) return;
+                    PrimeForAccessibility(menu);
+                    RefreshSubmenuNames(menu, TtsHelper.IsZdsrActive());
+                };
+                menu.Opened += (_, _) =>
+                {
+                    // Late Opening handlers can add, hide or rename a submenu.
+                    if (TtsHelper.IsZdsrActive()) RefreshSubmenuNames(menu, true);
+                    Schedule(menu.Name, null);
+                };
+                menu.Closed += (_, _) =>
+                {
+                    Reset();
+                    RefreshSubmenuNames(menu, false);
+                };
                 menu.Disposed += (_, _) => Reset();
             }
 
@@ -159,11 +210,11 @@ namespace YTPlayer.Utils
                                     // events, just like arrow navigation. Do not replay it later.
                                     if (!_target!.Selected) _target.Select();
                                 }
-                                catch (Exception ex) { log?.Invoke($"[{menuName}] 菜单首项选择失败: {ex.Message}"); }
+                                catch (Exception ex) { log?.Invoke(L.F($"[{menuName}] Could not select the first menu item. {ex.Message}")); }
                             };
                             timer.Start();
                         }
-                        catch (Exception ex) { log?.Invoke($"[{menuName}] 菜单焦点初始化失败: {ex.Message}"); }
+                        catch (Exception ex) { log?.Invoke(L.F($"[{menuName}] Could not set menu focus. {ex.Message}")); }
                     }));
                 }
                 catch (InvalidOperationException) { /* The menu may have closed/disposed before posting. */ }

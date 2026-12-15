@@ -69,7 +69,7 @@ namespace YTPlayer.Forms
             this.qrTabPage.Padding = new System.Windows.Forms.Padding(3);
             this.qrTabPage.Size = new System.Drawing.Size(476, 529);
             this.qrTabPage.TabIndex = 0;
-            this.qrTabPage.Text = "二维码登录";
+            this.qrTabPage.Text = L.T("QR code");
             this.qrTabPage.UseVisualStyleBackColor = true;
             //
             // refreshQrButton
@@ -78,7 +78,7 @@ namespace YTPlayer.Forms
             this.refreshQrButton.Name = "refreshQrButton";
             this.refreshQrButton.Size = new System.Drawing.Size(142, 40);
             this.refreshQrButton.TabIndex = 2;
-            this.refreshQrButton.Text = "刷新二维码";
+            this.refreshQrButton.Text = L.T("Refresh QR code");
             this.refreshQrButton.UseVisualStyleBackColor = true;
             this.refreshQrButton.Click += new System.EventHandler(this.refreshQrButton_Click);
             //
@@ -89,7 +89,7 @@ namespace YTPlayer.Forms
             this.qrStatusLabel.Name = "qrStatusLabel";
             this.qrStatusLabel.Size = new System.Drawing.Size(436, 30);
             this.qrStatusLabel.TabIndex = 1;
-            this.qrStatusLabel.Text = "正在加载二维码...";
+            this.qrStatusLabel.Text = L.T("Loading QR code…");
             this.qrStatusLabel.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             //
             // qrPictureBox
@@ -111,7 +111,7 @@ namespace YTPlayer.Forms
             this.webTabPage.Padding = new System.Windows.Forms.Padding(3);
             this.webTabPage.Size = new System.Drawing.Size(476, 529);
             this.webTabPage.TabIndex = 2;
-            this.webTabPage.Text = "网页登录";
+            this.webTabPage.Text = L.T("Web sign-in");
             this.webTabPage.UseVisualStyleBackColor = true;
             //
             // webLoginView
@@ -144,7 +144,7 @@ namespace YTPlayer.Forms
             this.webReloadButton.Name = "webReloadButton";
             this.webReloadButton.Size = new System.Drawing.Size(90, 36);
             this.webReloadButton.TabIndex = 1;
-            this.webReloadButton.Text = "加载页面";
+            this.webReloadButton.Text = L.T("Load page");
             this.webReloadButton.UseVisualStyleBackColor = true;
             this.webReloadButton.Click += new System.EventHandler(this.webReloadButton_Click);
             //
@@ -156,7 +156,7 @@ namespace YTPlayer.Forms
             this.webStatusLabel.Name = "webStatusLabel";
             this.webStatusLabel.Size = new System.Drawing.Size(230, 24);
             this.webStatusLabel.TabIndex = 0;
-            this.webStatusLabel.Text = "点击“加载页面”以打开官方登录页";
+            this.webStatusLabel.Text = L.T("Select “Load page” to open the official sign-in page.");
             //
             // LoginForm
             //
@@ -165,7 +165,7 @@ namespace YTPlayer.Forms
             this.ClientSize = new System.Drawing.Size(1000, 650);
             this.Controls.Add(this.loginTabControl);
             this.Name = "LoginForm";
-            this.Text = "登录";
+            this.Text = L.T("Sign in");
             this.loginTabControl.ResumeLayout(false);
             this.qrTabPage.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)(this.qrPictureBox)).EndInit();

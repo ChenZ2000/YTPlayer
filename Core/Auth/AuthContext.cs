@@ -468,8 +468,9 @@ namespace YTPlayer.Core.Auth
                 // 清空 account.json 中的登录信息，但保留设备指纹
                 try
                 {
-                    _accountStore.Clear();  // 使用 Clear 方法，保留设备指纹
-                    _accountState = _accountStore.Load();  // 重新加载清空后的状态
+                    _accountState = _accountStore.Clear(_accountState)
+                        ? _accountStore.Load()
+                        : AccountStateStore.Track(new AccountState { IsLoggedIn = false });
                     System.Diagnostics.Debug.WriteLine("[AuthContext] 已清空 account.json 中的登录信息");
                 }
                 catch (Exception ex)
@@ -563,6 +564,7 @@ namespace YTPlayer.Core.Auth
                     }
                 }
 
+                AccountStateStore.InheritSnapshot(_accountState, state);
                 return state;
             }
         }

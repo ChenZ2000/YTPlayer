@@ -9,7 +9,7 @@ namespace YTPlayer.Core
     /// </summary>
     public sealed class PaidAlbumNotPurchasedException : Exception
     {
-        private const string DefaultMessage = "该歌曲属于付费数字专辑，未购买无法播放。";
+        private static string DefaultMessage => L.T("This song belongs to a paid digital album. Purchase the album to play it.");
 
         public PaidAlbumNotPurchasedException(IEnumerable<string>? songIds = null, string? message = null, Exception? innerException = null)
             : base(string.IsNullOrWhiteSpace(message) ? DefaultMessage : message, innerException)

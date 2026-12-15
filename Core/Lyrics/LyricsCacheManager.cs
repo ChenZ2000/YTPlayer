@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Threading;
 
 namespace YTPlayer.Core.Lyrics
 {
@@ -14,7 +13,6 @@ namespace YTPlayer.Core.Lyrics
         private LyricsData? _currentLyrics;
         private int _lastLineIndex = -1;
         private int _lastWordIndex = -1;
-        private TimeSpan _lastPosition = TimeSpan.Zero;
 
         /// <summary>
         /// 当前歌词数据
@@ -54,7 +52,6 @@ namespace YTPlayer.Core.Lyrics
                 _currentLyrics = lyricsData;
                 _lastLineIndex = -1;
                 _lastWordIndex = -1;
-                _lastPosition = TimeSpan.Zero;
             }
         }
 
@@ -68,7 +65,6 @@ namespace YTPlayer.Core.Lyrics
                 _currentLyrics = null;
                 _lastLineIndex = -1;
                 _lastWordIndex = -1;
-                _lastPosition = TimeSpan.Zero;
             }
         }
 
@@ -78,89 +74,43 @@ namespace YTPlayer.Core.Lyrics
         /// </summary>
         public EnhancedLyricLine? GetCurrentLine(TimeSpan position, out bool isNewLine)
         {
-            isNewLine = false;
-
             lock (_lock)
             {
-                if (_currentLyrics == null || _currentLyrics.IsEmpty)
-                {
-                    return null;
-                }
-
+                isNewLine = false;
+                if (_currentLyrics == null || _currentLyrics.IsEmpty) return null;
                 var lines = _currentLyrics.Lines;
 
-                // 快速路径：检查缓存的索引是否仍然有效
-                if (_lastLineIndex >= 0 && _lastLineIndex < lines.Count)
-                {
-                    var cachedLine = lines[_lastLineIndex];
-
-                    // 如果当前位置仍在缓存行的范围内
-                    if (position >= cachedLine.Time)
-                    {
-                        // 检查是否需要移动到下一行
-                        if (_lastLineIndex < lines.Count - 1)
-                        {
-                            var nextLine = lines[_lastLineIndex + 1];
-                            if (position < nextLine.Time)
-                            {
-                                // 仍在当前行
-                                _lastPosition = position;
-                                return cachedLine;
-                            }
-                            else
-                            {
-                                // 移动到下一行
-                                _lastLineIndex++;
-                                isNewLine = true;
-                                _lastPosition = position;
-                                _lastWordIndex = -1;  // 重置单词索引
-                                return lines[_lastLineIndex];
-                            }
-                        }
-                        else
-                        {
-                            // 已经是最后一行
-                            _lastPosition = position;
-                            return cachedLine;
-                        }
-                    }
-                    else if (position < cachedLine.Time && _lastLineIndex > 0)
-                    {
-                        // 向后查找（可能是 seek 操作）
-                        var prevLine = lines[_lastLineIndex - 1];
-                        if (position >= prevLine.Time)
-                        {
-                            _lastLineIndex--;
-                            isNewLine = true;
-                            _lastPosition = position;
-                            _lastWordIndex = -1;
-                            return prevLine;
-                        }
-                    }
-                }
-
-                // 慢速路径：二分查找
-                int index = BinarySearchLyricLine(lines, position);
-
-                if (index >= 0)
-                {
-                    isNewLine = (index != _lastLineIndex);
-                    _lastLineIndex = index;
-                    _lastPosition = position;
-
-                    if (isNewLine)
-                    {
-                        _lastWordIndex = -1;  // 重置单词索引
-                    }
-
+                // The cached row is valid only in its half-open time interval.
+                // A seek may cross any number of rows in either direction, or
+                // land on the last of several rows with the same timestamp.
+                int index = _lastLineIndex;
+                if (index >= 0 && index < lines.Count && position >= lines[index].Time &&
+                    (index + 1 == lines.Count || position < lines[index + 1].Time))
                     return lines[index];
-                }
 
-                return null;
+                index = BinarySearchLyricLine(lines, position);
+                isNewLine = index != _lastLineIndex;
+                _lastLineIndex = index;
+                _lastWordIndex = -1;
+                return index < 0 ? null : lines[index];
+            }
+        }
+
+        /// <summary>All lines crossed in normal playback. Never use this range to replay a seek.</summary>
+        internal List<EnhancedLyricLine> GetLinesBetween(TimeSpan after, TimeSpan through)
+        {
+            lock (_lock)
+            {
+                var lines = _currentLyrics?.Lines;
+                if (lines == null || lines.Count == 0 || through <= after) return new List<EnhancedLyricLine>();
+                int first = BinarySearchLyricLine(lines, after) + 1;
+                int last = BinarySearchLyricLine(lines, through);
+                return lines.GetRange(first, last - first + 1);
             }
         }
 
         /// <summary>
+
         /// 获取当前播放位置的逐字歌词
         /// </summary>
         public LyricWord? GetCurrentWord(TimeSpan position, EnhancedLyricLine? currentLine)

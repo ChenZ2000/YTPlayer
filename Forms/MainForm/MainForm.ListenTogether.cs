@@ -27,14 +27,14 @@ namespace YTPlayer
         private long _listenTogetherSeekVersion;
         private long _listenTogetherLocalControlVersion;
         private CancellationTokenSource? _listenTogetherApplyCancellation;
-        private string _listenTogetherStatus = "未加入一起听房间";
+        private string _listenTogetherStatus = L.T("Not in a Listen Together room");
 
         private void InitializeListenTogetherFeature()
         {
             if (fileMenuItem == null || _listenTogetherMenuItem != null) return;
             _listenTogetherMenuItem = new ToolStripMenuItem
             {
-                Text = "一起听(&T)", Name = "listenTogetherMenuItem",
+                Text = L.T("Listen &Together"), Name = "listenTogetherMenuItem",
                 ShortcutKeys = Keys.Control | Keys.Shift | Keys.T,
                 ShortcutKeyDisplayString = "Ctrl+Shift+T", ShowShortcutKeys = true
             };
@@ -87,9 +87,9 @@ namespace YTPlayer
             string stateText = GetPlaybackStatusText(state);
             var timeline = NormalizePlaybackTimelineForUi(_audioEngine.GetPosition(), _audioEngine.GetDuration());
             _listenTogetherDialog.SetPlaybackSummary(
-                $"当前歌曲：{song?.Name ?? "等待歌曲"} - {song?.Artist ?? ""}\r\n" +
-                $"播放状态：{stateText}；进度：{FormatTimeFromSeconds(timeline.Position)} / {FormatTimeFromSeconds(timeline.Duration)}\r\n" +
-                $"播放模式：{_config.PlaybackOrder}；队列：{_playbackQueue.CurrentQueue.Count} 首");
+                L.F($"Current song: {song?.Name ?? L.T("Waiting for a song")} - {song?.Artist ?? ""}\r\n") +
+                L.F($"Playback: {stateText}. Position: {FormatTimeFromSeconds(timeline.Position)} / {FormatTimeFromSeconds(timeline.Duration)}\r\n") +
+                L.F($"Playback order: {PlaybackOrderDisplayName(_config.PlaybackOrder)}. Songs in queue: {_playbackQueue.CurrentQueue.Count}"));
         }
 
         private void NotifyListenTogetherLocalControl()
@@ -122,11 +122,11 @@ namespace YTPlayer
             var token = _listenTogetherCancellation.Token;
             try
             {
-                SetListenTogetherStatus(inviteText == null ? "正在创建一起听房间…" : "正在解析一起听邀请链接…", true);
+                SetListenTogetherStatus(inviteText == null ? L.T("Creating a Listen Together room…") : L.T("Checking the Listen Together invite link…"), true);
                 var invitation = inviteText == null ? null : await ListenTogetherInvitation.ResolveAsync(inviteText, token);
                 _listenTogetherSession = new ListenTogetherSession(_apiClient.CreateListenTogetherApi(),
                     GetCurrentUserId().ToString(CultureInfo.InvariantCulture));
-                SetListenTogetherStatus(invitation == null ? "正在创建一起听房间…" : "正在加入一起听房间…", true);
+                SetListenTogetherStatus(invitation == null ? L.T("Creating a Listen Together room…") : L.T("Joining the room…"), true);
                 await _listenTogetherSession.StartAsync(invitation, CaptureListenTogetherState, ApplyOfficialListenTogetherStateAsync, token);
                 token.ThrowIfCancellationRequested();
                 // ORDER_LOOP is the room's sequential mode; the local stop-at-end mode
@@ -145,7 +145,7 @@ namespace YTPlayer
             catch (Exception ex)
             {
                 bool cancelled = token.IsCancellationRequested;
-                string message = cancelled ? "一起听操作已取消。" : "一起听连接失败：" + ex.Message;
+                string message = cancelled ? L.T("Listen Together canceled.") : L.F($"Could not connect to Listen Together. {ex.Message}");
                 if (_listenTogetherSession?.IsActive == true)
                 {
                     try
@@ -153,7 +153,7 @@ namespace YTPlayer
                         using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                         await _listenTogetherSession.LeaveAsync(cleanup.Token);
                     }
-                    catch { message += " 房间退出未确认，请在网易云客户端检查。"; }
+                    catch { message += L.T(" Leaving the room has not been confirmed. Check the NetEase Cloud Music app."); }
                 }
                 if (_listenTogetherSession?.IsActive != true) _listenTogetherSession = null;
                 _listenTogetherCancellation.Cancel();
@@ -161,7 +161,7 @@ namespace YTPlayer
                 _listenTogetherCancellation = null;
                 SetListenTogetherStatus(message, cancelled || _listenTogetherClosing);
                 if (!cancelled && !_listenTogetherClosing)
-                    MessageBox.Show(this, message, "一起听", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(this, message, L.T("Listen Together"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
@@ -173,17 +173,17 @@ namespace YTPlayer
 
         private async Task RunListenTogetherLoopAsync(ListenTogetherSession session, CancellationToken token)
         {
-            int failures = 0;
+            var health = new ListenTogetherSyncHealth();
             while (!token.IsCancellationRequested)
             {
+                Exception? issue = null;
                 try
                 {
-                    await Task.Delay(Math.Min(15000, 2000 * (1 + failures)), token);
+                    await Task.Delay(health.NextDelayMs, token);
                     if (GetCurrentUserId().ToString(CultureInfo.InvariantCulture) != session.UserId)
-                        throw new ListenTogetherApiException(301, "账号已退出或切换，一起听同步已停止");
+                        throw new ListenTogetherApiException(301, L.T("Listen Together sync stopped because you signed out or switched accounts."));
                     await session.TickAsync(CaptureListenTogetherState, ApplyOfficialListenTogetherStateAsync, token);
-                    failures = 0;
-                    SetListenTogetherStatus(session.StatusText);
+                    token.ThrowIfCancellationRequested();
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
                 catch (Exception ex)
@@ -196,9 +196,14 @@ namespace YTPlayer
                         SetListenTogetherStatus(ex.Message, true);
                         break;
                     }
-                    failures = Math.Min(failures + 1, 6);
-                    SetListenTogetherStatus("一起听同步暂时失败，将自动重试：" + ex.Message, failures == 1);
+                    issue = ex;
                 }
+
+                if (token.IsCancellationRequested || !ReferenceEquals(_listenTogetherSession, session)) break;
+                string? warning = health.Observe(Environment.TickCount64, CaptureListenTogetherState().Playback, issue);
+                if (warning != null) SetListenTogetherStatus(warning, announce: true);
+                else if (!health.WarningActive && issue == null) SetListenTogetherStatus(session.StatusText);
+                else RefreshListenTogetherPlaybackDisplay();
             }
         }
 
@@ -218,12 +223,12 @@ namespace YTPlayer
                     await _listenTogetherSession.LeaveAsync(timeout.Token);
                 }
                 _listenTogetherSession = null;
-                SetListenTogetherStatus("已退出一起听房间。", true);
+                SetListenTogetherStatus(L.T("You left the Listen Together room."), true);
             }
             catch (Exception ex)
             {
                 // Retain the Exit button so a failed end request can be retried.
-                SetListenTogetherStatus("本地同步已停止，一起听房间退出未确认，请重试退出：" + ex.Message, true);
+                SetListenTogetherStatus(L.F($"Local sync stopped. Could not confirm that you left the room. Try leaving again. {ex.Message}"), true);
             }
             finally
             {
@@ -241,9 +246,9 @@ namespace YTPlayer
             try
             {
                 Clipboard.SetText(_listenTogetherSession.InviteUrl(_audioEngine?.CurrentSong?.Id ?? ""));
-                SetListenTogetherStatus("已复制一起听邀请链接。", true);
+                SetListenTogetherStatus(L.T("Listen Together invite link copied."), true);
             }
-            catch (Exception ex) { SetListenTogetherStatus("复制邀请链接失败：" + ex.Message, true); }
+            catch (Exception ex) { SetListenTogetherStatus(L.F($"Could not copy the invite link. {ex.Message}"), true); }
         }
 
         private ListenTogetherLocalState CaptureListenTogetherState()
@@ -303,7 +308,7 @@ namespace YTPlayer
                 var known = _playbackQueue.CurrentQueue.GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.First());
                 if (_audioEngine.CurrentSong is SongInfo current) known[current.Id] = current;
                 var songs = update.Queue.Select(id => known.TryGetValue(id, out var song) ? song :
-                    new SongInfo { Id = id, Name = "一起听歌曲", ViewSource = ListenTogetherViewSource }).ToList();
+                    new SongInfo { Id = id, Name = L.T("Listen Together song"), ViewSource = ListenTogetherViewSource }).ToList();
                 int anchor = songs.FindIndex(s => s.Id == targetId);
                 _playbackQueue.TrySyncQueueWithView(songs, ListenTogetherViewSource, Math.Max(0, anchor));
             }
@@ -335,27 +340,31 @@ namespace YTPlayer
             var song = _audioEngine.CurrentSong;
             var state = _audioEngine.GetPlaybackState();
             var timeline = NormalizePlaybackTimelineForUi(_audioEngine.GetPosition(), _audioEngine.GetDuration());
-            _positionCoordinator?.OnPositionSynchronized(song?.Id, timeline.Position);
             if (timelineChanged)
             {
-                CancelPendingLyricSpeech(resetSuppression: false);
-                BeginLyricSeekSuppression(timeline.Position);
-                _lastLyricPlaybackPosition = TimeSpan.FromSeconds(timeline.Position);
+                _positionCoordinator?.OnPositionSynchronized(song?.Id, timeline.Position);
+                _lyricSeekVersion = 0;
+                _lyricSeekTarget = _keyboardScrubTarget = null;
+                CancelPendingLyricSpeech();
             }
+
             lock (_stateCacheLock)
             {
+                Interlocked.Increment(ref _timelineRevision);
                 _cachedPosition = timeline.Position;
                 _cachedDuration = timeline.Duration;
                 _cachedPlaybackState = state;
             }
             UpdateUIForPlaybackState(state);
-            currentSongLabel.Text = song == null ? "未播放" : (song.IsTrial ? song.Name + "(试听版)" : song.Name) + " - " + song.Artist;
+            currentSongLabel.Text = song == null ? L.T("Nothing playing") : (song.IsTrial ? L.F($"{song.Name} (preview)") : song.Name) + " - " + song.Artist;
             UpdatePlayButtonDescription(song);
             UpdateTrayIconTooltip(song);
-            UpdateProgressTrackBarDisplay(timeline.Position, timeline.Duration, announceWhenFocused: true);
-            _lyricsDisplayManager?.UpdatePosition(TimeSpan.FromSeconds(timeline.Position));
-            if (_currentLyrics != null)
-                lyricsLabel.Text = LyricsManager.GetCurrentLyric(_currentLyrics, TimeSpan.FromSeconds(timeline.Position))?.Text ?? "";
+            if (!_isUserDragging && !_lyricSeekTarget.HasValue && !_keyboardScrubTarget.HasValue)
+            {
+                UpdateProgressTrackBarDisplay(timeline.Position, timeline.Duration, announceWhenFocused: true);
+                UpdateLyricsAt(timeline.Position, force: timelineChanged);
+            }
+
             RefreshListenTogetherPlaybackDisplay();
         }
 
@@ -371,7 +380,7 @@ namespace YTPlayer
             public async Task LoadAsync(string songId, CancellationToken token)
             {
                 var detail = (await _owner._apiClient.GetSongDetailAsync(new[] { songId }, token)).FirstOrDefault()
-                    ?? throw new InvalidOperationException("无法获取房间正在播放的歌曲。");
+                    ?? throw new InvalidOperationException(L.T("Could not retrieve the song playing in the room."));
                 _ensureCurrent();
                 detail.ViewSource = ListenTogetherViewSource;
                 await _owner.PlaySongDirectWithCancellation(detail, parentToken: token);

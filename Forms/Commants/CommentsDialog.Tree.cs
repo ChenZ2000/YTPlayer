@@ -1280,15 +1280,15 @@ namespace YTPlayer.Forms
         {
             if (tag.LoadFailed)
             {
-                return "加载失败，按 Enter 重试";
+                return L.T("Could not load. Press Enter to try again.");
             }
 
             if (tag.IsLoading)
             {
-                return "正在加载...";
+                return L.T("Loading…");
             }
 
-            return "加载更多...";
+            return L.T("Load more…");
         }
 
         private void UpdateLoadMoreNodeText(TreeNode node, CommentNodeTag tag)
@@ -1301,11 +1301,11 @@ namespace YTPlayer.Forms
         {
             if (tag.IsTopLevel && tag.IsPlaceholder)
             {
-                return tag.LoadFailed ? "加载失败，按 Enter 重试" : "正在加载...";
+                return tag.LoadFailed ? L.T("Could not load. Press Enter to try again.") : L.T("Loading…");
             }
 
-            string prefix = includeSequence ? $"{sequenceNumber} 楼 " : string.Empty;
-            string body = tag.LoadFailed ? "加载失败，按 Enter 重试" : "加载中...";
+            string prefix = includeSequence ? L.F($"Comment {sequenceNumber}. ") : string.Empty;
+            string body = tag.LoadFailed ? L.T("Could not load. Press Enter to try again.") : L.T("Loading…", "playback");
             return $"{prefix}{body}".Trim();
         }
 
@@ -1699,21 +1699,21 @@ namespace YTPlayer.Forms
             }
             else
             {
-                prefix = isTopLevel ? $"{sequenceNumber}. " : $"{sequenceNumber} 楼 ";
+                prefix = isTopLevel ? $"{sequenceNumber}. " : L.F($"Comment {sequenceNumber}. ");
             }
-            string userName = string.IsNullOrWhiteSpace(comment.UserName) ? "用户" : comment.UserName;
+            string userName = string.IsNullOrWhiteSpace(comment.UserName) ? L.T("User") : comment.UserName;
             string replyTarget = string.IsNullOrWhiteSpace(comment.BeRepliedUserName)
                 ? string.Empty
-                : $" 回复 {comment.BeRepliedUserName}";
+                : L.F($" Reply to {comment.BeRepliedUserName}");
             string content = comment.Content ?? string.Empty;
             string timeText = comment.Time != default
                 ? comment.Time.ToString("yyyy-MM-dd HH:mm")
                 : string.Empty;
             string replyCountText = isTopLevel && comment.ReplyCount > 0
-                ? $"  回复: {comment.ReplyCount}"
+                ? L.F($"  Reply: {comment.ReplyCount}")
                 : string.Empty;
 
-            return $"{prefix}{userName}{replyTarget}{content}{replyCountText}  时间: {timeText}".Trim();
+            return L.F($"{prefix}{userName}{replyTarget}{content}{replyCountText}  Time: {timeText}").Trim();
         }
 
         private List<CommentInfo> DeduplicateComments(IReadOnlyList<CommentInfo> comments)

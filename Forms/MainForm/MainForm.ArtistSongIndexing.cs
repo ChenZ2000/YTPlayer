@@ -268,7 +268,7 @@ public partial class MainForm
 				{
 					SafeInvoke(delegate
 					{
-						UpdateStatusBar($"正在整理 {artistName} 的歌曲... {cache.AlbumCursor}/{totalAlbums}");
+						UpdateStatusBar(L.F($"Collecting songs by {artistName}… {cache.AlbumCursor}/{totalAlbums}"));
 					});
 				}
 				var fetchTasks = batchAlbums

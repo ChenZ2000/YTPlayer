@@ -35,15 +35,15 @@ public partial class MainForm
 		bool flag2 = albumCount > 0;
 		if (flag && flag2)
 		{
-			return $"歌曲 {musicCount} / 专辑 {albumCount}";
+			return L.F($"Songs: {musicCount} / Albums: {albumCount}");
 		}
 		if (flag)
 		{
-			return $"歌曲 {musicCount}";
+			return L.F($"Song {musicCount}");
 		}
 		if (flag2)
 		{
-			return $"专辑 {albumCount}";
+			return L.F($"Album {albumCount}");
 		}
 		return string.Empty;
 	}
@@ -68,7 +68,6 @@ public partial class MainForm
 	private void DisplayArtists(List<ArtistInfo> artists, bool showPagination = false, bool hasNextPage = false, int startIndex = 1, bool preserveSelection = false, string? viewSource = null, string? accessibleName = null, bool announceHeader = true, bool suppressFocus = false, bool allowSelection = true)
 	{
 		MarkListViewLayoutDataChanged();
-		_listLoadingPlaceholderActive = false;
 		CancellationToken currentViewContentToken = GetCurrentViewContentToken();
 		if (ShouldAbortViewRender(currentViewContentToken, "DisplayArtists"))
 		{
@@ -98,7 +97,7 @@ public partial class MainForm
 				return;
 			}
 			ConfigureListViewForArtists();
-			ShowListRetryPlaceholderCore(viewSource, accessibleName, "歌手列表", announceHeader, suppressFocus: IsSearchViewSource(viewSource));
+			ShowListRetryPlaceholderCore(viewSource, accessibleName, L.T("Artists"), announceHeader, suppressFocus: IsSearchViewSource(viewSource));
 			return;
 		}
 		resultListView.BeginUpdate();
@@ -136,7 +135,7 @@ public partial class MainForm
 						{
 							string.Empty,
 							FormatIndex(num2),
-							item.Name ?? "未知",
+							item.Name ?? L.T("Unknown"),
 							text,
 							text2 ?? string.Empty,
 							string.Empty
@@ -155,42 +154,42 @@ public partial class MainForm
 						ListViewItem listViewItem = resultListView.Items.Add(new ListViewItem(new string[6]
 						{
 							string.Empty,
-							"上一页",
+							L.T("Previous page"),
 							string.Empty,
 							string.Empty,
 							string.Empty,
 							string.Empty
 						}));
 						listViewItem.Tag = -2;
-						SetListViewItemPrimaryText(listViewItem, "上一页");
+						SetListViewItemPrimaryText(listViewItem, L.T("Previous page"));
 					}
 					if (hasNextPage)
 					{
 						ListViewItem listViewItem2 = resultListView.Items.Add(new ListViewItem(new string[6]
 						{
 							string.Empty,
-							"下一页",
+							L.T("Next page"),
 							string.Empty,
 							string.Empty,
 							string.Empty,
 							string.Empty
 						}));
 						listViewItem2.Tag = -3;
-						SetListViewItemPrimaryText(listViewItem2, "下一页");
+						SetListViewItemPrimaryText(listViewItem2, L.T("Next page"));
 					}
 					if (startIndex > 1 || hasNextPage)
 					{
 						ListViewItem listViewItem3 = resultListView.Items.Add(new ListViewItem(new string[6]
 						{
 							string.Empty,
-							"跳转",
+							L.T("Go to page"),
 							string.Empty,
 							string.Empty,
 							string.Empty,
 							string.Empty
 						}));
 						listViewItem3.Tag = -4;
-						SetListViewItemPrimaryText(listViewItem3, "跳转");
+						SetListViewItemPrimaryText(listViewItem3, L.T("Go to page"));
 					}
 				}
 			}
@@ -204,7 +203,7 @@ public partial class MainForm
 			}
 			ConfigureListViewForArtists();
 			ScheduleArtistStatsRefresh(_currentArtists);
-			ApplyListViewContext(viewSource, accessibleName, "歌手列表", announceHeader);
+			ApplyListViewContext(viewSource, accessibleName, L.T("Artists"), announceHeader);
 			int fallbackIndex = ((num >= 0) ? Math.Min(num, resultListView.Items.Count - 1) : 0);
 			ApplyStandardListViewSelection(fallbackIndex, allowSelection, suppressFocus);
 		}
@@ -281,10 +280,11 @@ public partial class MainForm
 				return;
 			}
 			ConfigureListViewForArtists();
-			ShowListRetryPlaceholderCore(_currentViewSource, resultListView?.AccessibleName, "歌手列表", announceHeader: true, suppressFocus: IsSearchViewSource(_currentViewSource));
+			ShowListRetryPlaceholderCore(_currentViewSource, resultListView?.AccessibleName, L.T("Artists"), announceHeader: true, suppressFocus: IsSearchViewSource(_currentViewSource));
 			return;
 		}
-		resultListView.BeginUpdate();
+		var focusedBefore = CaptureFocusedResult();
+	resultListView.BeginUpdate();
 		checked
 		{
 			try
@@ -311,7 +311,7 @@ public partial class MainForm
 					string text = BuildArtistStatsLabel(artistInfo.MusicCount, artistInfo.AlbumCount);
 					string text2 = ResolveArtistIntroText(artistInfo);
 					listViewItem.SubItems[1].Text = FormatIndex(startIndex + i);
-					listViewItem.SubItems[2].Text = artistInfo.Name ?? "未知";
+					listViewItem.SubItems[2].Text = artistInfo.Name ?? L.T("Unknown");
 					listViewItem.SubItems[3].Text = text;
 					listViewItem.SubItems[4].Text = text2 ?? string.Empty;
 					listViewItem.SubItems[5].Text = string.Empty;
@@ -338,7 +338,7 @@ public partial class MainForm
 					{
 						string.Empty,
 						FormatIndex(startIndex + j),
-						artistInfo2.Name ?? "未知",
+						artistInfo2.Name ?? L.T("Unknown"),
 						text3,
 						text4 ?? string.Empty,
 						string.Empty
@@ -360,7 +360,7 @@ public partial class MainForm
 						ListViewItem value2 = new ListViewItem(new string[6]
 						{
 							string.Empty,
-							"上一页",
+							L.T("Previous page"),
 							string.Empty,
 							string.Empty,
 							string.Empty,
@@ -369,7 +369,7 @@ public partial class MainForm
 						{
 							Tag = -2
 						};
-						SetListViewItemPrimaryText(value2, "上一页");
+						SetListViewItemPrimaryText(value2, L.T("Previous page"));
 						resultListView.Items.Add(value2);
 					}
 				if (hasNextPage)
@@ -377,7 +377,7 @@ public partial class MainForm
 					ListViewItem value3 = new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"下一页",
+						L.T("Next page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
@@ -386,7 +386,7 @@ public partial class MainForm
 					{
 						Tag = -3
 					};
-					SetListViewItemPrimaryText(value3, "下一页");
+					SetListViewItemPrimaryText(value3, L.T("Next page"));
 					resultListView.Items.Add(value3);
 				}
 				if (hasPreviousPage || hasNextPage)
@@ -394,7 +394,7 @@ public partial class MainForm
 					ListViewItem value4 = new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"跳转",
+						L.T("Go to page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
@@ -403,7 +403,7 @@ public partial class MainForm
 					{
 						Tag = -4
 					};
-					SetListViewItemPrimaryText(value4, "跳转");
+					SetListViewItemPrimaryText(value4, L.T("Go to page"));
 					resultListView.Items.Add(value4);
 				}
 			}
@@ -423,7 +423,7 @@ public partial class MainForm
 		fallbackIndex = ResolvePendingListFocusIndex(fallbackIndex);
 		EnsureListSelectionWithoutFocus(fallbackIndex);
 	}
-	TryAnnounceLoadingPlaceholderReplacement();
+	FinishFocusedResultUpdate(focusedBefore);
 }
 
 	private async Task OpenArtistAsync(ArtistInfo artist, bool skipSave = false)
@@ -440,9 +440,9 @@ public partial class MainForm
 			}
 			_artistSongSortState.SetOption(ArtistSongSortOption.Hot);
 			_artistAlbumSortState.SetOption(ArtistAlbumSortOption.Latest);
-			string displayName = (string.IsNullOrWhiteSpace(artist.Name) ? $"歌手 {artist.Id}" : artist.Name);
+			string displayName = (string.IsNullOrWhiteSpace(artist.Name) ? L.F($"Artist {artist.Id}") : artist.Name);
 			string viewSource = $"artist_entries:{artist.Id}";
-			ViewLoadRequest request = new ViewLoadRequest(viewSource, displayName, "正在加载歌手：" + displayName + "...", !skipSave);
+			ViewLoadRequest request = new ViewLoadRequest(viewSource, displayName, L.F($"Loading artist: {displayName}…"), !skipSave);
 			ViewLoadResult<ArtistEntryViewData?> loadResult = await RunViewLoadAsync(request, async delegate(CancellationToken token)
 			{
 				_currentArtist = artist;
@@ -460,15 +460,15 @@ public partial class MainForm
 					ApplyArtistDetailToArtist(artist, _currentArtistDetail);
 				}
 				List<ListItemInfo> items = BuildArtistEntryItems(artist, _currentArtistDetail);
-				string statusText = "已打开歌手：" + displayName;
+				string statusText = L.F($"Opened artist: {displayName}");
 				return new ArtistEntryViewData(artist, _currentArtistDetail, items, statusText);
-			}, "加载歌手已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Canceled loading artist details")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				ArtistEntryViewData data = loadResult.Value;
 				if (data == null)
 				{
-					UpdateStatusBar("加载歌手失败");
+					UpdateStatusBar(L.T("Could not load artist"));
 					return;
 				}
 				_currentArtist = data.Artist;
@@ -483,8 +483,8 @@ public partial class MainForm
 		catch (Exception ex)
 		{
 			Debug.WriteLine($"[Artist] 打开歌手失败: {ex}");
-			MessageBox.Show("加载歌手信息失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("加载歌手失败");
+			MessageBox.Show(L.F($"Could not load artist details. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not load artist"));
 		}
 	}
 
@@ -517,28 +517,28 @@ public partial class MainForm
 		{
 			Type = ListItemType.Category,
 			CategoryId = $"artist_top_{artist.Id}",
-			CategoryName = "热门",
-			CategoryDescription = "网易云热门 50 首",
+			CategoryName = L.T("Popular"),
+			CategoryDescription = L.T("Top 50 on NetEase Cloud Music"),
 			ItemCount = Math.Min(50, (artistInfo.MusicCount > 0) ? artistInfo.MusicCount : 50),
-			ItemUnit = "首"
+			ItemUnit = L.T("songs")
 		});
 		list.Add(new ListItemInfo
 		{
 			Type = ListItemType.Category,
 			CategoryId = $"artist_songs_{artist.Id}",
-			CategoryName = "全部单曲",
-			CategoryDescription = "按热度/发布时间排序",
+			CategoryName = L.T("All songs"),
+			CategoryDescription = L.T("Sort by popularity or release date"),
 			ItemCount = artistInfo.MusicCount,
-			ItemUnit = "首"
+			ItemUnit = L.T("songs")
 		});
 		list.Add(new ListItemInfo
 		{
 			Type = ListItemType.Category,
 			CategoryId = $"artist_albums_{artist.Id}",
-			CategoryName = "全部专辑",
-			CategoryDescription = "按发布时间排序",
+			CategoryName = L.T("All albums"),
+			CategoryDescription = L.T("Sort by release date"),
 			ItemCount = artistInfo.AlbumCount,
-			ItemUnit = "张"
+			ItemUnit = L.T("albums")
 		});
 		return list;
 	}
@@ -547,7 +547,7 @@ public partial class MainForm
 	{
 		if (artistId <= 0)
 		{
-			return "歌手";
+			return L.T("Artist");
 		}
 		if (_currentArtist != null && _currentArtist.Id == artistId && !string.IsNullOrWhiteSpace(_currentArtist.Name))
 		{
@@ -572,7 +572,7 @@ public partial class MainForm
 						PicUrl = detail.PicUrl
 					};
 				}
-				return string.IsNullOrWhiteSpace(detail.Name) ? $"歌手 {artistId}" : detail.Name;
+				return string.IsNullOrWhiteSpace(detail.Name) ? L.F($"Artist {artistId}") : detail.Name;
 			}
 		}
 		catch (Exception ex)
@@ -580,7 +580,7 @@ public partial class MainForm
 			Exception arg = ex;
 			Debug.WriteLine($"[Artist] 获取歌手信息失败: {arg}");
 		}
-		return $"歌手 {artistId}";
+		return L.F($"Artist {artistId}");
 	}
 
 	private async Task LoadArtistTopSongsAsync(long artistId, bool skipSave = false)
@@ -592,18 +592,18 @@ public partial class MainForm
 			{
 				SaveNavigationState();
 			}
-			ViewLoadRequest request = new ViewLoadRequest($"artist_songs_top:{artistId}", artistName + " 热门 50 首", "正在加载 " + artistName + " 的热门歌曲...", !skipSave);
+			ViewLoadRequest request = new ViewLoadRequest($"artist_songs_top:{artistId}", L.F($"Top 50 by {artistName}"), L.F($"Loading popular songs by {artistName}…"), !skipSave);
 			ViewLoadResult<ArtistSongsViewData?> loadResult = await RunViewLoadAsync(request, async delegate(CancellationToken token)
 			{
 				List<SongInfo> songs = await _apiClient.GetArtistTopSongsAsync(artistId).ConfigureAwait(continueOnCapturedContext: false);
 				token.ThrowIfCancellationRequested();
 				List<SongInfo> normalized = songs ?? new List<SongInfo>();
-				string statusText = ((normalized.Count == 0) ? (artistName + " 暂无热门歌曲") : $"已加载 {artistName} 热门 {normalized.Count} 首");
+				string statusText = ((normalized.Count == 0) ? (L.F($"No popular songs by {artistName}")) : L.F($"Top songs by {artistName}: {normalized.Count} loaded"));
 				return new ArtistSongsViewData(normalized, hasMore: false, 0, normalized.Count, statusText);
-			}, "加载歌手热门歌曲已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Canceled loading this artist’s popular songs")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
-				ArtistSongsViewData data = loadResult.Value ?? new ArtistSongsViewData(new List<SongInfo>(), hasMore: false, 0, 0, artistName + " 暂无热门歌曲");
+				ArtistSongsViewData data = loadResult.Value ?? new ArtistSongsViewData(new List<SongInfo>(), hasMore: false, 0, 0, L.F($"No popular songs by {artistName}"));
 				_currentArtistSongsOffset = 0;
 				_currentArtistSongsHasMore = false;
 				DisplaySongs(data.Songs, showPagination: false, hasNextPage: false, 1, preserveSelection: false, request.ViewSource, request.AccessibleName, skipAvailabilityCheck: true, announceHeader: true, suppressFocus: true);
@@ -616,8 +616,8 @@ public partial class MainForm
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
 			Debug.WriteLine($"[Artist] 加载热门歌曲失败: {ex3}");
-			MessageBox.Show("加载热门歌曲失败：" + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("加载热门歌曲失败");
+			MessageBox.Show(L.F($"Could not load popular songs. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not load popular songs"));
 		}
 	}
 
@@ -626,15 +626,15 @@ public partial class MainForm
 		string paginationKey = BuildArtistSongsPaginationKey(artistId, orderToken);
 		offset = 0;
 		string viewSource = $"artist_songs:{artistId}:order{orderToken}:offset0";
-		string accessibleName = artistName + " 的歌曲";
-		ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, "正在加载 " + artistName + " 的歌曲...", !skipSave);
+		string accessibleName = L.F($"Songs by {artistName}");
+		ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, L.F($"Loading songs by {artistName}…"), !skipSave);
 		ViewLoadResult<ArtistSongsViewData?> loadResult = await RunViewLoadAsync(request, async delegate(CancellationToken token)
 		{
 			(List<SongInfo> Songs, bool HasMore, int TotalCount) result = await FetchWithRetryUntilCancel((CancellationToken ct) => _apiClient.GetArtistSongsAsync(artistId, ArtistSongsPageSize, 0, orderToken, ct), $"artist_songs:{artistId}:{orderToken}:offset0", token, delegate(int attempt, Exception _)
 			{
 				SafeInvoke(delegate
 				{
-					UpdateStatusBar($"加载歌手歌曲失败，正在重试（第 {attempt} 次）...");
+					UpdateStatusBar(L.F($"Could not load songs by this artist. Retrying (attempt {attempt})…"));
 				});
 			}).ConfigureAwait(continueOnCapturedContext: false);
 			List<SongInfo> songs = result.Songs ?? new List<SongInfo>();
@@ -651,10 +651,10 @@ public partial class MainForm
 			bool hasMore = result.HasMore || (resolvedTotal > songs.Count);
 			string statusText = BuildArtistSongsAutoStatus(artistName, songs.Count, resolvedTotal, hasMore);
 			return new ArtistSongsViewData(songs, hasMore, offset, resolvedTotal, statusText);
-		}, "加载歌手歌曲已取消").ConfigureAwait(continueOnCapturedContext: true);
+		}, L.T("Canceled loading this artist’s songs")).ConfigureAwait(continueOnCapturedContext: true);
 		if (!loadResult.IsCanceled)
 		{
-			ArtistSongsViewData data = loadResult.Value ?? new ArtistSongsViewData(new List<SongInfo>(), hasMore: false, offset, 0, artistName + " 暂无歌曲");
+			ArtistSongsViewData data = loadResult.Value ?? new ArtistSongsViewData(new List<SongInfo>(), hasMore: false, offset, 0, L.F($"No songs in {artistName}"));
 			_currentArtistSongsOffset = 0;
 			_currentArtistSongsHasMore = false;
 			_currentArtistSongsTotalCount = Math.Max(data.TotalCount, data.Offset + (data.Songs?.Count ?? 0));
@@ -674,8 +674,8 @@ public partial class MainForm
 		string paginationKey = BuildArtistSongsPaginationKey(artistId, orderToken);
 		offset = 0;
 		string viewSource = $"artist_songs:{artistId}:order{orderToken}:offset0";
-		string accessibleName = artistName + " 的歌曲";
-		ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, "正在加载 " + artistName + " 的歌曲...", !skipSave);
+		string accessibleName = L.F($"Songs by {artistName}");
+		ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, L.F($"Loading songs by {artistName}…"), !skipSave);
 		ViewLoadResult<ArtistSongsViewData?> loadResult = await RunViewLoadAsync(request, async delegate(CancellationToken token)
 		{
 			int requiredCount = ArtistSongsPageSize;
@@ -693,10 +693,10 @@ public partial class MainForm
 			bool hasMore = !cache.IsComplete || (resolvedTotal > songs.Count);
 			string statusText = BuildArtistSongsAutoStatus(artistName, songs.Count, resolvedTotal, hasMore);
 			return new ArtistSongsViewData(songs, hasMore, offset, resolvedTotal, statusText);
-		}, "加载歌手歌曲已取消").ConfigureAwait(continueOnCapturedContext: true);
+		}, L.T("Canceled loading this artist’s songs")).ConfigureAwait(continueOnCapturedContext: true);
 		if (!loadResult.IsCanceled)
 		{
-			ArtistSongsViewData data = loadResult.Value ?? new ArtistSongsViewData(new List<SongInfo>(), hasMore: false, offset, 0, artistName + " 暂无歌曲");
+			ArtistSongsViewData data = loadResult.Value ?? new ArtistSongsViewData(new List<SongInfo>(), hasMore: false, offset, 0, L.F($"No songs in {artistName}"));
 			_currentArtistSongsOffset = 0;
 			_currentArtistSongsHasMore = false;
 			_currentArtistSongsTotalCount = Math.Max(data.TotalCount, data.Offset + (data.Songs?.Count ?? 0));
@@ -736,7 +736,7 @@ public partial class MainForm
 					{
 						SafeInvoke(delegate
 						{
-							UpdateStatusBar($"加载歌手歌曲失败，正在重试（第 {attempt} 次）...");
+							UpdateStatusBar(L.F($"Could not load songs by this artist. Retrying (attempt {attempt})…"));
 						});
 					}).ConfigureAwait(continueOnCapturedContext: false);
 					List<SongInfo> pageSongs = result.Songs ?? new List<SongInfo>();
@@ -834,17 +834,17 @@ public partial class MainForm
 		int safeTotal = Math.Max(0, totalCount);
 		if (safeLoaded <= 0)
 		{
-			return artistName + " 暂无歌曲";
+			return L.F($"No songs in {artistName}");
 		}
 		if (hasMore)
 		{
 			if (safeTotal > safeLoaded)
 			{
-				return $"已加载 {artistName} 的歌曲 {safeLoaded} / {safeTotal} 首，正在自动加载更多";
+				return L.F($"Songs by {artistName}: {safeLoaded} of {safeTotal} loaded. Loading more…");
 			}
-			return $"已加载 {artistName} 的歌曲 {safeLoaded} 首，正在自动加载更多";
+			return L.F($"Songs by {artistName}: {safeLoaded} loaded. Loading more…");
 		}
-		return $"加载完成，共 {safeLoaded} 首歌曲";
+		return L.F($"Songs loaded: {safeLoaded}");
 	}
 
 	private async Task LoadArtistSongsAsync(long artistId, int offset = 0, bool skipSave = false, ArtistSongSortOption? orderOverride = null)
@@ -877,20 +877,20 @@ public partial class MainForm
 				Exception ex2 = ex;
 				Exception ex3 = ex2;
 				string orderToken = MapArtistSongsOrder(_artistSongSortState.CurrentOption);
-				string fallbackName = _currentArtist?.Name ?? $"歌手 {artistId}";
-				string accessibleName = fallbackName + " 的歌曲";
+				string fallbackName = _currentArtist?.Name ?? L.F($"Artist {artistId}");
+				string accessibleName = L.F($"Songs by {fallbackName}");
 				string viewSource = $"artist_songs:{artistId}:order{orderToken}:offset{offset}";
 				if (IsPaginationOffsetError(ex3))
 				{
 					int maxPage = (_currentArtistSongsTotalCount > 0) ? CalculateMaxPage(_currentArtistSongsTotalCount, ArtistSongsPageSize, 1) : 0;
-					string hint = maxPage > 0 ? $"页码过大，最大可到第 {maxPage} 页" : "页码过大";
-					UpdateStatusBar($"{hint}，请重新跳转");
-					ShowListErrorRow(viewSource, accessibleName, $"加载失败：{hint}，请重新跳转。按回车重新跳转。");
+					string hint = maxPage > 0 ? L.F($"Page number too high. The last page is {maxPage}.") : L.T("Page number too high");
+					UpdateStatusBar(L.F($"{hint}. Enter the page number again."));
+					ShowListErrorRow(viewSource, accessibleName, L.F($"Could not load the page. {hint}. Press Enter to try another page."));
 					return;
 				}
 				Debug.WriteLine($"[Artist] 加载歌曲失败: {ex3}");
-				MessageBox.Show("加载歌手的歌曲失败：" + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("加载歌手的歌曲失败");
+				MessageBox.Show(L.F($"Could not load songs by this artist. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not load songs by this artist"));
 			}
 		}
 	}
@@ -917,12 +917,12 @@ public partial class MainForm
 				if (offsetClamped)
 				{
 					int page = (normalizedOffset / ArtistAlbumsPageSize) + 1;
-					UpdateStatusBar($"页码过大，已跳到第 {page} 页");
+					UpdateStatusBar(L.F($"Page number too high. Moved to page {page}."));
 				}
 				offset = 0;
 				string viewSource = string.Format("artist_albums:{0}:order{1}:offset{2}", arg1: MapArtistAlbumSort(sortOption), arg0: artistId, arg2: offset);
-				string accessibleName = artistName + " 的专辑";
-				ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, "正在加载 " + artistName + " 的专辑...", !skipSave);
+				string accessibleName = L.F($"Albums by {artistName}");
+				ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, L.F($"Loading albums by {artistName}…"), !skipSave);
 				ViewLoadResult<ArtistAlbumsViewData?> loadResult = await RunViewLoadAsync(request, async delegate(CancellationToken token)
 				{
 					int normalizedOffset = offset;
@@ -950,10 +950,10 @@ public partial class MainForm
 					token.ThrowIfCancellationRequested();
 					string statusText = BuildArtistAlbumsAutoStatus(artistName, albums.Count, totalCount, hasMore);
 					return new ArtistAlbumsViewData(albums, hasMore, normalizedOffset, totalCount, sortOption, statusText);
-				}, "加载歌手专辑已取消").ConfigureAwait(continueOnCapturedContext: true);
+				}, L.T("Canceled loading this artist’s albums")).ConfigureAwait(continueOnCapturedContext: true);
 				if (!loadResult.IsCanceled)
 				{
-					ArtistAlbumsViewData data = loadResult.Value ?? new ArtistAlbumsViewData(new List<AlbumInfo>(), hasMore: false, offset, 0, sortOption, artistName + " 暂无专辑");
+					ArtistAlbumsViewData data = loadResult.Value ?? new ArtistAlbumsViewData(new List<AlbumInfo>(), hasMore: false, offset, 0, sortOption, L.F($"No albums by {artistName}"));
 					if (TryHandlePaginationEmptyResult(paginationKey, data.Offset, ArtistAlbumsPageSize, data.TotalCount, data.Albums?.Count ?? 0, data.HasMore, viewSource, accessibleName))
 					{
 						return;
@@ -977,16 +977,16 @@ public partial class MainForm
 				Exception ex3 = ex2;
 				ArtistAlbumSortOption sortOption = _artistAlbumSortState.CurrentOption;
 				string paginationKey = BuildArtistAlbumsPaginationKey(artistId, sortOption);
-				string fallbackName = _currentArtist?.Name ?? $"歌手 {artistId}";
-				string accessibleName = fallbackName + " 的专辑";
+				string fallbackName = _currentArtist?.Name ?? L.F($"Artist {artistId}");
+				string accessibleName = L.F($"Albums by {fallbackName}");
 				string viewSource = $"artist_albums:{artistId}:order{MapArtistAlbumSort(sortOption)}:offset{offset}";
 				if (TryHandlePaginationOffsetError(ex3, paginationKey, offset, ArtistAlbumsPageSize, viewSource, accessibleName))
 				{
 					return;
 				}
 				Debug.WriteLine($"[Artist] 加载专辑失败: {ex3}");
-				MessageBox.Show("加载歌手专辑失败：" + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("加载歌手专辑失败");
+				MessageBox.Show(L.F($"Could not load this artist’s albums. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not load albums by this artist"));
 			}
 		}
 	}
@@ -1016,7 +1016,7 @@ public partial class MainForm
 					{
 						SafeInvoke(delegate
 						{
-							UpdateStatusBar($"加载歌手专辑失败，正在重试（第 {attempt} 次）...");
+							UpdateStatusBar(L.F($"Could not load this artist’s albums. Retrying (attempt {attempt})…"));
 						});
 					}).ConfigureAwait(continueOnCapturedContext: false);
 					List<AlbumInfo> pageAlbums = result.Albums ?? new List<AlbumInfo>();
@@ -1054,18 +1054,18 @@ public partial class MainForm
 		int safeTotal = Math.Max(0, totalCount);
 		if (safeLoaded == 0)
 		{
-			return artistName + " 暂无专辑";
+			return L.F($"No albums by {artistName}");
 		}
 		if (hasMore)
 		{
 			if (safeTotal > 0)
 			{
-				return $"已加载 {artistName} 专辑 {safeLoaded} / {safeTotal} 张，正在自动加载更多";
+				return L.F($"Albums by {artistName}: {safeLoaded} of {safeTotal} loaded. Loading more…");
 			}
-			return $"已加载 {artistName} 专辑 {safeLoaded} 张，正在自动加载更多";
+			return L.F($"Albums by {artistName}: {safeLoaded} loaded. Loading more…");
 		}
 		int finalCount = (safeTotal > 0) ? Math.Max(safeLoaded, safeTotal) : safeLoaded;
-		return $"加载完成，共 {finalCount} 张专辑";
+		return L.F($"Albums loaded: {finalCount}");
 	}
 
 	private async Task LoadArtistFavoritesAsync(bool skipSave = false, bool preserveSelection = false)
@@ -1074,8 +1074,8 @@ public partial class MainForm
 		{
 			if (!IsUserLoggedIn())
 			{
-				MessageBox.Show("请先登录后查看收藏的歌手", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("请先登录");
+				MessageBox.Show(L.T("Sign in to view artists you follow."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Sign in first"));
 				return;
 			}
 			if (!skipSave)
@@ -1089,19 +1089,19 @@ public partial class MainForm
 			_artistFavoritesProactiveLoadRunning = false;
 			int proactiveLoadGeneration = ++_artistFavoritesProactiveLoadGeneration;
 			await EnsureLibraryStateFreshAsync(LibraryEntityType.Artists);
-			ViewLoadRequest request = new ViewLoadRequest("artist_favorites", "收藏的歌手", "正在加载收藏的歌手...");
+			ViewLoadRequest request = new ViewLoadRequest("artist_favorites", L.T("Artists you follow"), L.T("Loading artists you follow…"));
 			ViewLoadResult<SearchResult<ArtistInfo>> result = await RunViewLoadAsync(request, async delegate(CancellationToken token)
 			{
 				SearchResult<ArtistInfo> fetchResult = await FetchWithRetryUntilCancel((CancellationToken ct) => _apiClient.GetArtistSubscriptionsAsync(ArtistFavoritesPageSize, 0), "artist_favorites:offset0", token, delegate(int attempt, Exception _)
 				{
 					SafeInvoke(delegate
 					{
-						UpdateStatusBar($"加载收藏歌手失败，正在重试（第 {attempt} 次）...");
+						UpdateStatusBar(L.F($"Could not load artists you follow. Retrying (attempt {attempt})…"));
 					});
 				}).ConfigureAwait(continueOnCapturedContext: false);
 				MarkArtistsSubscribed(fetchResult?.Items);
 				return fetchResult ?? new SearchResult<ArtistInfo>(new List<ArtistInfo>(), 0, 0, ArtistFavoritesPageSize);
-			}, "加载收藏的歌手已取消");
+			}, L.T("Canceled loading artists you follow"));
 			if (!result.IsCanceled)
 			{
 				SearchResult<ArtistInfo> favoritesData = result.Value ?? new SearchResult<ArtistInfo>(new List<ArtistInfo>(), 0, 0, ArtistFavoritesPageSize);
@@ -1109,7 +1109,7 @@ public partial class MainForm
 				_currentArtistFavoritesNextOffset = favoritesData.Offset + favoriteArtists.Count;
 				_currentArtistFavoritesHasMore = favoritesData.HasMore;
 				_currentArtistFavoritesTotalCount = Math.Max(favoritesData.TotalCount, _currentArtistFavoritesNextOffset);
-				DisplayArtists(favoriteArtists, showPagination: false, hasNextPage: false, 1, preserveSelection, "artist_favorites", "收藏的歌手");
+				DisplayArtists(favoriteArtists, showPagination: false, hasNextPage: false, 1, preserveSelection, "artist_favorites", L.T("Artists you follow"));
 				UpdateStatusBar(BuildArtistFavoritesStatusText(_currentArtists.Count, _currentArtistFavoritesTotalCount, _currentArtistFavoritesHasMore));
 				StartArtistFavoritesProactiveExpansion(proactiveLoadGeneration);
 			}
@@ -1119,8 +1119,8 @@ public partial class MainForm
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
 			Debug.WriteLine($"[Artist] 加载收藏歌手失败: {ex3}");
-			MessageBox.Show("加载收藏的歌手失败：" + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("加载收藏歌手失败");
+			MessageBox.Show(L.F($"Could not load artists you follow. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not load artists you follow"));
 		}
 	}
 
@@ -1143,17 +1143,17 @@ public partial class MainForm
 	{
 		if (loadedCount <= 0)
 		{
-			return "暂无收藏的歌手";
+			return L.T("You are not following any artists");
 		}
 		if (totalCount > loadedCount)
 		{
-			return $"收藏的歌手：已加载 {loadedCount}/{totalCount} 位";
+			return L.F($"Artists you follow: {loadedCount} of {totalCount} loaded");
 		}
 		if (hasMore)
 		{
-			return $"收藏的歌手：已加载 {loadedCount} 位，正在自动加载更多";
+			return L.F($"Artists you follow: {loadedCount} loaded. Loading more…");
 		}
-		return $"收藏的歌手：{loadedCount} 位";
+		return L.F($"Artists you follow: {loadedCount}");
 	}
 
 	private void StartArtistFavoritesProactiveExpansion(int generation)
@@ -1219,12 +1219,12 @@ public partial class MainForm
 		bool applied = false;
 		try
 		{
-			UpdateStatusBar(proactive ? "正在自动加载更多收藏歌手..." : "正在加载更多收藏歌手...");
+			UpdateStatusBar(proactive ? L.T("Automatically loading more artists you follow…") : L.T("Loading more artists you follow…"));
 			SearchResult<ArtistInfo> fetchResult = await FetchWithRetryUntilCancel((CancellationToken ct) => _apiClient.GetArtistSubscriptionsAsync(ArtistFavoritesPageSize, offset), $"artist_favorites:offset{offset}", viewToken, delegate(int attempt, Exception _)
 			{
 				SafeInvoke(delegate
 				{
-					UpdateStatusBar($"加载更多收藏歌手失败，正在重试（第 {attempt} 次）...");
+					UpdateStatusBar(L.F($"Could not load more artists you follow. Retrying (attempt {attempt})…"));
 				});
 			}).ConfigureAwait(continueOnCapturedContext: false);
 			viewToken.ThrowIfCancellationRequested();
@@ -1272,14 +1272,14 @@ public partial class MainForm
 		}
 		catch (Exception ex)
 		{
-			if (!TryHandleOperationCancelled(ex, "加载收藏歌手已取消"))
+			if (!TryHandleOperationCancelled(ex, L.T("Canceled loading more artists you follow")))
 			{
 				Debug.WriteLine($"[Artist] 自动加载更多收藏歌手失败: {ex}");
 				await ExecuteOnUiThreadAsync(delegate
 				{
 					if (!viewToken.IsCancellationRequested && string.Equals(_currentViewSource, "artist_favorites", StringComparison.OrdinalIgnoreCase))
 					{
-						UpdateStatusBar("加载更多收藏歌手失败，请稍后刷新重试");
+						UpdateStatusBar(L.T("Could not load more artists you follow. Refresh to retry."));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}
@@ -1297,19 +1297,19 @@ public partial class MainForm
 		{
 			SaveNavigationState();
 		}
-		ViewLoadRequest request = new ViewLoadRequest("artist_category_types", "歌手类型分类", "正在加载歌手类型...", !skipSave);
+		ViewLoadRequest request = new ViewLoadRequest("artist_category_types", L.T("Artist categories by type"), L.T("Loading artist types…"), !skipSave);
 		ViewLoadResult<List<ListItemInfo>> loadResult = await RunViewLoadAsync(request, (CancellationToken _) => Task.FromResult((from option in ArtistMetadataHelper.GetTypeOptions()
 			select new ListItemInfo
 			{
 				Type = ListItemType.Category,
 				CategoryId = $"artist_type_{option.Code}",
 				CategoryName = option.DisplayName
-			}).ToList()), "加载歌手类型已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}).ToList()), L.T("Canceled loading artist types")).ConfigureAwait(continueOnCapturedContext: true);
 		if (!loadResult.IsCanceled)
 		{
 			DisplayListItems(loadResult.Value, request.ViewSource, request.AccessibleName, preserveSelection: false, announceHeader: true, suppressFocus: true);
 			FocusListAfterEnrich(0, request.ViewSource);
-			UpdateStatusBar("请选择歌手类型");
+			UpdateStatusBar(L.T("Select an artist type"));
 		}
 	}
 
@@ -1320,19 +1320,19 @@ public partial class MainForm
 			SaveNavigationState();
 		}
 		_currentArtistTypeFilter = typeCode;
-		ViewLoadRequest request = new ViewLoadRequest($"artist_category_type:{typeCode}", "歌手地区筛选", "正在加载歌手地区...", !skipSave);
+		ViewLoadRequest request = new ViewLoadRequest($"artist_category_type:{typeCode}", L.T("Filter artists by region"), L.T("Loading artist regions…"), !skipSave);
 		ViewLoadResult<List<ListItemInfo>> loadResult = await RunViewLoadAsync(request, (CancellationToken _) => Task.FromResult((from option in ArtistMetadataHelper.GetAreaOptions()
 			select new ListItemInfo
 			{
 				Type = ListItemType.Category,
 				CategoryId = $"artist_area_{typeCode}_{option.Code}",
 				CategoryName = option.DisplayName
-			}).ToList()), "加载歌手地区已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}).ToList()), L.T("Canceled loading artist regions")).ConfigureAwait(continueOnCapturedContext: true);
 		if (!loadResult.IsCanceled)
 		{
 			DisplayListItems(loadResult.Value, request.ViewSource, request.AccessibleName, preserveSelection: false, announceHeader: true, suppressFocus: true);
 			FocusListAfterEnrich(0, request.ViewSource);
-			UpdateStatusBar("请选择歌手地区");
+			UpdateStatusBar(L.T("Select an artist region"));
 		}
 	}
 
@@ -1353,7 +1353,7 @@ private async Task LoadArtistsByCategoryAsync(int typeCode, int areaCode, int of
 		if (offsetClamped)
 		{
 			int normalizedPage = (normalizedOffset / pageSize) + 1;
-			UpdateStatusBar($"页码过大，已跳到第 {normalizedPage} 页");
+			UpdateStatusBar(L.F($"Page number too high. Moved to page {normalizedPage}."));
 		}
 		offset = normalizedOffset;
 			if (!skipSave)
@@ -1365,14 +1365,14 @@ private async Task LoadArtistsByCategoryAsync(int typeCode, int areaCode, int of
 			string viewSource = $"artist_category_list:{typeCode}:{areaCode}:offset{offset}";
 			int page = (offset / pageSize) + 1;
 		int requestFocusIndex = (pendingFocusIndex >= 0) ? pendingFocusIndex : 0;
-		ViewLoadRequest request = new ViewLoadRequest(viewSource, "歌手分类列表", "正在加载歌手列表...", !skipSave, requestFocusIndex);
+		ViewLoadRequest request = new ViewLoadRequest(viewSource, L.T("Artists by category"), L.T("Loading artists…"), !skipSave, requestFocusIndex);
 		ViewLoadResult<SearchViewData<ArtistInfo>> loadResult = await RunViewLoadAsync(request, delegate
 		{
 			using (WorkScopes.BeginSkeleton("ArtistCategory", viewSource))
 			{
-				return Task.FromResult(BuildSearchSkeletonViewData("歌手分类", "歌手", page, offset + 1, _currentArtists));
+				return Task.FromResult(BuildSearchSkeletonViewData(L.T("Artist categories"), "歌手", page, offset + 1, _currentArtists));
 			}
-		}, "加载歌手分类已取消").ConfigureAwait(continueOnCapturedContext: true);
+		}, L.T("Canceled loading artist categories")).ConfigureAwait(continueOnCapturedContext: true);
 		if (!loadResult.IsCanceled)
 		{
 			SearchViewData<ArtistInfo> skeleton = loadResult.Value;
@@ -1389,8 +1389,8 @@ private async Task LoadArtistsByCategoryAsync(int typeCode, int areaCode, int of
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
 			Debug.WriteLine($"[Artist] 加载分类歌手失败: {ex3}");
-			MessageBox.Show("加载歌手分类失败：" + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("加载歌手分类失败");
+			MessageBox.Show(L.F($"Could not load artist categories. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not load artist categories"));
 		}
 	}
 
@@ -1408,14 +1408,14 @@ private async Task LoadArtistsByCategoryAllAsync(int typeCode, int areaCode, boo
 		const int page = 1;
 		const int startIndex = 1;
 		string viewSource = $"artist_category_list:{typeCode}:{areaCode}:offset0";
-		ViewLoadRequest request = new ViewLoadRequest(viewSource, "歌手分类列表", "正在加载歌手列表...", !skipSave, requestFocusIndex);
+		ViewLoadRequest request = new ViewLoadRequest(viewSource, L.T("Artists by category"), L.T("Loading artists…"), !skipSave, requestFocusIndex);
 		ViewLoadResult<SearchViewData<ArtistInfo>> loadResult = await RunViewLoadAsync(request, delegate
 		{
 			using (WorkScopes.BeginSkeleton("ArtistCategoryAll", viewSource))
 			{
-				return Task.FromResult(BuildSearchSkeletonViewData("歌手分类", "歌手", page, startIndex, _currentArtists));
+				return Task.FromResult(BuildSearchSkeletonViewData(L.T("Artist categories"), "歌手", page, startIndex, _currentArtists));
 			}
-		}, "加载歌手分类已取消").ConfigureAwait(continueOnCapturedContext: true);
+		}, L.T("Canceled loading artist categories")).ConfigureAwait(continueOnCapturedContext: true);
 		if (!loadResult.IsCanceled)
 		{
 			SearchViewData<ArtistInfo> skeleton = loadResult.Value;
@@ -1432,8 +1432,8 @@ private async Task LoadArtistsByCategoryAllAsync(int typeCode, int areaCode, boo
 		Exception ex2 = ex;
 		Exception ex3 = ex2;
 		Debug.WriteLine($"[Artist] 加载分类歌手失败: {ex3}");
-		MessageBox.Show("加载歌手分类失败：" + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-		UpdateStatusBar("加载歌手分类失败");
+		MessageBox.Show(L.F($"Could not load artist categories. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+		UpdateStatusBar(L.T("Could not load artist categories"));
 	}
 }
 
@@ -1459,7 +1459,7 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 				{
 					SafeInvoke(delegate
 					{
-						UpdateStatusBar($"加载歌手分类失败，正在重试（第 {attempt} 次）...");
+						UpdateStatusBar(L.F($"Could not load artist categories. Retrying (attempt {attempt})…"));
 					});
 				}).ConfigureAwait(continueOnCapturedContext: false);
 				List<ArtistInfo> pageItems = result?.Items ?? new List<ArtistInfo>();
@@ -1492,7 +1492,7 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 						{
 							FocusListAfterEnrich(pendingFocusIndex, viewSource);
 						}
-						UpdateStatusBar(currentHasMore ? $"歌手分类：已加载 {_currentArtists.Count} 位，正在自动加载更多" : $"歌手分类：{_currentArtists.Count} 位");
+						UpdateStatusBar(currentHasMore ? L.F($"Artists in this category: {_currentArtists.Count} loaded. Loading more…") : L.F($"Artists in this category: {_currentArtists.Count}"));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 				firstApplied = true;
@@ -1508,7 +1508,7 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 				{
 					if (!ShouldAbortViewRender(viewToken, "加载歌手分类"))
 					{
-						UpdateStatusBar("暂无歌手");
+						UpdateStatusBar(L.T("No artists"));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}
@@ -1517,7 +1517,7 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 		catch (Exception ex)
 		{
 			Exception ex2 = ex;
-			if (TryHandleOperationCancelled(ex2, "加载歌手分类已取消"))
+			if (TryHandleOperationCancelled(ex2, L.T("Canceled loading artist categories")))
 			{
 				return;
 			}
@@ -1526,8 +1526,8 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 			{
 				if (!ShouldAbortViewRender(viewToken, "加载歌手分类"))
 				{
-					MessageBox.Show("加载歌手分类失败：" + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					UpdateStatusBar("加载歌手分类失败");
+					MessageBox.Show(L.F($"Could not load artist categories. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					UpdateStatusBar(L.T("Could not load artist categories"));
 				}
 			}).ConfigureAwait(continueOnCapturedContext: false);
 		}
@@ -1547,7 +1547,7 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 				{
 					SafeInvoke(delegate
 					{
-						UpdateStatusBar($"加载歌手分类失败，正在重试（第 {attempt} 次）...");
+						UpdateStatusBar(L.F($"Could not load artist categories. Retrying (attempt {attempt})…"));
 					});
 				}).ConfigureAwait(continueOnCapturedContext: true);
 				List<ArtistInfo> artists = result?.Items ?? new List<ArtistInfo>();
@@ -1575,12 +1575,12 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 						FocusListAfterEnrich(pendingFocusIndex, viewSource);
 						if (_currentArtists.Count == 0)
 						{
-							UpdateStatusBar("暂无歌手");
+							UpdateStatusBar(L.T("No artists"));
 						}
 						else
 						{
 							int loadedCount = offset + _currentArtists.Count;
-							UpdateStatusBar(hasMore ? $"歌手分类：已加载 {loadedCount} 位，还有更多" : $"歌手分类：已加载 {loadedCount} 位");
+							UpdateStatusBar(hasMore ? L.F($"Artists in this category: {loadedCount} loaded. More available.") : L.F($"Artists in this category: {loadedCount} loaded"));
 						}
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
@@ -1594,7 +1594,7 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 				{
 					return;
 				}
-				if (TryHandleOperationCancelled(ex2, "加载歌手分类已取消"))
+				if (TryHandleOperationCancelled(ex2, L.T("Canceled loading artist categories")))
 				{
 					return;
 				}
@@ -1603,8 +1603,8 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 				{
 					if (!ShouldAbortViewRender(viewToken, "加载歌手分类"))
 					{
-						MessageBox.Show("加载歌手分类失败：" + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						UpdateStatusBar("加载歌手分类失败");
+						MessageBox.Show(L.F($"Could not load artist categories. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+						UpdateStatusBar(L.T("Could not load artist categories"));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}
@@ -1617,19 +1617,19 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 		{
 			SaveNavigationState();
 		}
-		ViewLoadRequest request = new ViewLoadRequest("new_album_category_periods", "新碟时间分类", "正在加载新碟时间...", !skipSave);
+		ViewLoadRequest request = new ViewLoadRequest("new_album_category_periods", L.T("New albums by release date"), L.T("Loading release periods…"), !skipSave);
 		ViewLoadResult<List<ListItemInfo>> loadResult = await RunViewLoadAsync(request, (CancellationToken _) => Task.FromResult((from option in ArtistMetadataHelper.GetNewAlbumPeriodOptions()
 			select new ListItemInfo
 			{
 				Type = ListItemType.Category,
 				CategoryId = $"new_album_period_{option.Code}",
 				CategoryName = option.DisplayName
-			}).ToList()), "加载新碟时间已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}).ToList()), L.T("Canceled loading release periods")).ConfigureAwait(continueOnCapturedContext: true);
 		if (!loadResult.IsCanceled)
 		{
 			DisplayListItems(loadResult.Value, request.ViewSource, request.AccessibleName, preserveSelection: false, announceHeader: true, suppressFocus: true);
 			FocusListAfterEnrich(0, request.ViewSource);
-			UpdateStatusBar("请选择新碟时间");
+			UpdateStatusBar(L.T("Select a release period"));
 		}
 	}
 
@@ -1640,19 +1640,19 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 			SaveNavigationState();
 		}
 		_currentAlbumTypeFilter = typeCode;
-		ViewLoadRequest request = new ViewLoadRequest($"new_album_category_period:{typeCode}", "新碟地区筛选", "正在加载新碟地区...", !skipSave);
+		ViewLoadRequest request = new ViewLoadRequest($"new_album_category_period:{typeCode}", L.T("Filter new albums by region"), L.T("Loading regions for new albums…"), !skipSave);
 		ViewLoadResult<List<ListItemInfo>> loadResult = await RunViewLoadAsync(request, (CancellationToken _) => Task.FromResult((from option in ArtistMetadataHelper.GetNewAlbumAreaOptions()
 			select new ListItemInfo
 			{
 				Type = ListItemType.Category,
 				CategoryId = $"new_album_area_{typeCode}_{option.Code}",
 				CategoryName = option.DisplayName
-			}).ToList()), "加载新碟地区已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}).ToList()), L.T("Canceled loading new album regions")).ConfigureAwait(continueOnCapturedContext: true);
 		if (!loadResult.IsCanceled)
 		{
 			DisplayListItems(loadResult.Value, request.ViewSource, request.AccessibleName, preserveSelection: false, announceHeader: true, suppressFocus: true);
 			FocusListAfterEnrich(0, request.ViewSource);
-			UpdateStatusBar("请选择新碟地区");
+			UpdateStatusBar(L.T("Select a region for new albums"));
 		}
 	}
 
@@ -1673,7 +1673,7 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 			if (offsetClamped)
 			{
 				int normalizedPage = (normalizedOffset / pageSize) + 1;
-				UpdateStatusBar($"页码过大，已跳到第 {normalizedPage} 页");
+				UpdateStatusBar(L.F($"Page number too high. Moved to page {normalizedPage}."));
 			}
 			offset = normalizedOffset;
 			if (!skipSave)
@@ -1685,14 +1685,14 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 			string viewSource = BuildAlbumCategoryViewSource(typeCode, areaCode, offset);
 			int page = (offset / pageSize) + 1;
 			int requestFocusIndex = (pendingFocusIndex >= 0) ? pendingFocusIndex : 0;
-			ViewLoadRequest request = new ViewLoadRequest(viewSource, "新碟分类列表", "正在加载新碟列表...", !skipSave, requestFocusIndex);
+			ViewLoadRequest request = new ViewLoadRequest(viewSource, L.T("New albums by category"), L.T("Loading new albums…"), !skipSave, requestFocusIndex);
 			ViewLoadResult<SearchViewData<AlbumInfo>> loadResult = await RunViewLoadAsync(request, delegate
 			{
 				using (WorkScopes.BeginSkeleton("AlbumCategory", viewSource))
 				{
-					return Task.FromResult(BuildSearchSkeletonViewData("新碟分类", "专辑", page, offset + 1, _currentAlbums));
+					return Task.FromResult(BuildSearchSkeletonViewData(L.T("New album categories"), "专辑", page, offset + 1, _currentAlbums));
 				}
-			}, "加载新碟分类已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Canceled loading new album categories")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				SearchViewData<AlbumInfo> skeleton = loadResult.Value;
@@ -1709,8 +1709,8 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
 			Debug.WriteLine($"[AlbumCategory] 加载分类专辑失败: {ex3}");
-			MessageBox.Show("加载新碟分类失败：" + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("加载新碟分类失败");
+			MessageBox.Show(L.F($"Could not load new album categories. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not load new album categories"));
 		}
 	}
 
@@ -1729,14 +1729,14 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 			const int page = 1;
 			const int startIndex = 1;
 			string viewSource = BuildAlbumCategoryViewSource(typeCode, areaCode, 0);
-			ViewLoadRequest request = new ViewLoadRequest(viewSource, "新碟分类列表", "正在加载新碟列表...", !skipSave, requestFocusIndex);
+			ViewLoadRequest request = new ViewLoadRequest(viewSource, L.T("New albums by category"), L.T("Loading new albums…"), !skipSave, requestFocusIndex);
 			ViewLoadResult<SearchViewData<AlbumInfo>> loadResult = await RunViewLoadAsync(request, delegate
 			{
 				using (WorkScopes.BeginSkeleton("AlbumCategoryAll", viewSource))
 				{
-					return Task.FromResult(BuildSearchSkeletonViewData("新碟分类", "专辑", page, startIndex, _currentAlbums));
+					return Task.FromResult(BuildSearchSkeletonViewData(L.T("New album categories"), "专辑", page, startIndex, _currentAlbums));
 				}
-			}, "加载新碟分类已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Canceled loading new album categories")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				SearchViewData<AlbumInfo> skeleton = loadResult.Value;
@@ -1753,8 +1753,8 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
 			Debug.WriteLine($"[AlbumCategory] 加载分类专辑失败: {ex3}");
-			MessageBox.Show("加载新碟分类失败：" + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("加载新碟分类失败");
+			MessageBox.Show(L.F($"Could not load new album categories. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not load new album categories"));
 		}
 	}
 
@@ -1780,7 +1780,7 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 					{
 						SafeInvoke(delegate
 						{
-							UpdateStatusBar($"加载新碟分类失败，正在重试（第 {attempt} 次）...");
+							UpdateStatusBar(L.F($"Could not load new album categories. Retrying (attempt {attempt})…"));
 						});
 					}).ConfigureAwait(continueOnCapturedContext: false);
 					List<AlbumInfo> pageItems = result?.Items ?? new List<AlbumInfo>();
@@ -1813,7 +1813,7 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 							{
 								FocusListAfterEnrich(pendingFocusIndex, viewSource);
 							}
-							UpdateStatusBar(currentHasMore ? $"新碟分类：已加载 {_currentAlbums.Count} 张，正在自动加载更多" : $"新碟分类：{_currentAlbums.Count} 张");
+							UpdateStatusBar(currentHasMore ? L.F($"New albums in this category: {_currentAlbums.Count} loaded. Loading more…") : L.F($"New albums in this category: {_currentAlbums.Count}"));
 						}
 					}).ConfigureAwait(continueOnCapturedContext: false);
 					firstApplied = true;
@@ -1829,7 +1829,7 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 					{
 						if (!ShouldAbortViewRender(viewToken, "加载新碟分类"))
 						{
-							UpdateStatusBar("暂无专辑");
+							UpdateStatusBar(L.T("No albums"));
 						}
 					}).ConfigureAwait(continueOnCapturedContext: false);
 				}
@@ -1838,7 +1838,7 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 			catch (Exception ex)
 			{
 				Exception ex2 = ex;
-				if (TryHandleOperationCancelled(ex2, "加载新碟分类已取消"))
+				if (TryHandleOperationCancelled(ex2, L.T("Canceled loading new album categories")))
 				{
 					return;
 				}
@@ -1847,8 +1847,8 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 				{
 					if (!ShouldAbortViewRender(viewToken, "加载新碟分类"))
 					{
-						MessageBox.Show("加载新碟分类失败：" + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						UpdateStatusBar("加载新碟分类失败");
+						MessageBox.Show(L.F($"Could not load new album categories. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+						UpdateStatusBar(L.T("Could not load new album categories"));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}
@@ -1868,7 +1868,7 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 				{
 					SafeInvoke(delegate
 					{
-						UpdateStatusBar($"加载新碟分类失败，正在重试（第 {attempt} 次）...");
+						UpdateStatusBar(L.F($"Could not load new album categories. Retrying (attempt {attempt})…"));
 					});
 				}).ConfigureAwait(continueOnCapturedContext: true);
 				List<AlbumInfo> albums = result?.Items ?? new List<AlbumInfo>();
@@ -1896,12 +1896,12 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 						FocusListAfterEnrich(pendingFocusIndex, viewSource);
 						if (_currentAlbums.Count == 0)
 						{
-							UpdateStatusBar("暂无专辑");
+							UpdateStatusBar(L.T("No albums"));
 						}
 						else
 						{
 							int loadedCount = offset + _currentAlbums.Count;
-							UpdateStatusBar(hasMore ? $"新碟分类：已加载 {loadedCount} 张，还有更多" : $"新碟分类：已加载 {loadedCount} 张");
+							UpdateStatusBar(hasMore ? L.F($"New albums in this category: {loadedCount} loaded. More available.") : L.F($"New albums in this category: {loadedCount} loaded"));
 						}
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
@@ -1915,7 +1915,7 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 				{
 					return;
 				}
-				if (TryHandleOperationCancelled(ex2, "加载新碟分类已取消"))
+				if (TryHandleOperationCancelled(ex2, L.T("Canceled loading new album categories")))
 				{
 					return;
 				}
@@ -1924,8 +1924,8 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 				{
 					if (!ShouldAbortViewRender(viewToken, "加载新碟分类"))
 					{
-						MessageBox.Show("加载新碟分类失败：" + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						UpdateStatusBar("加载新碟分类失败");
+						MessageBox.Show(L.F($"Could not load new album categories. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+						UpdateStatusBar(L.T("Could not load new album categories"));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}
@@ -2014,12 +2014,12 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 		try
 		{
 			string text = $"https://music.163.com/#/artist?id={artistFromMenuSender.Id}";
-			TryCopyLinkToClipboard(text, "歌手网页链接已复制到剪贴板");
+			TryCopyLinkToClipboard(text, L.T("Artist web link copied"));
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("复制链接失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("复制链接失败");
+			MessageBox.Show(L.F($"Could not copy the link. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not copy link"));
 		}
 	}
 
@@ -2028,11 +2028,11 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 		ArtistInfo artistFromMenuSender = GetArtistFromMenuSender(sender);
 		if (artistFromMenuSender == null || artistFromMenuSender.Id <= 0)
 		{
-			MessageBox.Show("无法获取歌手信息，无法打开网页。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot open this artist’s page because their details are unavailable."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		string text = $"https://music.163.com/#/artist?id={artistFromMenuSender.Id}";
-		TryOpenLinkInDefaultBrowser(text, "已在浏览器打开歌手网页");
+		TryOpenLinkInDefaultBrowser(text, L.T("Opened the artist’s page in the browser"));
 	}
 
 	private async void subscribeArtistMenuItem_Click(object sender, EventArgs e)
@@ -2049,35 +2049,35 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 	{
 		if (artist == null || artist.Id <= 0)
 		{
-			MessageBox.Show("\u65E0\u6CD5\u8BC6\u522B\u6B4C\u624B\u4FE1\u606F\uFF0C\u6536\u85CF\u64CD\u4F5C\u5DF2\u53D6\u6D88\u3002", "\u63D0\u793A", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot identify the artist. Follow canceled."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		if (!IsUserLoggedIn())
 		{
-			MessageBox.Show("\u8BF7\u5148\u767B\u5F55\u540E\u518D\u6536\u85CF\u6B4C\u624B", "\u63D0\u793A", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Sign in to follow artists."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		try
 		{
-			UpdateStatusBar("\u6B63\u5728\u6536\u85CF\u6B4C\u624B...");
+			UpdateStatusBar(L.T("Following artist…"));
 			if (await _apiClient.SetArtistSubscriptionAsync(artist.Id, subscribe: true))
 			{
 				artist.IsSubscribed = true;
 				UpdateArtistSubscriptionState(artist.Id, isSubscribed: true);
-				MessageBox.Show("\u5DF2\u6536\u85CF\u6B4C\u624B\uFF1A" + artist.Name, "\u6210\u529F", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("\u6536\u85CF\u6B4C\u624B\u6210\u529F");
+				MessageBox.Show(L.F($"Following {artist.Name}"), L.T("Success"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Artist followed"));
 				await RefreshArtistListAfterSubscriptionAsync(artist.Id);
 			}
 			else
 			{
-				MessageBox.Show("\u6536\u85CF\u6B4C\u624B\u5931\u8D25\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", "\u5931\u8D25", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("\u6536\u85CF\u6B4C\u624B\u5931\u8D25");
+				MessageBox.Show(L.T("Could not follow this artist. Try again later."), L.T("Failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not follow artist"));
 			}
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("\u6536\u85CF\u6B4C\u624B\u5931\u8D25: " + ex.Message, "\u9519\u8BEF", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("\u6536\u85CF\u6B4C\u624B\u5931\u8D25");
+			MessageBox.Show(L.F($"Could not follow this artist. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not follow artist"));
 		}
 	}
 
@@ -2090,30 +2090,30 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 		}
 		if (!IsUserLoggedIn())
 		{
-			MessageBox.Show("请先登录后再取消收藏歌手", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Sign in to unfollow artists."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		try
 		{
-			AnnounceStatusBarMessage("正在取消收藏歌手...");
+			AnnounceStatusBarMessage(L.T("Unfollowing artist…"));
 			if (await _apiClient.SetArtistSubscriptionAsync(artist.Id, subscribe: false))
 			{
 				artist.IsSubscribed = false;
 				UpdateArtistSubscriptionState(artist.Id, isSubscribed: false);
-				MessageBox.Show("已取消收藏歌手：" + artist.Name, "成功", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("取消收藏歌手成功");
+				MessageBox.Show(L.F($"Unfollowed {artist.Name}"), L.T("Success"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Artist unfollowed"));
 				await RefreshArtistListAfterSubscriptionAsync(artist.Id);
 			}
 			else
 			{
-				MessageBox.Show("取消收藏歌手失败，请稍后重试。", "失败", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("取消收藏歌手失败");
+				MessageBox.Show(L.T("Could not unfollow this artist. Try again later."), L.T("Failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not unfollow artist"));
 			}
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("取消收藏歌手失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("取消收藏歌手失败");
+			MessageBox.Show(L.F($"Could not unfollow the artist. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not unfollow artist"));
 		}
 	}
 
@@ -2122,7 +2122,7 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 		if (artist != null && detail != null)
 		{
 			bool flag = !string.IsNullOrWhiteSpace(detail.Name);
-			bool flag2 = string.IsNullOrWhiteSpace(artist.Name) || string.Equals(artist.Name, "歌手", StringComparison.OrdinalIgnoreCase) || (artist.Id > 0 && string.Equals(artist.Name, $"歌手 {artist.Id}", StringComparison.OrdinalIgnoreCase));
+			bool flag2 = string.IsNullOrWhiteSpace(artist.Name) || string.Equals(artist.Name, L.T("Artist"), StringComparison.OrdinalIgnoreCase) || (artist.Id > 0 && string.Equals(artist.Name, L.F($"Artist {artist.Id}"), StringComparison.OrdinalIgnoreCase));
 			if (flag && (flag2 || !string.Equals(artist.Name, detail.Name, StringComparison.OrdinalIgnoreCase)))
 			{
 				artist.Name = detail.Name;
@@ -2176,8 +2176,7 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
         {
                 SafeInvoke(delegate
                 {
-                        int focusedListViewIndex = GetFocusedListViewIndex();
-                        bool shouldAnnounce = false;
+                        var focusedBefore = CaptureFocusedResult();
                         bool layoutDirty = false;
                         foreach (ListViewItem item in resultListView.Items)
                         {
@@ -2190,19 +2189,12 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
                                         {
                                                 item.SubItems[3].Text = BuildArtistStatsLabel(musicCount, albumCount);
                                                 UpdateListViewItemAccessibilityProperties(item, IsNvdaRunningCached());
-                                                if (item.Index == focusedListViewIndex)
-                                                {
-                                                        shouldAnnounce = true;
-                                                }
                                                 layoutDirty = true;
                                         }
                                         break;
                                 }
                         }
-                        if (shouldAnnounce)
-                        {
-                                QueueFocusedListViewItemRefreshAnnouncement(focusedListViewIndex);
-                        }
+                        FinishFocusedResultUpdate(focusedBefore);
                         if (layoutDirty)
                         {
                                 ScheduleResultListViewLayoutUpdate();
@@ -2218,8 +2210,7 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
                 }
                 SafeInvoke(delegate
                 {
-                        int focusedListViewIndex = GetFocusedListViewIndex();
-                        bool shouldAnnounce = false;
+                        var focusedBefore = CaptureFocusedResult();
                         bool layoutDirty = false;
                         foreach (ListViewItem item in resultListView.Items)
                         {
@@ -2231,19 +2222,12 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
                                         {
                                                 item.SubItems[4].Text = introText;
                                                 UpdateListViewItemAccessibilityProperties(item, IsNvdaRunningCached());
-                                                if (item.Index == focusedListViewIndex)
-                                                {
-                                                        shouldAnnounce = true;
-                                                }
                                                 layoutDirty = true;
                                         }
                                         break;
                                 }
                         }
-                        if (shouldAnnounce)
-                        {
-                                QueueFocusedListViewItemRefreshAnnouncement(focusedListViewIndex);
-                        }
+                        FinishFocusedResultUpdate(focusedBefore);
                         if (layoutDirty)
                         {
                                 ScheduleResultListViewLayoutUpdate();
@@ -2570,7 +2554,7 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 		if (NewSongsAreaMap.TryGetValue(baseSource, out var info))
 		{
 			areaType = info.AreaType;
-			areaName = info.AreaName;
+			areaName = info.AreaName();
 			return true;
 		}
 		areaType = 0;

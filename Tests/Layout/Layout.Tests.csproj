@@ -15,6 +15,7 @@
     <None Include="../../bin/Debug/libs/nvdaControllerClient64.dll" Link="nvdaControllerClient64.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../bin/Debug/libs/nvdaControllerClient64.dll')" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <None Include="../../bin/Debug/YTPlayer.exe" Link="YTPlayer.exe" CopyToOutputDirectory="PreserveNewest" />
     <Reference Include="YTPlayer.Updater"><HintPath>../../Updater/bin/Debug/YTPlayer.Updater.exe</HintPath></Reference>
     <Reference Include="Newtonsoft.Json"><HintPath>../../Updater/bin/Debug/Newtonsoft.Json.dll</HintPath></Reference>
   </ItemGroup>

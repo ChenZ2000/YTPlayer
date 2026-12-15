@@ -15,6 +15,7 @@ using NUnitLite;
 internal static class Program
 {
     internal static readonly string Output = Path.GetFullPath(Environment.GetEnvironmentVariable("YTPLAYER_LAYOUT_OUTPUT") ?? "artifacts/layout/current");
+    internal static readonly string Locale = Environment.GetEnvironmentVariable("YTPLAYER_LAYOUT_LANGUAGE") ?? "zh-CN";
     [STAThread]
     private static int Main(string[] args)
     {
@@ -26,6 +27,13 @@ internal static class Program
 #else
         Application.SetHighDpiMode(unaware ? HighDpiMode.DpiUnaware : HighDpiMode.PerMonitorV2);
         Application.SetDefaultFont(new Font("Microsoft YaHei UI", 10.5f));
+#endif
+#if NET48
+        var assembly = Assembly.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "YTPlayer.Updater.exe"));
+        assembly.GetType("YTPlayer.L", true)!.GetMethod("Initialize", BindingFlags.Static | BindingFlags.NonPublic)!
+            .Invoke(null, new object[] { Locale });
+#else
+        YTPlayer.L.Initialize(Locale);
 #endif
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
@@ -65,6 +73,40 @@ public class LayoutTests
     }
 
 #if NET48
+    [TestCase("YTPlayer.exe")]
+    [TestCase("YTPlayer.Updater.exe")]
+    public void FrameworkLanguageFollowsProfile(string executable)
+    {
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+        string folder = AppDomain.CurrentDomain.BaseDirectory;
+        var locale = Assembly.LoadFrom(Path.Combine(folder, executable)).GetType("YTPlayer.L", true)!;
+        var init = locale.GetMethod("InitializeFromProfile", flags)!;
+        string root = Path.Combine(Program.Output, "language", Guid.NewGuid().ToString("N"));
+        var current = Directory.CreateDirectory(Path.Combine(root, "user")).FullName;
+        string ErrorLabel() => (string)locale.GetMethod("T", flags)!.Invoke(null, new object?[] { "Error", null })!;
+        try
+        {
+            init.Invoke(null, new object[] { root });
+            Assert.That(ErrorLabel(), Is.EqualTo("Error"));
+            Assert.That(Directory.Exists(Path.Combine(root, "languages")), Is.False);
+            File.WriteAllText(Path.Combine(root, "config.json"), "{\"UiLanguage\":\"en-US\"}", Encoding.UTF8);
+            init.Invoke(null, new object[] { root });
+            Assert.That(ErrorLabel(), Is.EqualTo("Error"));
+            File.WriteAllText(Path.Combine(root, "YTPlayer.storage.json"), Newtonsoft.Json.JsonConvert.SerializeObject(
+                new { Mode = "CurrentUser", UserDataDirectory = current }));
+            File.WriteAllText(Path.Combine(current, "config.json"), "{\"UiLanguage\":\"zh-CN\"}");
+            init.Invoke(null, new object[] { root });
+            Assert.That(ErrorLabel(), Is.EqualTo("错误"));
+            File.WriteAllText(Path.Combine(current, "config.json"), "{\"UiLanguage\":\"en-US\"}");
+            init.Invoke(null, new object[] { root });
+            Assert.That(ErrorLabel(), Is.EqualTo("Error"));
+        }
+        finally
+        {
+            locale.GetMethod("Initialize", flags)!.Invoke(null, new object[] { Program.Locale });
+        }
+    }
+
     private sealed class RecordedProgress : IProgress<YTPlayer.Update.UpdateDownloadProgress>
     {
         public readonly List<YTPlayer.Update.UpdateDownloadProgress> Values = new();
@@ -157,7 +199,7 @@ public class LayoutTests
         var content = Descendants(form).OfType<TextBox>().Single();
         Assert.That(content.Text, Is.EqualTo(message));
         Assert.That(content.ReadOnly && content.TabStop, Is.True);
-        Assert.That(content.AccessibilityObject.Name, Is.EqualTo("提示内容"));
+        Assert.That(content.AccessibilityObject.Name, Is.EqualTo(Program.Locale == "en-US" ? "Message text" : "提示内容"));
         Assert.That(content.AccessibilityObject.Role, Is.EqualTo(AccessibleRole.Text));
         Assert.That(content.AccessibleDescription, Is.EqualTo(message));
         Assert.That(content.ScrollBars, Is.EqualTo(ScrollBars.Vertical));
@@ -250,9 +292,35 @@ public class LayoutTests
         protected override void OnLoad(EventArgs e) { }
     }
 
+    [Test]
+    public void AccessiblePropertyServiceSurvivesClosingAnApartment()
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            Exception? failure = null;
+            bool annotated = false;
+            var thread = new Thread(() =>
+            {
+                try
+                {
+                    using var list = new ListView();
+                    list.Items.Add("original");
+                    annotated = YTPlayer.Utils.AccessibilityPropertyService.TrySetStatusBarText(list.Handle, "updated");
+                    YTPlayer.Utils.AccessibilityPropertyService.ClearItemProperties(list.Handle, 0);
+                }
+                catch (Exception ex) { failure = ex; }
+            }) { IsBackground = true };
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            Assert.That(thread.Join(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(failure, Is.Null);
+            Assert.That(annotated, Is.True);
+        }
+    }
+
     public static IEnumerable<TestCaseData> DialogCases()
     {
-        foreach (string name in new[] { "AboutDialog", "DonateDialog", "KeyboardShortcutsDialog", "PageJumpDialog", "JumpToPositionDialog", "PurchaseLinkDialog", "NewPlaylistDialog", "ListenTogetherDialog", "DependencyInstallDialog", "UpdateCheckDialog", "UpdateAvailablePromptDialog", "BatchDownloadDialog", "DownloadConflictDialog", "ArtistDetailDialog", "LoginForm", "UserInfoForm", "AddToPlaylistDialog", "OutputDeviceDialog", "SongRecognitionDialog", "ThemedMessageBoxForm", "DownloadManagerForm", "CommentsDialog" })
+        foreach (string name in new[] { "AboutDialog", "DonateDialog", "KeyboardShortcutsDialog", "PageJumpDialog", "JumpToPositionDialog", "PurchaseLinkDialog", "NewPlaylistDialog", "ListenTogetherDialog", "DependencyInstallDialog", "UpdateCheckDialog", "UpdateAvailablePromptDialog", "BatchDownloadDialog", "DownloadConflictDialog", "ArtistDetailDialog", "LoginForm", "UserInfoForm", "AddToPlaylistDialog", "OutputDeviceDialog", "SongRecognitionDialog", "ThemedMessageBoxForm", "DownloadManagerForm", "DownloadNameDialog", "CommentsDialog" })
             foreach (float scale in new[] { 1f, 1.5f, 2f })
                 yield return new TestCaseData(name, scale);
     }
@@ -275,6 +343,14 @@ public class LayoutTests
         typeof(YTPlayer.MainForm).Assembly.GetType("YTPlayer.Utils.ThemeManager", true)!.GetMethod("ApplyTheme")!.Invoke(null, new object[] { form });
         Capture(form, name + "-" + scale);
         CheckGeometry(form);
+        if (name == "DownloadNameDialog" && scale == 1)
+        {
+            var preview = Descendants(form).OfType<TextBox>().Single();
+            var close = (Button)form.CancelButton!;
+            foreach (Control control in new Control[] { preview, close })
+                Assert.That(form.ClientRectangle.Contains(form.RectangleToClient(control.RectangleToScreen(control.ClientRectangle))), Is.True,
+                    control.Name + " must be visible without scrolling at the default size");
+        }
         if (scale == 1 && !form.MinimumSize.IsEmpty && form.FormBorderStyle == FormBorderStyle.Sizable)
         {
             form.Size = form.MinimumSize;
@@ -332,6 +408,7 @@ public class LayoutTests
         if (name == "LoginForm") return new OfflineLoginForm();
         if (name == "UserInfoForm") return new OfflineUserInfoForm();
         if (name == "AddToPlaylistDialog") return new OfflinePlaylistDialog();
+        if (name == "DownloadNameDialog") return new YTPlayer.Forms.Download.DownloadNameDialog();
         var result = (Form)Activator.CreateInstance(type, args)!;
         if (name == "CommentsDialog")
         {

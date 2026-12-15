@@ -21,15 +21,15 @@ public partial class MainForm
 	{
 		if (!IsUserLoggedIn())
 		{
-			MessageBox.Show("请先登录网易云账号以查看最近听过内容。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Sign in to view your listening history."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			await LoadHomePageAsync(skipSave: true, showErrorDialog: false);
 			return;
 		}
 		try
 		{
 			int requestFocusIndex = (pendingFocusIndex >= 0) ? pendingFocusIndex : 0;
-			ViewLoadRequest request = new ViewLoadRequest("recent_listened", "最近听过", "正在加载最近听过骨架...", !skipSave, requestFocusIndex);
-			ViewLoadResult<(List<ListItemInfo> Items, string StatusText)?> loadResult = await RunViewLoadAsync(request, (CancellationToken _) => Task.FromResult(((List<ListItemInfo>, string)?)BuildRecentListenedSkeletonViewData()), "加载最近听过已取消").ConfigureAwait(continueOnCapturedContext: true);
+			ViewLoadRequest request = new ViewLoadRequest("recent_listened", L.T("Listening history"), L.T("Loading listening history…"), !skipSave, requestFocusIndex);
+			ViewLoadResult<(List<ListItemInfo> Items, string StatusText)?> loadResult = await RunViewLoadAsync(request, (CancellationToken _) => Task.FromResult(((List<ListItemInfo>, string)?)BuildRecentListenedSkeletonViewData()), L.T("Canceled loading listening history")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				(List<ListItemInfo> Items, string StatusText) data = loadResult.Value ?? BuildRecentListenedSkeletonViewData();
@@ -44,11 +44,11 @@ public partial class MainForm
 		}
 		catch (Exception ex)
 		{
-			if (!TryHandleOperationCancelled(ex, "加载最近听过已取消"))
+			if (!TryHandleOperationCancelled(ex, L.T("Canceled loading listening history")))
 			{
 				Debug.WriteLine($"[RecentListened] 加载失败: {ex}");
-				MessageBox.Show("加载最近听过失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("加载最近听过失败");
+				MessageBox.Show(L.F($"Could not load listening history. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not load listening history"));
 			}
 		}
 	}
@@ -56,7 +56,7 @@ public partial class MainForm
 	private (List<ListItemInfo> Items, string StatusText) BuildRecentListenedSkeletonViewData()
 	{
 		List<ListItemInfo> item = BuildRecentListenedEntries();
-		string item2 = (_recentSummaryReady ? (BuildRecentListenedStatus() + "（缓存）") : "最近听过");
+		string item2 = (_recentSummaryReady ? (L.F($"{BuildRecentListenedStatus()} (cached)")) : L.T("Listening history"));
 		return (Items: item, StatusText: item2);
 	}
 
@@ -99,7 +99,7 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (!TryHandleOperationCancelled(ex3, "加载最近听过已取消"))
+			if (!TryHandleOperationCancelled(ex3, L.T("Canceled loading listening history")))
 			{
 				Debug.WriteLine($"[RecentListened] 丰富失败: {ex3}");
 			}
@@ -110,15 +110,15 @@ public partial class MainForm
 	{
 		if (!IsUserLoggedIn())
 		{
-			MessageBox.Show("请先登录网易云账号以查看最近播放记录。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Sign in to view your recently played songs."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			await LoadHomePageAsync(skipSave: true, showErrorDialog: false);
 			return;
 		}
 		try
 		{
 			int requestFocusIndex = (pendingFocusIndex >= 0) ? pendingFocusIndex : 0;
-			ViewLoadRequest request = new ViewLoadRequest("recent_play", "最近播放", "正在加载最近播放骨架...", cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
-			ViewLoadResult<(List<SongInfo> Items, string StatusText)?> loadResult = await RunViewLoadAsync(request, (CancellationToken _) => Task.FromResult(((List<SongInfo>, string)?)BuildRecentSongsSkeletonViewData()), "加载最近播放已取消").ConfigureAwait(continueOnCapturedContext: true);
+			ViewLoadRequest request = new ViewLoadRequest("recent_play", L.T("Recently played"), L.T("Loading recently played songs…"), cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
+			ViewLoadResult<(List<SongInfo> Items, string StatusText)?> loadResult = await RunViewLoadAsync(request, (CancellationToken _) => Task.FromResult(((List<SongInfo>, string)?)BuildRecentSongsSkeletonViewData()), L.T("Canceled loading recently played songs")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				(List<SongInfo> Items, string StatusText) data = loadResult.Value ?? BuildRecentSongsSkeletonViewData();
@@ -134,21 +134,21 @@ public partial class MainForm
 		}
 		catch (Exception ex)
 		{
-			if (TryHandleOperationCancelled(ex, "加载最近播放已取消"))
+			if (TryHandleOperationCancelled(ex, L.T("Canceled loading recently played songs")))
 			{
 				return;
 			}
 			Debug.WriteLine($"[LoadRecentPlayedSongs] 异常: {ex}");
-			MessageBox.Show("加载最近播放失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("加载最近播放失败");
-			ShowListRetryPlaceholderCore("recent_play", resultListView?.AccessibleName, "歌曲列表", announceHeader: true, suppressFocus: false);
+			MessageBox.Show(L.F($"Could not load recently played songs. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not load recently played songs"));
+			ShowListRetryPlaceholderCore("recent_play", resultListView?.AccessibleName, L.T("Songs"), announceHeader: true, suppressFocus: false);
 		}
 	}
 
 	private (List<SongInfo> Items, string StatusText) BuildRecentSongsSkeletonViewData()
 	{
 		List<SongInfo> list = ((_recentSongsCache.Count > 0) ? new List<SongInfo>(_recentSongsCache) : new List<SongInfo>());
-		string item = ((list.Count > 0) ? $"最近播放（缓存）共 {list.Count} 首，正在刷新..." : "正在刷新最近播放...");
+		string item = ((list.Count > 0) ? L.F($"Recently played songs (cached): {list.Count}. Refreshing…") : L.T("Refreshing recently played songs…"));
 		return (Items: list, StatusText: item);
 	}
 
@@ -163,7 +163,7 @@ public partial class MainForm
 			{
 				return;
 			}
-			string status = ((list.Count == 0) ? "暂无最近播放记录" : $"最近播放，共 {list.Count} 首歌曲");
+			string status = ((list.Count == 0) ? L.T("No recently played items") : L.F($"Recently played songs: {list.Count}"));
 			await ExecuteOnUiThreadAsync(delegate
 			{
 				if (viewToken.IsCancellationRequested) return;
@@ -188,7 +188,7 @@ public partial class MainForm
 					_currentPlaylist = null;
 					if (list.Count == 0)
 					{
-						MessageBox.Show("暂时没有最近播放记录。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+						MessageBox.Show(L.T("No recently played songs."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					}
 					UpdateStatusBar(status);
 				}
@@ -198,7 +198,7 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (!TryHandleOperationCancelled(ex3, "加载最近播放已取消"))
+			if (!TryHandleOperationCancelled(ex3, L.T("Canceled loading recently played songs")))
 			{
 				Debug.WriteLine($"[RecentPlay] 丰富最近播放失败: {ex3}");
 			}
@@ -217,11 +217,11 @@ public partial class MainForm
 			_userPodcastsLoadMoreInFlight = false;
 			_userPodcastsProactiveLoadRunning = false;
 			int proactiveGeneration = ++_userPodcastsProactiveLoadGeneration;
-			ViewLoadRequest request = new ViewLoadRequest("user_podcasts", "收藏的播客", "正在加载收藏的播客...", cancelActiveNavigation: true, pendingIndex);
+			ViewLoadRequest request = new ViewLoadRequest("user_podcasts", L.T("Saved podcasts"), L.T("Loading saved podcasts…"), cancelActiveNavigation: true, pendingIndex);
 			ViewLoadResult<(List<PodcastRadioInfo> Items, int NextOffset, int TotalCount, bool HasMore)?> loadResult = await RunViewLoadAsync(request, (Func<CancellationToken, Task<(List<PodcastRadioInfo>, int, int, bool)?>>)async delegate(CancellationToken token)
 			{
 				return await FetchUserPodcastsPageAsync(0, token).ConfigureAwait(continueOnCapturedContext: false);
-			}, "加载收藏的播客已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Canceled loading saved podcasts")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				(List<PodcastRadioInfo> Items, int NextOffset, int TotalCount, bool HasMore)? data = loadResult.Value;
@@ -235,8 +235,8 @@ public partial class MainForm
 				{
 					if (!data.HasValue || !data.Value.HasMore)
 					{
-						MessageBox.Show("您还没有收藏播客。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-						UpdateStatusBar("暂无收藏的播客");
+						MessageBox.Show(L.T("You have no saved podcasts yet."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+						UpdateStatusBar(L.T("No saved podcasts"));
 					}
 					else
 					{
@@ -256,7 +256,7 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (TryHandleOperationCancelled(ex3, "加载收藏的播客已取消"))
+			if (TryHandleOperationCancelled(ex3, L.T("Canceled loading saved podcasts")))
 			{
 				return;
 			}
@@ -281,17 +281,17 @@ public partial class MainForm
 	{
 		if (loadedCount <= 0)
 		{
-			return hasMore ? "正在加载收藏的播客..." : "暂无收藏的播客";
+			return hasMore ? L.T("Loading saved podcasts…") : L.T("No saved podcasts");
 		}
 		if (totalCount > loadedCount)
 		{
-			return $"收藏的播客：已加载 {loadedCount}/{totalCount} 个";
+			return L.F($"Saved podcasts: {loadedCount} of {totalCount} loaded");
 		}
 		if (hasMore)
 		{
-			return $"收藏的播客：已加载 {loadedCount} 个，正在自动加载更多";
+			return L.F($"Saved podcasts: {loadedCount} loaded. Loading more…");
 		}
-		return $"收藏的播客：{loadedCount} 个";
+		return L.F($"Saved podcasts: {loadedCount}");
 	}
 
 	private void StartUserPodcastsProactiveExpansion(int generation)
@@ -351,7 +351,7 @@ public partial class MainForm
 		bool applied = false;
 		try
 		{
-			UpdateStatusBar("正在自动加载更多收藏播客...");
+			UpdateStatusBar(L.T("Loading more saved podcasts…"));
 			var page = await FetchUserPodcastsPageAsync(offset, viewToken).ConfigureAwait(continueOnCapturedContext: false);
 			List<PodcastRadioInfo> merged = CloneList(_currentPodcasts);
 			HashSet<long> seen = new HashSet<long>(merged.Where((PodcastRadioInfo p) => p != null && p.Id > 0).Select((PodcastRadioInfo p) => p.Id));
@@ -384,14 +384,14 @@ public partial class MainForm
 		}
 		catch (Exception ex)
 		{
-			if (!TryHandleOperationCancelled(ex, "加载收藏的播客已取消"))
+			if (!TryHandleOperationCancelled(ex, L.T("Canceled loading saved podcasts")))
 			{
 				Debug.WriteLine($"[LoadUserPodcasts] 自动加载更多失败: {ex}");
 				await ExecuteOnUiThreadAsync(delegate
 				{
 					if (!viewToken.IsCancellationRequested && string.Equals(_currentViewSource, "user_podcasts", StringComparison.OrdinalIgnoreCase))
 					{
-						UpdateStatusBar("加载更多收藏播客失败，请稍后刷新重试");
+						UpdateStatusBar(L.T("Could not load more saved podcasts. Refresh to retry."));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}
@@ -407,15 +407,15 @@ public partial class MainForm
 	{
 		if (!IsUserLoggedIn())
 		{
-			MessageBox.Show("请先登录网易云账号以查看最近播客。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Sign in to view your recent podcasts."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			await LoadHomePageAsync(skipSave: true, showErrorDialog: false);
 			return;
 		}
 		try
 		{
 			int requestFocusIndex = (pendingFocusIndex >= 0) ? pendingFocusIndex : 0;
-			ViewLoadRequest request = new ViewLoadRequest("recent_podcasts", "最近播客", "正在加载最近播客骨架...", cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
-			ViewLoadResult<(List<PodcastRadioInfo> Items, string StatusText)?> loadResult = await RunViewLoadAsync(request, (CancellationToken _) => Task.FromResult(((List<PodcastRadioInfo>, string)?)BuildRecentPodcastsSkeletonViewData()), "加载最近播客已取消").ConfigureAwait(continueOnCapturedContext: true);
+			ViewLoadRequest request = new ViewLoadRequest("recent_podcasts", L.T("Recent podcasts"), L.T("Loading recent podcasts…"), cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
+			ViewLoadResult<(List<PodcastRadioInfo> Items, string StatusText)?> loadResult = await RunViewLoadAsync(request, (CancellationToken _) => Task.FromResult(((List<PodcastRadioInfo>, string)?)BuildRecentPodcastsSkeletonViewData()), L.T("Canceled loading recent podcasts")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				(List<PodcastRadioInfo> Items, string StatusText) data = loadResult.Value ?? BuildRecentPodcastsSkeletonViewData();
@@ -430,21 +430,21 @@ public partial class MainForm
 		}
 		catch (Exception ex)
 		{
-			if (TryHandleOperationCancelled(ex, "加载最近播客已取消"))
+			if (TryHandleOperationCancelled(ex, L.T("Canceled loading recent podcasts")))
 			{
 				return;
 			}
 			Debug.WriteLine($"[LoadRecentPodcasts] 异常: {ex}");
-			MessageBox.Show("加载最近播客失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("加载最近播客失败");
-			ShowListRetryPlaceholderCore("recent_podcasts", resultListView?.AccessibleName, "播客列表", announceHeader: true, suppressFocus: false);
+			MessageBox.Show(L.F($"Could not load recent podcasts. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not load recent podcasts"));
+			ShowListRetryPlaceholderCore("recent_podcasts", resultListView?.AccessibleName, L.T("Podcasts"), announceHeader: true, suppressFocus: false);
 		}
 	}
 
 	private (List<PodcastRadioInfo> Items, string StatusText) BuildRecentPodcastsSkeletonViewData()
 	{
 		List<PodcastRadioInfo> list = ((_recentPodcastsCache.Count > 0) ? new List<PodcastRadioInfo>(_recentPodcastsCache) : new List<PodcastRadioInfo>());
-		string item = ((list.Count > 0) ? $"最近播客（缓存）共 {list.Count} 个，正在刷新..." : "正在刷新最近播客...");
+		string item = ((list.Count > 0) ? L.F($"Recent podcasts (cached): {list.Count}. Refreshing…") : L.T("Refreshing recent podcasts…"));
 		return (Items: list, StatusText: item);
 	}
 
@@ -459,7 +459,7 @@ public partial class MainForm
 			{
 				return;
 			}
-			string status = ((list.Count == 0) ? "暂无最近播放的播客" : $"最近播客，共 {list.Count} 个");
+			string status = ((list.Count == 0) ? L.T("No recent podcasts") : L.F($"Recent podcasts: {list.Count}"));
 			await ExecuteOnUiThreadAsync(delegate
 			{
 				if (viewToken.IsCancellationRequested) return;
@@ -483,7 +483,7 @@ public partial class MainForm
 					}
 					if (list.Count == 0)
 					{
-						MessageBox.Show("暂时没有最近播放的播客。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+						MessageBox.Show(L.T("No recently played podcasts."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					}
 					UpdateStatusBar(status);
 				}
@@ -493,7 +493,7 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (!TryHandleOperationCancelled(ex3, "加载最近播客已取消"))
+			if (!TryHandleOperationCancelled(ex3, L.T("Canceled loading recent podcasts")))
 			{
 				Debug.WriteLine($"[RecentPodcasts] 丰富最近播客失败: {ex3}");
 			}
@@ -504,7 +504,7 @@ public partial class MainForm
 	{
 		if (podcast == null)
 		{
-			MessageBox.Show("无法打开播客，缺少有效信息。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot open this podcast because its details are missing."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 		}
 		else
 		{
@@ -516,7 +516,7 @@ public partial class MainForm
 	{
 		if (radioId <= 0)
 		{
-			MessageBox.Show("无法加载播客节目，缺少播客标识。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot load episodes without a podcast ID."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		CancellationToken token = GetCurrentViewContentToken();
@@ -524,7 +524,7 @@ public partial class MainForm
 		{
 			try
 			{
-				UpdateStatusBar("正在加载播客...");
+				UpdateStatusBar(L.T("Loading podcasts…"));
 				if (!skipSave)
 				{
 					SaveNavigationState();
@@ -557,7 +557,7 @@ public partial class MainForm
 			if (offsetClamped)
 			{
 				int page = (normalizedOffset / PodcastSoundPageSize) + 1;
-				UpdateStatusBar($"页码过大，已跳到第 {page} 页");
+				UpdateStatusBar(L.F($"Page number too high. Moved to page {page}."));
 			}
 			offset = normalizedOffset;
 			offset = 0;
@@ -565,13 +565,13 @@ public partial class MainForm
 			{
 				SafeInvoke(delegate
 				{
-					UpdateStatusBar($"加载播客节目失败，正在重试（第 {attempt} 次）...");
+					UpdateStatusBar(L.F($"Could not load episodes. Retrying (attempt {attempt})…"));
 				});
 			}).ConfigureAwait(continueOnCapturedContext: true);
 			List<PodcastEpisodeInfo> episodes = tuple.Episodes;
 			bool hasMore = tuple.HasMore;
 			int totalCount = tuple.TotalCount;
-			string accessibleName = _currentPodcast?.Name ?? "播客节目";
+			string accessibleName = _currentPodcast?.Name ?? L.T("Podcast episodes");
 			string viewSource = $"podcast:{radioId}:offset0";
 			if (isAscending)
 			{
@@ -587,7 +587,7 @@ public partial class MainForm
 				UpdatePodcastSortMenuChecks();
 				if (episodes == null || episodes.Count == 0)
 				{
-					UpdateStatusBar(accessibleName + "，暂无节目");
+					UpdateStatusBar(L.F($"{accessibleName}. No episodes"));
 					return;
 				}
 				bool hasMoreFinal = hasMore || (totalCount > episodes.Count);
@@ -601,7 +601,7 @@ public partial class MainForm
 			{
 				bool isAscending = _podcastSortState.CurrentOption;
 				string paginationKey = BuildPodcastEpisodesPaginationKey(radioId, isAscending);
-				string accessibleName = _currentPodcast?.Name ?? "播客节目";
+				string accessibleName = _currentPodcast?.Name ?? L.T("Podcast episodes");
 				string viewSource = $"podcast:{radioId}:offset{Math.Max(0, offset)}";
 				if (isAscending)
 				{
@@ -612,8 +612,8 @@ public partial class MainForm
 					return;
 				}
 				Debug.WriteLine($"[Podcast] 加载播客失败: {ex}");
-				MessageBox.Show("加载播客失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("加载播客失败");
+				MessageBox.Show(L.F($"Could not load podcasts. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not load podcast"));
 			}
 		}
 	}
@@ -642,7 +642,7 @@ public partial class MainForm
 					{
 						SafeInvoke(delegate
 						{
-							UpdateStatusBar($"加载播客节目失败，正在重试（第 {attempt} 次）...");
+							UpdateStatusBar(L.F($"Could not load episodes. Retrying (attempt {attempt})…"));
 						});
 					}).ConfigureAwait(continueOnCapturedContext: false);
 					List<PodcastEpisodeInfo> pageEpisodes = page.Episodes ?? new List<PodcastEpisodeInfo>();
@@ -674,14 +674,14 @@ public partial class MainForm
 		}
 		catch (Exception ex)
 		{
-			if (!TryHandleOperationCancelled(ex, "加载播客已取消"))
+			if (!TryHandleOperationCancelled(ex, L.T("Canceled loading podcasts")))
 			{
 				Debug.WriteLine($"[Podcast] 自动加载更多节目失败: {ex}");
 				await ExecuteOnUiThreadAsync(delegate
 				{
 					if (!token.IsCancellationRequested && string.Equals(_currentViewSource, viewSource, StringComparison.OrdinalIgnoreCase))
 					{
-						UpdateStatusBar("加载更多播客节目失败，请稍后刷新重试");
+						UpdateStatusBar(L.T("Could not load more episodes. Refresh to retry."));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}
@@ -694,17 +694,17 @@ public partial class MainForm
 		int safeTotal = Math.Max(0, totalCount);
 		if (safeLoaded <= 0)
 		{
-			return accessibleName + "，暂无节目";
+			return L.F($"{accessibleName}. No episodes");
 		}
 		if (hasMore)
 		{
 			if (safeTotal > safeLoaded)
 			{
-				return $"{accessibleName}：已加载 {safeLoaded} / {safeTotal} 个节目，正在自动加载更多";
+				return L.F($"{accessibleName}: {safeLoaded} of {safeTotal} episodes loaded. Loading more…");
 			}
-			return $"{accessibleName}：已加载 {safeLoaded} 个节目，正在自动加载更多";
+			return L.F($"{accessibleName}: {safeLoaded} episodes loaded. Loading more…");
 		}
-		return $"{accessibleName}：{safeLoaded} 个节目";
+		return L.F($"{accessibleName}. Episodes: {safeLoaded}");
 	}
 
 	private static void ParsePodcastViewSource(string? viewSource, out long radioId, out int offset, out bool ascending)
@@ -785,15 +785,15 @@ public partial class MainForm
 	{
 		if (!IsUserLoggedIn())
 		{
-			MessageBox.Show("请先登录网易云账号以查看最近播放的歌单。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Sign in to view your recent playlists."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			await LoadHomePageAsync(skipSave: true, showErrorDialog: false);
 			return;
 		}
 		try
 		{
 			int requestFocusIndex = (pendingFocusIndex >= 0) ? pendingFocusIndex : 0;
-			ViewLoadRequest request = new ViewLoadRequest("recent_playlists", "最近歌单", "正在加载最近歌单骨架...", cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
-			ViewLoadResult<(List<PlaylistInfo> Items, string StatusText)?> loadResult = await RunViewLoadAsync(request, (CancellationToken _) => Task.FromResult(((List<PlaylistInfo>, string)?)BuildRecentPlaylistsSkeletonViewData()), "加载最近歌单已取消").ConfigureAwait(continueOnCapturedContext: true);
+			ViewLoadRequest request = new ViewLoadRequest("recent_playlists", L.T("Recent playlists"), L.T("Loading recent playlists…"), cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
+			ViewLoadResult<(List<PlaylistInfo> Items, string StatusText)?> loadResult = await RunViewLoadAsync(request, (CancellationToken _) => Task.FromResult(((List<PlaylistInfo>, string)?)BuildRecentPlaylistsSkeletonViewData()), L.T("Canceled loading recent playlists")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				(List<PlaylistInfo> Items, string StatusText) data = loadResult.Value ?? BuildRecentPlaylistsSkeletonViewData();
@@ -808,21 +808,21 @@ public partial class MainForm
 		}
 		catch (Exception ex)
 		{
-			if (TryHandleOperationCancelled(ex, "加载最近歌单已取消"))
+			if (TryHandleOperationCancelled(ex, L.T("Canceled loading recent playlists")))
 			{
 				return;
 			}
 			Debug.WriteLine($"[LoadRecentPlaylists] 异常: {ex}");
-			MessageBox.Show("加载最近歌单失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("加载最近歌单失败");
-			ShowListRetryPlaceholderCore("recent_playlists", resultListView?.AccessibleName, "歌单列表", announceHeader: true, suppressFocus: false);
+			MessageBox.Show(L.F($"Could not load recent playlists. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not load recent playlists"));
+			ShowListRetryPlaceholderCore("recent_playlists", resultListView?.AccessibleName, L.T("Playlists"), announceHeader: true, suppressFocus: false);
 		}
 	}
 
 	private (List<PlaylistInfo> Items, string StatusText) BuildRecentPlaylistsSkeletonViewData()
 	{
 		List<PlaylistInfo> list = ((_recentPlaylistsCache.Count > 0) ? new List<PlaylistInfo>(_recentPlaylistsCache) : new List<PlaylistInfo>());
-		string item = ((list.Count > 0) ? $"最近歌单（缓存）共 {list.Count} 个，正在刷新..." : "正在刷新最近歌单...");
+		string item = ((list.Count > 0) ? L.F($"Recent playlists (cached): {list.Count}. Refreshing…") : L.T("Refreshing recent playlists…"));
 		return (Items: list, StatusText: item);
 	}
 
@@ -837,7 +837,7 @@ public partial class MainForm
 			{
 				return;
 			}
-			string status = ((list.Count == 0) ? "暂无最近播放的歌单" : $"最近歌单，共 {list.Count} 个");
+			string status = ((list.Count == 0) ? L.T("No recently played playlists") : L.F($"Recent playlists: {list.Count}"));
 			await ExecuteOnUiThreadAsync(delegate
 			{
 				if (viewToken.IsCancellationRequested) return;
@@ -861,7 +861,7 @@ public partial class MainForm
 					}
 					if (list.Count == 0)
 					{
-						MessageBox.Show("暂时没有最近播放的歌单。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+						MessageBox.Show(L.T("No recently played playlists."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					}
 					UpdateStatusBar(status);
 				}
@@ -898,7 +898,7 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (!TryHandleOperationCancelled(ex3, "加载最近歌单已取消"))
+			if (!TryHandleOperationCancelled(ex3, L.T("Canceled loading recent playlists")))
 			{
 				Debug.WriteLine($"[RecentPlaylists] 丰富最近歌单失败: {ex3}");
 			}
@@ -986,15 +986,15 @@ public partial class MainForm
 	{
 		if (!IsUserLoggedIn())
 		{
-			MessageBox.Show("请先登录网易云账号以查看最近播放的专辑。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Sign in to view your recent albums."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			await LoadHomePageAsync(skipSave: true, showErrorDialog: false);
 			return;
 		}
 		try
 		{
 			int requestFocusIndex = (pendingFocusIndex >= 0) ? pendingFocusIndex : 0;
-			ViewLoadRequest request = new ViewLoadRequest("recent_albums", "最近专辑", "正在加载最近专辑骨架...", cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
-			ViewLoadResult<(List<AlbumInfo> Items, string StatusText)?> loadResult = await RunViewLoadAsync(request, (CancellationToken _) => Task.FromResult(((List<AlbumInfo>, string)?)BuildRecentAlbumsSkeletonViewData()), "加载最近专辑已取消").ConfigureAwait(continueOnCapturedContext: true);
+			ViewLoadRequest request = new ViewLoadRequest("recent_albums", L.T("Recent albums"), L.T("Loading recent albums…"), cancelActiveNavigation: true, pendingFocusIndex: requestFocusIndex);
+			ViewLoadResult<(List<AlbumInfo> Items, string StatusText)?> loadResult = await RunViewLoadAsync(request, (CancellationToken _) => Task.FromResult(((List<AlbumInfo>, string)?)BuildRecentAlbumsSkeletonViewData()), L.T("Canceled loading recent albums")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				(List<AlbumInfo> Items, string StatusText) data = loadResult.Value ?? BuildRecentAlbumsSkeletonViewData();
@@ -1009,21 +1009,21 @@ public partial class MainForm
 		}
 		catch (Exception ex)
 		{
-			if (TryHandleOperationCancelled(ex, "加载最近专辑已取消"))
+			if (TryHandleOperationCancelled(ex, L.T("Canceled loading recent albums")))
 			{
 				return;
 			}
 			Debug.WriteLine($"[LoadRecentAlbums] 异常: {ex}");
-			MessageBox.Show("加载最近专辑失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("加载最近专辑失败");
-			ShowListRetryPlaceholderCore("recent_albums", resultListView?.AccessibleName, "专辑列表", announceHeader: true, suppressFocus: false);
+			MessageBox.Show(L.F($"Could not load recent albums. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not load recent albums"));
+			ShowListRetryPlaceholderCore("recent_albums", resultListView?.AccessibleName, L.T("Albums"), announceHeader: true, suppressFocus: false);
 		}
 	}
 
 	private (List<AlbumInfo> Items, string StatusText) BuildRecentAlbumsSkeletonViewData()
 	{
 		List<AlbumInfo> list = ((_recentAlbumsCache.Count > 0) ? new List<AlbumInfo>(_recentAlbumsCache) : new List<AlbumInfo>());
-		string item = ((list.Count > 0) ? $"最近专辑（缓存）共 {list.Count} 张，正在刷新..." : "正在刷新最近专辑...");
+		string item = ((list.Count > 0) ? L.F($"Recent albums (cached): {list.Count}. Refreshing…") : L.T("Refreshing recent albums…"));
 		return (Items: list, StatusText: item);
 	}
 
@@ -1038,7 +1038,7 @@ public partial class MainForm
 			{
 				return;
 			}
-			string status = ((list.Count == 0) ? "暂无最近播放的专辑" : $"最近专辑，共 {list.Count} 张");
+			string status = ((list.Count == 0) ? L.T("No recently played albums") : L.F($"Recent albums: {list.Count}"));
 			await ExecuteOnUiThreadAsync(delegate
 			{
 				if (viewToken.IsCancellationRequested) return;
@@ -1062,7 +1062,7 @@ public partial class MainForm
 					}
 					if (list.Count == 0)
 					{
-						MessageBox.Show("暂时没有最近播放的专辑。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+						MessageBox.Show(L.T("No recently played albums."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					}
 					UpdateStatusBar(status);
 				}
@@ -1072,7 +1072,7 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (!TryHandleOperationCancelled(ex3, "加载最近专辑已取消"))
+			if (!TryHandleOperationCancelled(ex3, L.T("Canceled loading recent albums")))
 			{
 				Debug.WriteLine($"[RecentAlbums] 丰富最近专辑失败: {ex3}");
 			}

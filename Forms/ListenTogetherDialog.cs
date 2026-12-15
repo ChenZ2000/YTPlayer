@@ -14,6 +14,9 @@ namespace YTPlayer
         private readonly Button _connectButton;
         private readonly Button _disconnectButton;
         private readonly Label _statusLabel;
+        private readonly Label _hostLabel;
+        private readonly Label _connectLabel;
+        private readonly Button _closeButton;
         private readonly TextBox _playbackTextBox;
 
         public ListenTogetherDialog()
@@ -21,9 +24,6 @@ namespace YTPlayer
             SuspendLayout();
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
-            Text = "一起听";
-            AccessibleName = "一起听";
-            AccessibleDescription = "使用网易云一起听房间。创建房间分享邀请，或粘贴一起听完整链接加入。按 Esc 关闭此窗口，房间保持连接。";
             StartPosition = FormStartPosition.CenterParent;
             MinimizeBox = false;
             MaximizeBox = false;
@@ -48,10 +48,9 @@ namespace YTPlayer
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            var hostLabel = new Label
+            _hostLabel = new Label
             {
                 AutoSize = true,
-                Text = "一起听邀请链接",
                 Margin = new Padding(0, 0, 0, 4)
             };
 
@@ -59,7 +58,6 @@ namespace YTPlayer
             {
                 ReadOnly = true,
                 Dock = DockStyle.Fill,
-                AccessibleName = "一起听邀请链接",
                 Margin = new Padding(0, 0, 0, 8)
             };
 
@@ -74,37 +72,29 @@ namespace YTPlayer
             _startHostButton = new Button
             {
                 AutoSize = true,
-                Text = "创建一起听房间(&S)",
-                AccessibleName = "创建一起听房间"
             };
             _copyUrlButton = new Button
             {
                 AutoSize = true,
-                Text = "复制邀请链接(&C)",
-                AccessibleName = "复制一起听邀请链接"
             };
             _stopHostButton = new Button
             {
                 AutoSize = true,
-                Text = "退出一起听房间(&T)",
-                AccessibleName = "退出一起听房间",
                 Enabled = false
             };
             hostButtonPanel.Controls.Add(_startHostButton);
             hostButtonPanel.Controls.Add(_copyUrlButton);
             hostButtonPanel.Controls.Add(_stopHostButton);
 
-            var connectLabel = new Label
+            _connectLabel = new Label
             {
                 AutoSize = true,
-                Text = "粘贴一起听完整邀请链接",
                 Margin = new Padding(0, 0, 0, 4)
             };
 
             _connectUrlTextBox = new TextBox
             {
                 Dock = DockStyle.Fill,
-                AccessibleName = "粘贴一起听完整邀请链接",
                 Margin = new Padding(0, 0, 0, 8)
             };
 
@@ -118,14 +108,10 @@ namespace YTPlayer
             _connectButton = new Button
             {
                 AutoSize = true,
-                Text = "加入房间(&J)",
-                AccessibleName = "加入一起听房间"
             };
             _disconnectButton = new Button
             {
                 AutoSize = true,
-                Text = "退出房间(&D)",
-                AccessibleName = "退出一起听房间",
                 Enabled = false
             };
             connectButtonPanel.Controls.Add(_connectButton);
@@ -135,12 +121,10 @@ namespace YTPlayer
             {
                 AutoSize = true,
                 Dock = DockStyle.Fill,
-                Text = "未加入一起听房间",
-                AccessibleName = "一起听状态",
                 TextAlign = ContentAlignment.TopLeft
             };
 
-            root.Controls.Add(hostLabel, 0, 0);
+            root.Controls.Add(_hostLabel, 0, 0);
             root.Controls.Add(_hostUrlTextBox, 0, 1);
             root.Controls.Add(hostButtonPanel, 0, 2);
 
@@ -157,7 +141,7 @@ namespace YTPlayer
             connectPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             connectPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             connectPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            connectPanel.Controls.Add(connectLabel, 0, 0);
+            connectPanel.Controls.Add(_connectLabel, 0, 0);
             connectPanel.Controls.Add(_connectUrlTextBox, 0, 1);
             connectPanel.Controls.Add(connectButtonPanel, 0, 2);
 
@@ -167,19 +151,17 @@ namespace YTPlayer
             {
                 ReadOnly = true, Multiline = true, Dock = DockStyle.Fill,
                 MinimumSize = new Size(0, 60),
-                ScrollBars = ScrollBars.Vertical, AccessibleName = "房间播放状态",
-                Text = "加入房间后显示歌曲、播放状态和进度。",
+                ScrollBars = ScrollBars.Vertical,
                 Margin = new Padding(0, 8, 0, 8)
             };
             root.Controls.Add(_playbackTextBox, 0, 5);
-            var closeButton = new Button
+            _closeButton = new Button
             {
-                Text = "关闭（Esc）(&X)", AccessibleName = "关闭一起听窗口，保持房间连接",
                 AutoSize = true, DialogResult = DialogResult.Cancel, Anchor = AnchorStyles.Right
             };
-            closeButton.Click += (_, _) => Close();
-            CancelButton = closeButton;
-            root.Controls.Add(closeButton, 0, 6);
+            _closeButton.Click += (_, _) => Close();
+            CancelButton = _closeButton;
+            root.Controls.Add(_closeButton, 0, 6);
             Utils.DialogLayout.EnableVerticalScrolling(root, 5);
             Controls.Add(root);
 
@@ -188,7 +170,35 @@ namespace YTPlayer
             _stopHostButton.Click += (_, _) => StopHostingRequested?.Invoke(this, EventArgs.Empty);
             _connectButton.Click += (_, _) => ConnectRequested?.Invoke(this, _connectUrlTextBox.Text);
             _disconnectButton.Click += (_, _) => DisconnectRequested?.Invoke(this, EventArgs.Empty);
+            RefreshLanguage();
+            SetStatus(string.Empty);
+            SetPlaybackSummary(null);
             ResumeLayout(true);
+        }
+
+        internal void RefreshLanguage()
+        {
+            Text = L.T("Listen Together");
+            AccessibleName = L.T("Listen Together");
+            AccessibleDescription = L.T("Create a room and share the invite link, or paste a full invite link to join. Press Esc to close this window and stay in the room.");
+            _hostLabel.Text = L.T("Listen Together invite link");
+            _hostUrlTextBox.AccessibleName = L.T("Listen Together invite link");
+            _startHostButton.Text = L.T("&Start a room");
+            _startHostButton.AccessibleName = L.T("Create a Listen Together room");
+            _copyUrlButton.Text = L.T("&Copy invite link");
+            _copyUrlButton.AccessibleName = L.T("Copy Listen Together invite link");
+            _stopHostButton.Text = L.T("Leave Lis&ten Together");
+            _stopHostButton.AccessibleName = L.T("Leave the Listen Together room");
+            _connectLabel.Text = L.T("Paste the full Listen Together invite link");
+            _connectUrlTextBox.AccessibleName = L.T("Paste the full Listen Together invite link");
+            _connectButton.Text = L.T("&Join room");
+            _connectButton.AccessibleName = L.T("Join a Listen Together room");
+            _disconnectButton.Text = L.T("Leave room (&D)");
+            _disconnectButton.AccessibleName = L.T("Leave the Listen Together room");
+            _statusLabel.AccessibleName = L.T("Listen Together status");
+            _playbackTextBox.AccessibleName = L.T("Room playback");
+            _closeButton.Text = L.T("Close (Esc) (&X)");
+            _closeButton.AccessibleName = L.T("Close this window and stay in the room");
         }
 
         public event EventHandler? StartHostingRequested;
@@ -214,13 +224,15 @@ namespace YTPlayer
 
         public void SetStatus(string status)
         {
-            _statusLabel.Text = string.IsNullOrWhiteSpace(status) ? "未加入一起听房间" : status;
-            _statusLabel.AccessibleName = "一起听状态：" + _statusLabel.Text;
+            string text = string.IsNullOrWhiteSpace(status) ? L.T("Not in a Listen Together room") : status;
+            if (_statusLabel.Text == text && !string.IsNullOrEmpty(_statusLabel.AccessibleName)) return;
+            _statusLabel.Text = text;
+            _statusLabel.AccessibleName = L.F($"Listen Together status: {_statusLabel.Text}");
         }
 
         public void SetPlaybackSummary(string? summary)
         {
-            string text = Utils.ReadOnlyTextBox.NormalizeLineEndings(string.IsNullOrWhiteSpace(summary) ? "加入房间后显示歌曲、播放状态和进度。" : summary);
+            string text = Utils.ReadOnlyTextBox.NormalizeLineEndings(string.IsNullOrWhiteSpace(summary) ? L.T("After you join, the song, playback status and position appear here.") : summary);
             if (_playbackTextBox.Text == text) return;
             int start = _playbackTextBox.SelectionStart, length = _playbackTextBox.SelectionLength;
             _playbackTextBox.Text = text;

@@ -14,6 +14,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        YTPlayer.L.Initialize("zh-CN");
         // All production auth/config persistence is redirected into disposable test output.
         string root = Path.Combine(AppContext.BaseDirectory, "test-data-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -273,6 +274,18 @@ internal static class Program
         await session.TickAsync(Capture, Apply, default);
         Check(local.Playback.IsPlaying && local.Playback.PositionSeconds == 46, "same failed remote state retried");
 
+        fake.Now += 2000;
+        fake.Command = FakeRoom.Remote("186016", false, fake.Now, 70000);
+        int beforePending = fake.Commands;
+        await ThrowsAsync<ListenTogetherCachePendingException>(() => session.TickAsync(Capture, (_, _) =>
+        {
+            local.Playback.IsPlaying = false;
+            throw new ListenTogetherCachePendingException();
+        }, default), "cache pending after a remote pause");
+        await session.TickAsync(Capture, Apply, default);
+        Check(!local.Playback.IsPlaying && local.Playback.PositionSeconds == 70 && fake.Commands == beforePending,
+            "partial pause application retries the remote sequence without a local echo");
+
         using var cancel = new CancellationTokenSource(); cancel.Cancel();
         int calls = fake.Calls.Count;
         await ThrowsAsync<OperationCanceledException>(() => session.TickAsync(Capture, Apply, cancel.Token), "cancelled tick");
@@ -284,6 +297,17 @@ internal static class Program
         Check(!session.IsActive && !fake.InRoom, "room leaves successfully");
         calls = fake.Calls.Count; await session.TickAsync(Capture, Apply, default);
         Check(fake.Calls.Count == calls, "no polling after leave");
+
+        fake = new FakeRoom();
+        fake.Command = FakeRoom.Remote("186016", false, fake.Now, 32000);
+        session = new ListenTogetherSession(fake.Api, "123", () => fake.Now);
+        local = Local("186016", 4, false, fake.Now);
+        await session.StartAsync(new ListenTogetherInvitation("fixture", "456"), Capture,
+            (_, _) => throw new ListenTogetherCachePendingException(), default);
+        Check(session.IsReady && session.IsActive && !session.StatusText.Contains("已同步"), "initial buffering keeps room membership without claiming sync");
+        await session.TickAsync(Capture, Apply, default);
+        Check(local.Playback.PositionSeconds == 32 && fake.Commands == 0, "guest finishes first pending sync on normal poll");
+        await session.LeaveAsync(default);
 
         fake = new FakeRoom { InRoom = true };
         session = new ListenTogetherSession(fake.Api, "123", () => fake.Now);

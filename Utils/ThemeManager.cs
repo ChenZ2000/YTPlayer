@@ -25,7 +25,8 @@ namespace YTPlayer.Utils
     internal sealed class ThemePalette
     {
         public ThemeScheme Scheme { get; }
-        public string Name { get; }
+        private readonly Func<string> _name;
+        public string Name => _name();
         public Color BaseBackground { get; }
         public Color SurfaceBackground { get; }
         public Color SurfaceAlt { get; }
@@ -45,7 +46,7 @@ namespace YTPlayer.Utils
 
         public ThemePalette(
             ThemeScheme scheme,
-            string name,
+            Func<string> name,
             Color baseBackground,
             Color surfaceBackground,
             Color surfaceAlt,
@@ -63,7 +64,7 @@ namespace YTPlayer.Utils
             Color focusRing)
         {
             Scheme = scheme;
-            Name = name;
+            _name = name;
             BaseBackground = baseBackground;
             SurfaceBackground = surfaceBackground;
             SurfaceAlt = surfaceAlt;
@@ -89,7 +90,7 @@ namespace YTPlayer.Utils
         {
             new ThemePalette(
                 ThemeScheme.GrassFresh,
-                "草绿清新",
+                () => L.T("Fresh green"),
                 Color.FromArgb(247, 248, 246),
                 Color.FromArgb(255, 255, 255),
                 Color.FromArgb(238, 243, 239),
@@ -107,7 +108,7 @@ namespace YTPlayer.Utils
                 Color.FromArgb(27, 112, 63)),
             new ThemePalette(
                 ThemeScheme.GrassSoft,
-                "草绿柔和",
+                () => L.T("Soft green"),
                 Color.FromArgb(247, 247, 244),
                 Color.FromArgb(255, 255, 255),
                 Color.FromArgb(238, 241, 238),
@@ -125,7 +126,7 @@ namespace YTPlayer.Utils
                 Color.FromArgb(57, 110, 73)),
             new ThemePalette(
                 ThemeScheme.GrassWarm,
-                "草绿暖意",
+                () => L.T("Warm green"),
                 Color.FromArgb(248, 247, 243),
                 Color.FromArgb(255, 255, 255),
                 Color.FromArgb(240, 241, 233),
@@ -143,7 +144,7 @@ namespace YTPlayer.Utils
                 Color.FromArgb(79, 106, 44)),
             new ThemePalette(
                 ThemeScheme.GrassMuted,
-                "草绿静雅",
+                () => L.T("Muted green"),
                 Color.FromArgb(246, 247, 245),
                 Color.FromArgb(255, 255, 255),
                 Color.FromArgb(238, 241, 239),
@@ -167,7 +168,7 @@ namespace YTPlayer.Utils
         private static ThemePalette _current = Palettes[0];
 
         private static readonly ThemePalette HighContrastPalette = new ThemePalette(
-            ThemeScheme.GrassFresh, "系统高对比度", SystemColors.Window, SystemColors.Window,
+            ThemeScheme.GrassFresh, () => L.T("System high contrast"), SystemColors.Window, SystemColors.Window,
             SystemColors.Control, SystemColors.WindowText, SystemColors.WindowText,
             SystemColors.WindowText, SystemColors.GrayText, SystemColors.Control,
             SystemColors.Control, SystemColors.Highlight, SystemColors.Highlight,

@@ -260,8 +260,8 @@ public partial class MainForm : Form
 		public ViewLoadRequest(string? viewSource, string? accessibleName, string loadingText, bool cancelActiveNavigation = true, int pendingFocusIndex = 0, bool suppressLoadingFocus = true)
 		{
 			ViewSource = (string.IsNullOrWhiteSpace(viewSource) ? null : viewSource);
-			AccessibleName = (string.IsNullOrWhiteSpace(accessibleName) ? "列表" : accessibleName);
-			LoadingText = (string.IsNullOrWhiteSpace(loadingText) ? "正在加载..." : loadingText);
+			AccessibleName = (string.IsNullOrWhiteSpace(accessibleName) ? L.T("List") : accessibleName);
+			LoadingText = (string.IsNullOrWhiteSpace(loadingText) ? L.T("Loading…") : loadingText);
 			CancelActiveNavigation = cancelActiveNavigation;
 			PendingFocusIndex = Math.Max(-1, pendingFocusIndex);
 			SuppressLoadingFocus = suppressLoadingFocus;
@@ -605,7 +605,7 @@ public partial class MainForm : Form
 
 	private const string PersonalFmCategoryId = "personal_fm";
 
-	private const string PersonalFmAccessibleName = "私人 FM";
+	private static string PersonalFmAccessibleName => L.T("Personal FM");
 
 	private readonly object _personalFmStateLock = new object();
 
@@ -628,9 +628,9 @@ public partial class MainForm : Form
 
         private const int PlaylistTrackIndexMapCacheLimit = 4;
 
-	private const string DownloadSongMenuText = "下载歌曲(&D)";
+	private static string DownloadSongMenuText => L.T("&Download song");
 
-	private const string DownloadSoundMenuText = "下载声音(&D)";
+	private static string DownloadSoundMenuText => L.T("&Download audio");
 
 	private const string CurrentPlayingMenuContextTag = "current_playing_context";
 
@@ -707,11 +707,9 @@ public partial class MainForm : Form
 
 	private SortState<bool> _podcastSortState = new SortState<bool>(initialOption: false, new Dictionary<bool, string>
 	{
-		{ false, "当前排序：按最新" },
-		{ true, "当前排序：节目顺序" }
+		{ false, L.T("Sorted newest first") },
+		{ true, L.T("Sorted by episode order") }
 	});
-
-	private List<LyricLine> _currentLyrics = new List<LyricLine>();
 
 	private PlaybackReportingService? _playbackReportingService;
 
@@ -721,7 +719,6 @@ public partial class MainForm : Form
 
 	private LyricsLoader _lyricsLoader = null;
 
-	private bool _autoReadLyrics = false;
 
 	private bool _hideSequenceNumbers = false;
 
@@ -730,22 +727,6 @@ public partial class MainForm : Form
 	private bool _preventSleepDuringPlayback = true;
 
 	private bool _focusFollowPlayback = true;
-
-	private CancellationTokenSource? _lyricsSpeechCts;
-
-	private readonly object _lyricsSpeechLock = new object();
-
-	private TimeSpan? _lastLyricSpeechAnchor;
-
-	private TimeSpan? _lastLyricPlaybackPosition;
-
-	private bool _suppressLyricSpeech;
-
-	private double? _resumeLyricSpeechAtSeconds;
-
-	private static readonly TimeSpan LyricsSpeechClusterTolerance = TimeSpan.FromMilliseconds(320.0);
-
-	private static readonly TimeSpan LyricJumpThreshold = TimeSpan.FromSeconds(1.5);
 
 	private System.Windows.Forms.Timer? _updateTimer;
 
@@ -1104,12 +1085,6 @@ public partial class MainForm : Form
 
         private const int NvdaCheckIntervalMs = 1000;
 
-        private DateTime _lastZdsrCheckAt = DateTime.MinValue;
-
-        private bool _isZdsrRunningCached = false;
-
-        private const int ZdsrCheckIntervalMs = 1000;
-
 	private const int ListViewSpeechColumnIndex = 0;
 
 	private const int ListViewFirstDataColumnIndex = 1;
@@ -1126,8 +1101,8 @@ public partial class MainForm : Form
 
 	private const int LongPlaylistBatchDelayMs = 1500;
 
-	private const string ListLoadingPlaceholderText = "正在加载 ...";
-	private const string ListRetryPlaceholderText = "暂无内容，刷新重试";
+	private static string ListLoadingPlaceholderText => L.T("Loading…", "list placeholder");
+	private static string ListRetryPlaceholderText => L.T("No content. Refresh to try again.");
 	private const int ListRetryPlaceholderTag = -5;
 
 	private bool _isVirtualSongListActive = false;
@@ -1202,7 +1177,6 @@ public partial class MainForm : Form
 
 	private bool _isHomePage = false;
 
-	private bool _listLoadingPlaceholderActive = false;
 
 	private string _listViewTypeSearchBuffer = string.Empty;
 
@@ -1218,7 +1192,7 @@ public partial class MainForm : Form
 
 	private bool _pendingBackNavigation = false;
 
-	private const string BaseWindowTitle = "易听";
+	private static string BaseWindowTitle => L.T("YTPlayer");
 
 	private CancellationTokenSource? _availabilityCheckCts;
 
@@ -1242,18 +1216,18 @@ public partial class MainForm : Form
 
 	private Guid? _lastNotifiedUploadFailureTaskId = null;
 
-	private static readonly (string Cat, string DisplayName, string Description)[] _homePlaylistCategoryPresets = new(string, string, string)[10]
+	private static (string Cat, string DisplayName, string Description)[] _homePlaylistCategoryPresets => new(string, string, string)[10]
 	{
-		("华语", "华语", "华语歌单"),
-		("流行", "流行", "流行歌单"),
-		("摇滚", "摇滚", "摇滚歌单"),
-		("民谣", "民谣", "民谣歌单"),
-		("电子", "电子", "电子音乐歌单"),
-		("轻音乐", "轻音乐", "轻音乐歌单"),
-		("影视原声", "影视原声", "影视原声歌单"),
-		("ACG", "ACG", "ACG歌单"),
-		("怀旧", "怀旧", "怀旧歌单"),
-		("治愈", "治愈", "治愈歌单")
+		("华语", L.T("Chinese", "music category"), L.T("Chinese playlists")),
+		("流行", L.T("Pop"), L.T("Pop playlists")),
+		("摇滚", L.T("Rock"), L.T("Rock playlists")),
+		("民谣", L.T("Folk"), L.T("Folk playlists")),
+		("电子", L.T("Electronic"), L.T("Electronic playlists")),
+		("轻音乐", L.T("Easy listening"), L.T("Easy listening playlists")),
+		("影视原声", L.T("Soundtracks"), L.T("Soundtrack playlists")),
+		("ACG", "ACG", L.T("ACG playlists")),
+		("怀旧", L.T("Nostalgia"), L.T("Nostalgia playlists")),
+		("治愈", L.T("Relaxation"), L.T("Relaxing playlists"))
 	};
 
 	private readonly object _playbackCancellationLock = new object();
@@ -1422,11 +1396,11 @@ public partial class MainForm : Form
 	{
 		{
 			ArtistSongSortOption.Hot,
-			"当前排序：按热度"
+			L.T("Sorted by popularity")
 		},
 		{
 			ArtistSongSortOption.Time,
-			"当前排序：按发布时间"
+			L.T("Sorted by release date")
 		}
 	});
 
@@ -1434,11 +1408,11 @@ public partial class MainForm : Form
 	{
 		{
 			ArtistAlbumSortOption.Latest,
-			"当前排序：按最新发布"
+			L.T("Newest releases first")
 		},
 		{
 			ArtistAlbumSortOption.Oldest,
-			"当前排序：按最早发布"
+			L.T("Oldest releases first")
 		}
 	});
 
@@ -1633,9 +1607,6 @@ public partial class MainForm : Form
 
 	private DateTime _lastAnnouncementAt = DateTime.MinValue;
 
-	private bool _focusedRefreshAnnouncementQueued = false;
-
-	private int _pendingFocusedRefreshAnnouncementIndex = -1;
 
 	private static readonly TimeSpan AnnouncementRepeatCooldown = TimeSpan.FromMilliseconds(350.0);
 
@@ -1707,7 +1678,6 @@ public partial class MainForm : Form
 
 	private ToolStripMenuItem jumpToPositionMenuItem;
 
-	private ToolStripMenuItem autoReadLyricsMenuItem;
 
 	private ToolStripMenuItem focusFollowPlaybackMenuItem;
 
@@ -1981,6 +1951,7 @@ public partial class MainForm : Form
 				{
 					if (_audioEngine != null)
 					{
+						long sampleRevision = Interlocked.Read(ref _timelineRevision);
 						double position = 0.0;
 						double duration = 0.0;
 						PlaybackState state = PlaybackState.Stopped;
@@ -2007,6 +1978,7 @@ public partial class MainForm : Form
 						bool stateChanged;
 						lock (_stateCacheLock)
 						{
+							if (sampleRevision != Interlocked.Read(ref _timelineRevision)) continue;
 							previousState = _cachedPlaybackState;
 							_cachedPosition = effectivePosition;
 							_cachedDuration = duration;
@@ -2185,7 +2157,7 @@ public partial class MainForm : Form
 		LoadConfig();
 		_trayIcon = new NotifyIcon();
 		_trayIcon.Icon = IconAssetProvider.GetAppIcon();
-		_trayIcon.Text = "易听";
+		_trayIcon.Text = L.T("YTPlayer");
 		_trayIcon.Visible = true;
 		_trayIcon.MouseClick += TrayIcon_MouseClick;
 		_trayIcon.DoubleClick += TrayIcon_DoubleClick;
@@ -2464,8 +2436,6 @@ public partial class MainForm : Form
                         backButton.FlatAppearance.MouseOverBackColor = hover;
                         backButton.FlatAppearance.MouseDownBackColor = pressed;
                         backButton.TextAlign = ContentAlignment.MiddleCenter;
-                        backButton.AccessibleName = "返回";
-                        backButton.AccessibleDescription = "返回到上一层";
                         RegisterCircularControl(backButton);
                 }
         }
@@ -4178,7 +4148,7 @@ public partial class MainForm : Form
         private int CalculatePlaylistsCreatorMinWidth(int minFlexWidth)
         {
                 int min = minFlexWidth;
-                int chinese = MeasureSingleLineWidth("中中中中") + ListViewTextHorizontalPadding;
+                int chinese = MeasureSingleLineWidth(L.T("MMMM")) + ListViewTextHorizontalPadding;
                 int digits = MeasureSingleLineWidth("88888888") + ListViewTextHorizontalPadding;
                 min = Math.Max(min, Math.Max(chinese, digits));
                 return min;
@@ -4842,7 +4812,7 @@ public partial class MainForm : Form
         private int CalculateThreeCharColumnWidth()
         {
                 int maxWidth = 0;
-                maxWidth = Math.Max(maxWidth, MeasureSingleLineWidth("中中中"));
+                maxWidth = Math.Max(maxWidth, MeasureSingleLineWidth(L.T("MMM")));
                 maxWidth = Math.Max(maxWidth, MeasureSingleLineWidth("888"));
                 if (maxWidth <= 0)
                 {
@@ -4934,9 +4904,9 @@ public partial class MainForm : Form
                         maxWidth = Math.Max(maxWidth, measure(digits));
                 }
 
-                maxWidth = Math.Max(maxWidth, measure("上一页"));
-                maxWidth = Math.Max(maxWidth, measure("下一页"));
-                maxWidth = Math.Max(maxWidth, measure("跳转"));
+                maxWidth = Math.Max(maxWidth, measure(L.T("Previous page")));
+                maxWidth = Math.Max(maxWidth, measure(L.T("Next page")));
+                maxWidth = Math.Max(maxWidth, measure(L.T("Go to page")));
                 return Math.Max(36, maxWidth + padding);
         }
 
@@ -5226,7 +5196,7 @@ public partial class MainForm : Form
                                 {
                                         continue;
                                 }
-                                string title = string.IsNullOrWhiteSpace(song.Name) ? "未知" : song.Name;
+                                string title = string.IsNullOrWhiteSpace(song.Name) ? L.T("Unknown") : song.Name;
                                 if (song.RequiresVip)
                                 {
                                         title += "  [VIP]";
@@ -5234,7 +5204,7 @@ public partial class MainForm : Form
                                 string duration = song.FormattedDuration ?? string.Empty;
                                 if (song.IsAvailable == false)
                                 {
-                                        duration = string.IsNullOrWhiteSpace(duration) ? "不可播放" : duration + " (不可播放)";
+                                        duration = string.IsNullOrWhiteSpace(duration) ? L.T("Unavailable") : L.F($"{duration} (unavailable)");
                                 }
                                 yield return new ListViewRowSnapshot(
                                         FormatIndex(checked(_virtualStartIndex + i)),
@@ -5248,15 +5218,15 @@ public partial class MainForm : Form
                         {
                                 if (_virtualHasPreviousPage)
                                 {
-                                        yield return new ListViewRowSnapshot("上一页", string.Empty, string.Empty, string.Empty, string.Empty);
+                                        yield return new ListViewRowSnapshot(L.T("Previous page"), string.Empty, string.Empty, string.Empty, string.Empty);
                                 }
                                 if (_virtualHasNextPage)
                                 {
-                                        yield return new ListViewRowSnapshot("下一页", string.Empty, string.Empty, string.Empty, string.Empty);
+                                        yield return new ListViewRowSnapshot(L.T("Next page"), string.Empty, string.Empty, string.Empty, string.Empty);
                                 }
                                 if (_virtualHasPreviousPage || _virtualHasNextPage)
                                 {
-                                        yield return new ListViewRowSnapshot("跳转", string.Empty, string.Empty, string.Empty, string.Empty);
+                                        yield return new ListViewRowSnapshot(L.T("Go to page"), string.Empty, string.Empty, string.Empty, string.Empty);
                                 }
                         }
                         yield break;
@@ -5407,7 +5377,7 @@ public partial class MainForm : Form
 	{
 		if (_initialHomeLoadCts != null)
 		{
-			StopInitialHomeLoadLoop("重启初始主页加载");
+			StopInitialHomeLoadLoop(L.T("Restarting initial home page load"));
 		}
 		_initialHomeLoadCompleted = false;
 		CancellationToken token = (_initialHomeLoadCts = new CancellationTokenSource()).Token;
@@ -5422,7 +5392,7 @@ public partial class MainForm : Form
 				{
 					if (await LoadHomePageAsync(skipSave: false, showErrorDialog, isInitialLoad: true, token))
 					{
-						StopInitialHomeLoadLoop("初始主页加载完成", cancelToken: false);
+						StopInitialHomeLoadLoop(L.T("Home page loaded"), cancelToken: false);
 						break;
 					}
 				}
@@ -5434,7 +5404,7 @@ public partial class MainForm : Form
 				showErrorDialog = false;
 				try
 				{
-					UpdateStatusBar($"主页加载失败，{1.5:F1} 秒后重试（第 {attempt + 1} 次）...");
+					UpdateStatusBar(L.F($"Could not load the home page. Retrying in {1.5:F1} seconds (attempt {attempt + 1})…"));
 					await Task.Delay(1500, token);
 				}
 				catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -5517,7 +5487,7 @@ public partial class MainForm : Form
 			InitializeRecognitionFeature();
 			InitializeListenTogetherFeature();
 			InitializeUserInstallationFeature();
-			UpdateStatusBar("就绪");
+			UpdateStatusBar(L.T("Ready"));
 		}
 		catch (Exception ex)
 		{
@@ -5545,8 +5515,8 @@ public partial class MainForm : Form
 			{
 				Debug.WriteLine("[MainForm] 后备初始化失败: " + ex2.Message);
 			}
-			MessageBox.Show("初始化失败: " + ex.Message + "\n\n音频功能可能不可用，但登录功能仍可使用。", "警告", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-			UpdateStatusBar("初始化失败（部分功能可用）");
+			MessageBox.Show(L.F($"Initialization failed. {ex.Message}\n\nAudio may be unavailable. You can still sign in."), L.T("Warning"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+			UpdateStatusBar(L.T("Initialization failed. Some features are still available."));
 		}
 	}
 
@@ -5604,16 +5574,8 @@ public partial class MainForm : Form
 		}
 		catch (Exception ex)
 		{
-			Debug.WriteLine("[Config] 加载配置失败，尝试重置: " + ex.Message);
-			try
-			{
-				_config = _configManager?.Reset();
-			}
-			catch (Exception ex2)
-			{
-				Debug.WriteLine("[Config] 重置配置失败: " + ex2.Message);
-				_config = new ConfigModel();
-			}
+			Debug.WriteLine("[Config] 加载配置失败，使用内存默认值: " + ex.Message);
+			_config = _configManager.CreateDefaultConfig();
 		}
 		if (_config == null)
 		{
@@ -5630,6 +5592,7 @@ public partial class MainForm : Form
 			configModel.SearchHistory = new List<string>();
 		}
 		InitializeSearchHistoryUi(configModel.SearchHistory);
+		InitializeLanguageMenu();
         if (_audioEngine != null)
         {
                 volumeTrackBar.Value = Math.Max(0, Math.Min(100, checked((int)Math.Round(configModel.Volume * 100.0))));
@@ -5658,7 +5621,7 @@ public partial class MainForm : Form
 		UpdateQualityMenuCheck();
 		UpdateLoginMenuItemText();
 		RefreshQualityMenuAvailability();
-		_autoReadLyrics = configModel.LyricsReadingEnabled;
+		RestoreLyricOutput();
 		_hideSequenceNumbers = configModel.SequenceNumberHidden;
 		_hideControlBar = configModel.ControlBarHidden;
 		_preventSleepDuringPlayback = configModel.PreventSleepDuringPlayback;
@@ -5670,12 +5633,7 @@ public partial class MainForm : Form
 		ApplyWindowLayoutFromConfig(configModel);
 		try
 		{
-            SetMenuItemCheckedState(autoReadLyricsMenuItem, _autoReadLyrics);
-            autoReadLyricsMenuItem.Text = (_autoReadLyrics ? "关闭歌词朗读\tF11" : "打开歌词朗读\tF11");
-			UpdatePreventSleepDuringPlaybackMenuItemText();
-			UpdateFocusFollowPlaybackMenuItemText();
-			UpdateHideSequenceMenuItemText();
-			UpdateHideControlBarMenuItemText();
+			RefreshPlaybackMenuChecks();
 			if (_hideSequenceNumbers)
 			{
 				RefreshSequenceDisplayInPlace();
@@ -5686,7 +5644,7 @@ public partial class MainForm : Form
 		catch
 		{
 		}
-		Debug.WriteLine($"[CONFIG] LyricsReadingEnabled={_autoReadLyrics}");
+		Debug.WriteLine($"[CONFIG] LyricOutputMode={CurrentLyricMode}");
 		Debug.WriteLine($"[CONFIG] SequenceNumberHidden={_hideSequenceNumbers}");
 		Debug.WriteLine($"[CONFIG] ControlBarHidden={_hideControlBar}");
 		Debug.WriteLine($"[CONFIG] PreventSleepDuringPlayback={_preventSleepDuringPlayback}");
@@ -6449,7 +6407,6 @@ public partial class MainForm : Form
 				int num = ((!volumeTrackBar.InvokeRequired) ? volumeTrackBar.Value : ((!volumeTrackBar.IsHandleCreated) ? volumeTrackBar.Value : volumeTrackBar.Invoke(() => volumeTrackBar.Value)));
 				configModel.Volume = (double)num / 100.0;
 			}
-			configModel.LyricsReadingEnabled = _autoReadLyrics;
 			configModel.SequenceNumberHidden = _hideSequenceNumbers;
 			configModel.ControlBarHidden = _hideControlBar;
 			configModel.PreventSleepDuringPlayback = _preventSleepDuringPlayback;
@@ -6566,13 +6523,15 @@ public partial class MainForm : Form
 			StopScrubKeyTimerIfIdle();
 			if (!_leftKeyPressed && !_rightKeyPressed && _seekManager != null)
 			{
-				_seekManager.FinishSeek();
+				FinishDirectionalSeek();
 			}
 		}
 	}
 
 	private void MainForm_Deactivate(object? sender, EventArgs e)
 	{
+		// The next application may already be speaking. Don't cancel its reader.
+		if (CurrentLyricMode == LyricOutputMode.InApp) _lyricSpeechActive = false;
 		bool hadMouseGesture = progressTrackBar.IsDragging;
 		progressTrackBar.EndGesture(true);
 		volumeTrackBar.EndGesture(true);
@@ -6586,7 +6545,7 @@ public partial class MainForm : Form
 		StopScrubKeyTimerIfIdle();
 		if (!_isFormClosing && !hadMouseGesture)
 		{
-			_seekManager?.FinishSeek();
+			FinishDirectionalSeek();
 		}
 	}
 
@@ -6610,6 +6569,12 @@ public partial class MainForm : Form
 		if (IsKeyboardMenuActive())
 		{
 			return base.ProcessCmdKey(ref msg, keyData);
+		}
+		if (keyData == Keys.F11)
+		{
+			// Holding the key should not cycle repeatedly through global speech.
+			if ((msg.LParam.ToInt64() & (1L << 30)) == 0) CycleLyricOutputMode();
+			return true;
 		}
 		if (keyData == (Keys.Control | Keys.Shift | Keys.L))
 		{
@@ -7037,7 +7002,7 @@ public partial class MainForm : Form
 		{
 			if (index == num2)
 			{
-				return BuildPaginationItem("上一页", -2);
+				return BuildPaginationItem(L.T("Previous page"), -2);
 			}
 			num2 = checked(num2 + 1);
 		}
@@ -7045,13 +7010,13 @@ public partial class MainForm : Form
 		{
 			if (index == num2)
 			{
-				return BuildPaginationItem("下一页", -3);
+				return BuildPaginationItem(L.T("Next page"), -3);
 			}
 			num2 = checked(num2 + 1);
 		}
 		if (_virtualShowPagination && (_virtualHasPreviousPage || _virtualHasNextPage) && index == num2)
 		{
-			return BuildPaginationItem("跳转", -4);
+			return BuildPaginationItem(L.T("Go to page"), -4);
 		}
 		return new ListViewItem(new string[6])
 		{
@@ -7069,33 +7034,8 @@ public partial class MainForm : Form
 				Tag = null
 			};
 		}
-		string text = BuildSongPrimaryText(songInfo);
-		string formattedDuration = songInfo.FormattedDuration;
-		ListViewItem listViewItem = new ListViewItem(new string[6]
-		{
-			string.Empty,
-			FormatIndex(checked(_virtualStartIndex + songIndex)),
-			text,
-			string.IsNullOrWhiteSpace(songInfo.Artist) ? string.Empty : songInfo.Artist,
-			string.IsNullOrWhiteSpace(songInfo.Album) ? string.Empty : songInfo.Album,
-			formattedDuration
-		})
-		{
-			Tag = songIndex
-		};
-		SetListViewItemPrimaryText(listViewItem, text);
-		if (songInfo.IsAvailable == false)
-		{
-			listViewItem.ForeColor = SystemColors.GrayText;
-			string text2 = (string.IsNullOrWhiteSpace(formattedDuration) ? "不可播放" : (formattedDuration + " (不可播放)"));
-			listViewItem.SubItems[5].Text = text2;
-			listViewItem.ToolTipText = "歌曲已下架或暂不可播放";
-		}
-		else
-		{
-			listViewItem.ForeColor = SystemColors.WindowText;
-			listViewItem.ToolTipText = null;
-		}
+		var listViewItem = new ListViewItem(new string[6]) { Tag = songIndex };
+		FillListViewItemFromSongInfo(listViewItem, songInfo, checked(_virtualStartIndex + songIndex));
 		return listViewItem;
 	}
 
@@ -7152,7 +7092,7 @@ public partial class MainForm : Form
 		{
 			if (index == cursor)
 			{
-				return useSequenceCandidate ? "上一页" : string.Empty;
+				return useSequenceCandidate ? L.T("Previous page") : string.Empty;
 			}
 			cursor = checked(cursor + 1);
 		}
@@ -7160,13 +7100,13 @@ public partial class MainForm : Form
 		{
 			if (index == cursor)
 			{
-				return useSequenceCandidate ? "下一页" : string.Empty;
+				return useSequenceCandidate ? L.T("Next page") : string.Empty;
 			}
 			cursor = checked(cursor + 1);
 		}
 		if (_virtualShowPagination && (_virtualHasPreviousPage || _virtualHasNextPage) && index == cursor)
 		{
-			return useSequenceCandidate ? "跳转" : string.Empty;
+			return useSequenceCandidate ? L.T("Go to page") : string.Empty;
 		}
 		return string.Empty;
 	}
@@ -7274,7 +7214,7 @@ public partial class MainForm : Form
 		int normalizedPage = NormalizePageWithCap(paginationKey, _resultsPerPage, targetPage, Math.Max(1, _maxPage), out clamped, out cappedMaxPage);
 		if (clamped)
 		{
-			UpdateStatusBar($"页码过大，已跳到第 {normalizedPage} 页");
+			UpdateStatusBar(L.F($"Page number too high. Moved to page {normalizedPage}."));
 		}
 		targetPage = normalizedPage;
 		CancellationTokenSource searchCts = null;
@@ -7286,18 +7226,18 @@ public partial class MainForm : Form
 		}
 		catch (OperationCanceledException)
 		{
-			UpdateStatusBar("搜索已取消");
+			UpdateStatusBar(L.T("Search canceled"));
 			return false;
 		}
 		catch (Exception ex2)
 		{
 			Exception ex3 = ex2;
 			Exception ex4 = ex3;
-			if (!TryHandleOperationCancelled(ex4, "搜索加载已取消"))
+			if (!TryHandleOperationCancelled(ex4, L.T("Search results loading canceled")))
 			{
 				Debug.WriteLine($"[Search] 重新加载搜索结果失败: {ex4}");
-				MessageBox.Show("无法重新加载搜索结果: " + ex4.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("搜索加载失败");
+				MessageBox.Show(L.F($"Could not reload search results. {ex4.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Search failed to load"));
 			}
 			return false;
 		}
@@ -7311,41 +7251,6 @@ public partial class MainForm : Form
 				}
 				searchCts.Dispose();
 			}
-		}
-	}
-
-	private async Task LoadLyrics(string songId, CancellationToken cancellationToken = default(CancellationToken))
-	{
-		try
-		{
-			if (cancellationToken.IsCancellationRequested)
-			{
-				return;
-			}
-			LoadedLyricsContext loadedContext = await _lyricsLoader.LoadLyricsAsync(songId, cancellationToken);
-			if (cancellationToken.IsCancellationRequested)
-			{
-				return;
-			}
-			ApplyLoadedLyricsContext(loadedContext, forceImmediateUpdate: true);
-			CancelPendingLyricSpeech(resetSuppression: true, stopGlobalTts: false);
-			if (loadedContext != null)
-			{
-				CacheLoadedLyricsContext(loadedContext);
-			}
-		}
-		catch (TaskCanceledException)
-		{
-			ApplyLoadedLyricsContext(null);
-			CancelPendingLyricSpeech(resetSuppression: true, stopGlobalTts: false);
-		}
-		catch (Exception ex2)
-		{
-			Exception ex3 = ex2;
-			Exception ex4 = ex3;
-			Debug.WriteLine("[Lyrics] 加载失败: " + ex4.Message);
-			ApplyLoadedLyricsContext(null);
-			CancelPendingLyricSpeech(resetSuppression: true, stopGlobalTts: false);
 		}
 	}
 
@@ -7388,26 +7293,26 @@ public partial class MainForm : Form
 	{
 		string text = playbackState switch
 		{
-			PlaybackState.Playing => "暂停",
-			PlaybackState.Loading => "加载中...",
-			PlaybackState.Buffering => "缓冲中...",
-			_ => "播放"
+			PlaybackState.Playing => L.T("Pause"),
+			PlaybackState.Loading => L.T("Loading…", "playback"),
+			PlaybackState.Buffering => L.T("Buffering…"),
+			_ => L.T("Play")
 		};
 		return AppendTrialMarker(text, song);
 	}
 
 	private static string GetPlaybackStatusText(PlaybackState state) => state switch
 	{
-		PlaybackState.Playing => "正在播放", PlaybackState.Paused => "已暂停",
-		PlaybackState.Buffering => "正在缓冲", PlaybackState.Loading => "正在加载",
-		_ => "已停止"
+		PlaybackState.Playing => L.T("Now playing"), PlaybackState.Paused => L.T("Paused"),
+		PlaybackState.Buffering => L.T("Buffering"), PlaybackState.Loading => L.T("Loading"),
+		_ => L.T("Stopped")
 	};
 
 	private static string AppendTrialMarker(string text, SongInfo? song)
 	{
 		if (song?.IsTrial == true)
 		{
-			text += Environment.NewLine + "试听版";
+			text += L.F($"{Environment.NewLine} preview");
 		}
 		return text;
 	}
@@ -7422,7 +7327,7 @@ public partial class MainForm : Form
 		bool shouldShowPause = playbackState == PlaybackState.Playing
 			|| playbackState == PlaybackState.Buffering
 			|| playbackState == PlaybackState.Loading;
-		string text = shouldShowPause ? "暂停(&P)" : "播放(&P)";
+		string text = shouldShowPause ? L.T("&Pause") : L.T("&Play");
 		if (trayPlayPauseMenuItem.Text != text)
 		{
 			trayPlayPauseMenuItem.Text = text;
@@ -7468,7 +7373,7 @@ public partial class MainForm : Form
 			default:
 				if (!(await TryResumeLastPlaybackAsync()))
 				{
-					UpdateStatusBar("没有可恢复的播放记录");
+					UpdateStatusBar(L.T("No playback history to resume"));
 				}
 				break;
 			}
@@ -7497,13 +7402,14 @@ public partial class MainForm : Form
 				if (resetPosition) Interlocked.Increment(ref _listenTogetherSeekVersion);
 				RefreshListenTogetherPlaybackUi(timelineChanged: true);
 				PersistPlaybackState();
-				UpdateStatusBar(resetPosition ? "已暂停并回到开头，正在同步房间。" : "已暂停，当前歌曲暂时无法回到开头。");
+				UpdateStatusBar(resetPosition ? L.T("Paused and returned to the beginning. Syncing the room.") : L.T("Paused. Cannot return to the beginning of this track right now."));
 				return;
 			}
 			_suppressAutoAdvance = true;
 			_audioEngine.Stop();
-			currentSongLabel.Text = "未播放";
-			UpdateStatusBar("已停止");
+			ResetTrackLyrics();
+			currentSongLabel.Text = L.T("Nothing playing");
+			UpdateStatusBar(L.T("Stopped"));
 			UpdatePlayButtonDescription(null);
 			SyncPlayPauseButtonText();
 			UpdateTrayIconTooltip(null);
@@ -7522,11 +7428,17 @@ public partial class MainForm : Form
 			BeginInvoke(new Action<SongInfo>(UpdatePlayButtonDescription), song);
 			return;
 		}
+		ApplyPlayButtonDescription(song);
+		UpdateCurrentPlayingMenuItem(song);
+	}
+
+	private void ApplyPlayButtonDescription(SongInfo? song)
+	{
 		bool flag = IsNarratorRunningCached();
-		string text = ((!string.IsNullOrWhiteSpace(playPauseButton.Text)) ? playPauseButton.Text : "播放/暂停");
+		string text = ((!string.IsNullOrWhiteSpace(playPauseButton.Text)) ? playPauseButton.Text : L.T("Play or pause"));
 		if (song == null)
 		{
-			string text2 = "播放/暂停";
+			string text2 = L.T("Play or pause");
 			if (playPauseButton.AccessibleDescription != text2)
 			{
 				playPauseButton.AccessibleDescription = text2;
@@ -7542,10 +7454,9 @@ public partial class MainForm : Form
 				}
 			}
 			UpdateWindowTitle(null);
-			UpdateCurrentPlayingMenuItem(null);
 			return;
 		}
-		string text4 = (song.IsTrial ? (song.Name + "(试听版)") : song.Name);
+		string text4 = (song.IsTrial ? (L.F($"{song.Name} (preview)")) : song.Name);
 		string text5 = text4 + " - " + song.Artist;
 		if (!string.IsNullOrEmpty(song.Album))
 		{
@@ -7561,7 +7472,7 @@ public partial class MainForm : Form
 			playPauseButton.AccessibleDescription = text5;
 			NotifyAccessibilityClients(playPauseButton, AccessibleEvents.DescriptionChange, -1);
 		}
-		string text6 = (flag ? (text + "，" + text5) : null);
+		string text6 = (flag ? (L.F($"{text}, {text5}")) : null);
 		if (playPauseButton.AccessibleName != text6)
 		{
 			playPauseButton.AccessibleName = text6;
@@ -7571,7 +7482,6 @@ public partial class MainForm : Form
 			}
 		}
 		UpdateWindowTitle(text5);
-		UpdateCurrentPlayingMenuItem(song);
 		Debug.WriteLine("[MainForm] 更新播放按钮描述: " + text5);
 	}
 
@@ -7625,7 +7535,7 @@ public partial class MainForm : Form
 				return;
 			}
 		}
-		string text = ((string.IsNullOrWhiteSpace(playbackDescription) || playbackDescription == "\u64AD\u653E/\u6682\u505C") ? BaseWindowTitle : (BaseWindowTitle + " - " + playbackDescription));
+		string text = ((string.IsNullOrWhiteSpace(playbackDescription) || playbackDescription == L.T("Play or pause")) ? BaseWindowTitle : (BaseWindowTitle + " - " + playbackDescription));
 		bool flag = !string.Equals(Text, text, StringComparison.Ordinal);
 		if (flag)
 		{
@@ -7744,21 +7654,15 @@ public partial class MainForm : Form
 		{
 			return;
 		}
-		double cachedPosition = GetCachedPosition();
+		double cachedPosition = _lyricSeekTarget ?? _keyboardScrubTarget ?? GetCachedPosition();
 		double cachedDuration = GetCachedDuration();
 		var timeline = NormalizePlaybackTimelineForUi(cachedPosition, cachedDuration);
 		cachedPosition = timeline.Position;
 		cachedDuration = timeline.Duration;
 		UpdateProgressTrackBarDisplay(cachedPosition, cachedDuration, announceWhenFocused: true);
-		if (_currentLyrics != null && _currentLyrics.Count > 0)
-		{
-			TimeSpan position = TimeSpan.FromSeconds(cachedPosition);
-			LyricLine currentLyric = LyricsManager.GetCurrentLyric(_currentLyrics, position);
-			if (currentLyric != null)
-			{
-				lyricsLabel.Text = currentLyric.Text;
-			}
-		}
+		if (!_lyricSeekTarget.HasValue && !_keyboardScrubTarget.HasValue)
+			UpdateLyricsAt(cachedPosition);
+
 		PlaybackState cachedPlaybackState = GetCachedPlaybackState();
 		string text2 = BuildPlayPauseButtonText(cachedPlaybackState, _audioEngine?.CurrentSong);
 		if (playPauseButton.Text != text2)
@@ -7934,7 +7838,6 @@ public partial class MainForm : Form
 				num = Math.Max(0.0, basePosition + direction);
 			}
 			Debug.WriteLine($"[MainForm] 请求 Seek: {basePosition:F1}s → {num:F1}s (方向: {direction:+0;-0})");
-			UpdateProgressTrackBarDisplay(num, duration, announceWhenFocused: true);
 			RequestSeekAndResetLyrics(num, enableScrubbing);
 		}
 	}
@@ -7959,18 +7862,6 @@ public partial class MainForm : Form
 		{
 			UpdateProgressTrackBarAccessibleName();
 		}
-	}
-
-	private void OnSeekRequested(object? sender, SeekManager.SeekRequestEventArgs e)
-	{
-		NotifyListenTogetherLocalControl();
-		_positionCoordinator?.OnSeekRequested(e.TargetSeconds, e.IsPreview, e.Version);
-	}
-
-	private void OnSeekExecuted(object? sender, SeekManager.SeekExecutionEventArgs e)
-	{
-		if (e.Success && !e.IsPreview) Interlocked.Increment(ref _listenTogetherSeekVersion);
-		_positionCoordinator?.OnSeekExecuted(e.TargetSeconds, e.Success, e.IsPreview, e.Version);
 	}
 
 	private void OnBufferingStateChanged(object sender, BufferingState state)
@@ -8000,18 +7891,18 @@ public partial class MainForm : Form
 		switch (state)
 		{
 		case BufferingState.Buffering:
-			playPauseButton.Text = AppendTrialMarker("缓冲中...", currentSong);
+			playPauseButton.Text = AppendTrialMarker(L.T("Buffering…"), currentSong);
 			playPauseButton.Enabled = true;
 			return;
 		case BufferingState.Ready:
-			playPauseButton.Text = AppendTrialMarker("就绪", currentSong);
+			playPauseButton.Text = AppendTrialMarker(L.T("Ready"), currentSong);
 			return;
 		case BufferingState.Playing:
 			playPauseButton.Text = BuildPlayPauseButtonText(PlaybackState.Playing, currentSong);
 			playPauseButton.Enabled = true;
 			return;
 		case BufferingState.LowBuffer:
-			playPauseButton.Text = AppendTrialMarker("缓冲中...", currentSong);
+			playPauseButton.Text = AppendTrialMarker(L.T("Buffering…"), currentSong);
 			return;
 		}
 		if (_audioEngine != null && _audioEngine.IsPaused)
@@ -8240,7 +8131,7 @@ public partial class MainForm : Form
 
 			SafeInvoke(delegate
 			{
-				UpdateStatusBar("网络缓冲过久，正在尝试重新连接...");
+				UpdateStatusBar(L.T("Buffering is taking too long. Reconnecting…"));
 			});
 
 			await PlaySongDirectWithCancellation(activeSong, isAutoPlayback: true, requestedQuality: lockedQuality).ConfigureAwait(continueOnCapturedContext: false);
@@ -8321,9 +8212,9 @@ public partial class MainForm : Form
 			accessibleTrackBar.SetAccessibleValueText(text, raiseValueChanged: false);
 		}
 
-		if (!string.Equals(volumeTrackBar.AccessibleName, "音量", StringComparison.Ordinal))
+		if (!string.Equals(volumeTrackBar.AccessibleName, L.T("Volume"), StringComparison.Ordinal))
 		{
-			volumeTrackBar.AccessibleName = "音量";
+			volumeTrackBar.AccessibleName = L.T("Volume");
 		}
 
 		bool descriptionChanged = !string.Equals(volumeTrackBar.AccessibleDescription, text, StringComparison.Ordinal);
@@ -8430,180 +8321,6 @@ public partial class MainForm : Form
 	{
 		ObservePlaybackReportingPosition(position);
 		EvaluatePositionStallRecovery(position);
-		DetectLyricPositionJump(position);
-		_lyricsDisplayManager?.UpdatePosition(position);
-	}
-
-	private void OnLyricUpdated(object? sender, LyricUpdateEventArgs e)
-	{
-		if (base.InvokeRequired)
-		{
-			BeginInvoke(delegate
-			{
-				OnLyricUpdated(sender, e);
-			});
-			return;
-		}
-		try
-		{
-			string formattedLyricText = _lyricsDisplayManager.GetFormattedLyricText(e.CurrentLine);
-			lyricsLabel.Text = formattedLyricText;
-			if (_autoReadLyrics && e.IsNewLine && e.CurrentLine != null)
-			{
-				HandleLyricAutoRead(e.CurrentLine);
-			}
-			if (e.IsNewLine && e.CurrentLine != null)
-			{
-				lyricsLabel.AccessibleName = "当前歌词: " + formattedLyricText;
-				Debug.WriteLine("[Lyrics] 歌词更新: " + formattedLyricText);
-			}
-		}
-		catch (Exception ex)
-		{
-			Debug.WriteLine("[Lyrics] 更新UI失败: " + ex.Message);
-		}
-	}
-
-	private void HandleLyricAutoRead(EnhancedLyricLine currentLine)
-	{
-		if (_lyricsCacheManager == null || _lyricsDisplayManager == null || currentLine == null)
-		{
-			return;
-		}
-		if (_suppressLyricSpeech)
-		{
-			double num = _resumeLyricSpeechAtSeconds ?? double.MaxValue;
-			double totalSeconds = currentLine.Time.TotalSeconds;
-			if (!(totalSeconds + 0.05 >= num))
-			{
-				return;
-			}
-			_suppressLyricSpeech = false;
-			_resumeLyricSpeechAtSeconds = null;
-		}
-		List<EnhancedLyricLine> list = _lyricsCacheManager.GetLineCluster(currentLine.Time, LyricsSpeechClusterTolerance);
-		if (list == null || list.Count == 0)
-		{
-			list = new List<EnhancedLyricLine> { currentLine };
-		}
-		TimeSpan time = list[0].Time;
-		if (_lastLyricSpeechAnchor.HasValue)
-		{
-			TimeSpan timeSpan = (time - _lastLyricSpeechAnchor.Value).Duration();
-			if (timeSpan <= LyricsSpeechClusterTolerance)
-			{
-				return;
-			}
-		}
-		List<string> list2 = (from line in list
-			from text in _lyricsDisplayManager.GetSpeechSegments(line)
-			where !string.IsNullOrWhiteSpace(text)
-			select text).Distinct<string>(StringComparer.Ordinal).ToList();
-		if (list2.Count != 0)
-		{
-			_lastLyricSpeechAnchor = time;
-			QueueLyricSpeech(list2);
-		}
-	}
-
-	private void QueueLyricSpeech(List<string> segments)
-	{
-		if (segments == null || segments.Count == 0)
-		{
-			return;
-		}
-		string textToSpeak = string.Join("，", segments);
-		CancellationToken token;
-		lock (_lyricsSpeechLock)
-		{
-			if (_lyricsSpeechCts == null)
-			{
-				_lyricsSpeechCts = new CancellationTokenSource();
-			}
-			token = _lyricsSpeechCts.Token;
-		}
-		Task.Run(delegate
-		{
-			try
-			{
-				if (!token.IsCancellationRequested && !string.IsNullOrWhiteSpace(textToSpeak))
-				{
-					bool flag = TtsHelper.SpeakText(textToSpeak, interrupt: false);
-					Debug.WriteLine("[TTS] Speak '" + textToSpeak + "': " + (flag ? "成功" : "失败"));
-				}
-			}
-			catch (OperationCanceledException)
-			{
-				Debug.WriteLine("[TTS] 歌词朗读任务被取消");
-			}
-		}, token);
-	}
-
-	private void CancelPendingLyricSpeech(bool resetSuppression = true, bool stopGlobalTts = true)
-	{
-		lock (_lyricsSpeechLock)
-		{
-			if (_lyricsSpeechCts != null)
-			{
-				_lyricsSpeechCts.Cancel();
-				_lyricsSpeechCts.Dispose();
-				_lyricsSpeechCts = null;
-			}
-		}
-		if (stopGlobalTts)
-		{
-			TtsHelper.StopSpeaking();
-		}
-		_lastLyricSpeechAnchor = null;
-		_lastLyricPlaybackPosition = null;
-		if (resetSuppression)
-		{
-			_suppressLyricSpeech = false;
-			_resumeLyricSpeechAtSeconds = null;
-		}
-	}
-
-	private void DetectLyricPositionJump(TimeSpan position)
-	{
-		if (!_autoReadLyrics)
-		{
-			_lastLyricPlaybackPosition = position;
-			return;
-		}
-		if (_lastLyricPlaybackPosition.HasValue)
-		{
-			double num = Math.Abs((position - _lastLyricPlaybackPosition.Value).TotalSeconds);
-			if (num >= LyricJumpThreshold.TotalSeconds)
-			{
-				CancelPendingLyricSpeech(resetSuppression: false);
-				BeginLyricSeekSuppression(position.TotalSeconds);
-			}
-		}
-		_lastLyricPlaybackPosition = position;
-	}
-
-	private void BeginLyricSeekSuppression(double targetPosition)
-	{
-		_suppressLyricSpeech = true;
-		_resumeLyricSpeechAtSeconds = targetPosition;
-	}
-
-	private void RequestSeekAndResetLyrics(double targetPosition, bool preview = false)
-	{
-		TryCancelPendingLongSeek();
-		CancelPendingLyricSpeech(resetSuppression: false);
-		BeginLyricSeekSuppression(targetPosition);
-		_lastLyricPlaybackPosition = TimeSpan.FromSeconds(targetPosition);
-		if (_seekManager != null)
-		{
-			_seekManager.RequestSeek(targetPosition, preview);
-		}
-		else
-		{
-			NotifyListenTogetherLocalControl();
-			if (_audioEngine?.SetPosition(targetPosition) == true && !preview)
-				Interlocked.Increment(ref _listenTogetherSeekVersion);
-		}
 	}
 
 	private bool TryCancelPendingLongSeek(bool? resumePlayback = null)
@@ -8770,19 +8487,20 @@ public partial class MainForm : Form
 				Debug.WriteLine($"[MainForm] 无缝切歌：未匹配焦点跟随路由，Route={playbackMoveResult.Route}");
 				break;
 			}
-			string message = (nextSong.IsTrial ? ("正在播放: " + nextSong.Name + " [试听版]") : ("正在播放: " + nextSong.Name));
+			string message = (nextSong.IsTrial ? (L.F($"Now playing: {nextSong.Name} [preview]")) : (L.F($"Now playing: {nextSong.Name}")));
 			UpdateStatusBar(message);
 			SafeInvoke(delegate
 			{
-				string text = (nextSong.IsTrial ? (nextSong.Name + "(试听版)") : nextSong.Name);
+				string text = (nextSong.IsTrial ? (L.F($"{nextSong.Name} (preview)")) : nextSong.Name);
 				currentSongLabel.Text = text + " - " + nextSong.Artist;
 				playPauseButton.Text = BuildPlayPauseButtonText(PlaybackState.Playing, nextSong);
 				UpdatePlayButtonDescription(nextSong);
 				UpdateTrayIconTooltip(nextSong);
 				SyncPlayPauseButtonText();
 			});
-			ApplyLoadedLyricsContext(null);
-			LoadLyrics(nextSong.Id);
+			_positionCoordinator?.ResetForTrack(nextSong.Id);
+			ResetTrackLyrics();
+			LoadLyrics(nextSong);
 			SafeInvoke(delegate
 			{
 				RefreshNextSongPreload();
@@ -9064,12 +8782,12 @@ public partial class MainForm : Form
                         return;
                 }
                 UpdateStatusBar(message);
-                AnnounceStatusStripAccessibility(message);
+                AnnounceUiMessage(message);
         }
 
         private void AnnouncePlaybackFailure(string? reason = null)
         {
-                string text = string.IsNullOrWhiteSpace(reason) ? "播放失败" : ("播放失败: " + reason);
+                string text = string.IsNullOrWhiteSpace(reason) ? L.T("Playback failed") : (L.F($"Playback failed. {reason}"));
                 AnnounceStatusBarMessage(text);
         }
 
@@ -9112,7 +8830,7 @@ public partial class MainForm : Form
 				_playButtonTextBeforeLoading = playPauseButton?.Text;
 				if (playPauseButton != null)
 				{
-					playPauseButton.Text = "加载中...";
+					playPauseButton.Text = L.T("Loading…", "playback");
 					playPauseButton.Enabled = false;
 				}
                                 if (toolStripStatusLabel1 != null)
@@ -9352,12 +9070,6 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 				e.Handled = true;
 				e.SuppressKeyPress = true;
 				ShowOutputDeviceDialogAsync();
-			}
-			else if (e.KeyCode == Keys.F11)
-			{
-				e.Handled = true;
-				e.SuppressKeyPress = true;
-				ToggleAutoReadLyrics();
 			}
 			else if (e.KeyCode == Keys.F12)
 			{
@@ -9856,7 +9568,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 			{
 				return false;
 			}
-			commentTarget = new CommentTarget(song.Id, CommentType.Song, string.IsNullOrWhiteSpace(song.Name) ? "歌曲" : song.Name, song.Artist);
+			commentTarget = new CommentTarget(song.Id, CommentType.Song, string.IsNullOrWhiteSpace(song.Name) ? L.T("Song") : song.Name, song.Artist);
 			return true;
 		}
 		case MenuEntityKind.Playlist:
@@ -9866,7 +9578,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 			{
 				return false;
 			}
-			commentTarget = new CommentTarget(playlist.Id, CommentType.Playlist, string.IsNullOrWhiteSpace(playlist.Name) ? "歌单" : playlist.Name, playlist.Creator);
+			commentTarget = new CommentTarget(playlist.Id, CommentType.Playlist, string.IsNullOrWhiteSpace(playlist.Name) ? L.T("Playlist") : playlist.Name, playlist.Creator);
 			return true;
 		}
 		case MenuEntityKind.Album:
@@ -9876,7 +9588,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 			{
 				return false;
 			}
-			commentTarget = new CommentTarget(album.Id, CommentType.Album, string.IsNullOrWhiteSpace(album.Name) ? "专辑" : album.Name, album.Artist);
+			commentTarget = new CommentTarget(album.Id, CommentType.Album, string.IsNullOrWhiteSpace(album.Name) ? L.T("Album") : album.Name, album.Artist);
 			return true;
 		}
 		case MenuEntityKind.Category:
@@ -9895,10 +9607,10 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 				playlistInfo = new PlaylistInfo
 				{
 					Id = currentUserId.ToString(CultureInfo.InvariantCulture),
-					Name = "喜欢的音乐"
+					Name = L.T("Liked songs")
 				};
 			}
-			commentTarget = new CommentTarget(playlistInfo.Id, CommentType.Playlist, string.IsNullOrWhiteSpace(playlistInfo.Name) ? "喜欢的音乐" : playlistInfo.Name, playlistInfo.Creator);
+			commentTarget = new CommentTarget(playlistInfo.Id, CommentType.Playlist, string.IsNullOrWhiteSpace(playlistInfo.Name) ? L.T("Liked songs") : playlistInfo.Name, playlistInfo.Creator);
 			return true;
 		default:
 			return false;
@@ -9947,7 +9659,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		SaveConfig();
 		UpdatePlaybackOrderMenuCheck();
 		RefreshNextSongPreload();
-		string text = _config.PlaybackOrder;
+		string text = PlaybackOrderDisplayName(_config.PlaybackOrder);
 		NotifyListenTogetherLocalControl();
 		AnnounceUiMessage(text, interrupt: true);
 		UpdateStatusBar(text);
@@ -10143,15 +9855,15 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		}
 		if (song == null)
 		{
-			_trayIcon.Text = "易听";
+			_trayIcon.Text = L.T("YTPlayer");
 			Debug.WriteLine("[MainForm] 托盘提示已重置为未播放状态");
 			return;
 		}
 		string stateText = GetPlaybackStatusText(isPaused ? PlaybackState.Paused : _audioEngine?.GetPlaybackState() ?? PlaybackState.Stopped);
-		string text = stateText + "：" + song.Name + " - " + song.Artist;
+		string text = L.F($"{stateText}: {song.Name} - {song.Artist}");
 		if (song.IsTrial)
 		{
-			text += " [试听版]";
+			text += L.T(" [preview]");
 		}
 		if (!string.IsNullOrEmpty(song.Album))
 		{
@@ -10173,7 +9885,16 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		Debug.WriteLine("[MainForm] 更新托盘提示: " + _trayIcon.Text);
 	}
 
-	private void ShowTrayBalloonTip(SongInfo song, string state = "正在播放")
+    private static string PlaybackOrderDisplayName(string key) => key switch
+    {
+        "顺序播放" => L.T("Play in order"),
+        "列表循环" => L.T("Repeat all"),
+        "单曲循环" => L.T("Repeat one"),
+        "随机播放" => L.T("Shuffle"),
+        _ => key
+    };
+
+    private void ShowTrayBalloonTip(SongInfo song)
 	{
 		if (_trayIcon == null || song == null)
 		{
@@ -10181,17 +9902,17 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		}
 		if (base.InvokeRequired)
 		{
-			BeginInvoke(new Action<SongInfo, string>(ShowTrayBalloonTip), song, state);
+			BeginInvoke(new Action<SongInfo>(ShowTrayBalloonTip), song);
 			return;
 		}
 		try
 		{
-			string balloonTipTitle = "易听";
-			string text = state + "：" + song.Name + " - " + song.Artist;
+			string balloonTipTitle = L.T("YTPlayer");
+			string text = L.F($"{L.T("Now playing")}: {song.Name} - {song.Artist}");
 			if (!string.IsNullOrEmpty(song.Level))
 			{
 				string qualityDisplayName = NeteaseApiClient.GetQualityDisplayName(song.Level);
-				text = text + "\n音质：" + qualityDisplayName;
+				text = L.F($"{text}\nAudio quality: {qualityDisplayName}");
 			}
 			_trayIcon.BalloonTipTitle = balloonTipTitle;
 			_trayIcon.BalloonTipText = text;
@@ -10329,7 +10050,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 						{
 							UpdateLoginMenuItemText();
 							RefreshQualityMenuAvailability();
-							UpdateStatusBar("已退出登录");
+							UpdateStatusBar(L.T("Signed out"));
 							if (_isHomePage)
 							{
 								Debug.WriteLine("[LoginMenuItem] 退出登录后当前在主页，刷新主页");
@@ -10357,7 +10078,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 					{
 						UpdateLoginMenuItemText();
 						RefreshQualityMenuAvailability();
-						UpdateStatusBar("已退出登录");
+						UpdateStatusBar(L.T("Signed out"));
 						if (_isHomePage)
 						{
 							Debug.WriteLine("[LoginMenuItem] 退出登录后当前在主页，刷新主页");
@@ -10401,7 +10122,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 				catch (Exception ex)
 				{
 					Debug.WriteLine("[LoginMenuItem] ✗ API客户端初始化失败: " + ex.Message);
-					MessageBox.Show("无法初始化登录功能：\n\n" + ex.Message + "\n\n请尝试重新启动应用程序。", "初始化错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					MessageBox.Show(L.F($"Could not initialize sign-in.\n\n{ex.Message}\n\nTry restarting YTPlayer."), L.T("Initialization error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					return;
 				}
 			}
@@ -10416,7 +10137,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 				catch (Exception ex3)
 				{
 					Debug.WriteLine("[LoginMenuItem] 事件处理异常: " + ex3.Message);
-					MessageBox.Show("更新菜单失败: " + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					MessageBox.Show(L.F($"Could not update the menu. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				}
 			};
 			Debug.WriteLine("[LoginMenuItem] 调用loginForm.ShowDialog()...");
@@ -10426,7 +10147,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		}
 		catch (Exception ex2)
 		{
-			MessageBox.Show("登录失败: " + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			MessageBox.Show(L.F($"Sign-in failed. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 		}
 	}
 
@@ -10444,14 +10165,14 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
                 if (flag)
                 {
                         string text = _accountState?.Nickname;
-                        string text2 = (string.IsNullOrEmpty(text) ? "用户信息" : text);
+                        string text2 = (string.IsNullOrEmpty(text) ? L.T("Account information") : text);
                         Debug.WriteLine("[UpdateLoginMenuItemText] 设置菜单项为: " + text2);
                         loginMenuItem.Text = text2;
                 }
                 else
                 {
                         Debug.WriteLine("[UpdateLoginMenuItemText] 设置菜单项为: 登录");
-                        loginMenuItem.Text = "登录";
+                        loginMenuItem.Text = L.T("Sign in");
                 }
 	}
 
@@ -10460,7 +10181,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		if (1 == 0)
 		{
 		}
-		string result = ((vipType == 10) ? "豪华VIP" : ((vipType != 11) ? ((vipType > 0) ? "普通VIP" : "普通用户") : "黑胶VIP"));
+		string result = ((vipType == 10) ? L.T("Premium VIP") : ((vipType != 11) ? ((vipType > 0) ? L.T("Standard VIP") : L.T("Standard account")) : L.T("Vinyl VIP")));
 		if (1 == 0)
 		{
 		}
@@ -10504,7 +10225,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		}
 		Debug.WriteLine("[LoginMenuItem] 从_apiClient读取Cookie:");
 		string musicU = _apiClient.MusicU;
-		string text = (string.IsNullOrEmpty(musicU) ? "未设置⚠\ufe0f" : $"已设置({musicU.Length}字符)");
+		string text = (string.IsNullOrEmpty(musicU) ? L.T("Not set ⚠️") : L.F($"Set ({musicU.Length} characters)"));
 		Debug.WriteLine("[LoginMenuItem]   _apiClient.MusicU=" + text);
 		Debug.WriteLine("[LoginMenuItem]   _apiClient.CsrfToken=" + (_apiClient.CsrfToken ?? "未设置⚠\ufe0f"));
 		SyncConfigFromApiClient(args, persist: true);
@@ -10526,7 +10247,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		Debug.WriteLine("[LoginMenuItem] 账户状态已更新:");
 		Debug.WriteLine($"[LoginMenuItem]   _accountState.IsLoggedIn={_accountState?.IsLoggedIn}");
 		string text2 = _accountState?.MusicU;
-		string text3 = (string.IsNullOrEmpty(text2) ? "未设置⚠\ufe0f" : ("已设置(" + text2.Substring(0, Math.Min(20, text2.Length)) + "...)"));
+		string text3 = (string.IsNullOrEmpty(text2) ? L.T("Not set ⚠️") : (L.F($"Set ({text2.Substring(0, Math.Min(20, text2.Length))}…)")));
 		Debug.WriteLine("[LoginMenuItem]   _accountState.MusicU=" + text3);
 		Debug.WriteLine("[LoginMenuItem]   _accountState.CsrfToken=" + (_accountState?.CsrfToken ?? "未设置⚠\ufe0f"));
 		Debug.WriteLine("[LoginMenuItem]   _accountState.Nickname=" + _accountState?.Nickname);
@@ -10534,7 +10255,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		Debug.WriteLine("[LoginMenuItem]   _accountState.AvatarUrl=" + (_accountState?.AvatarUrl ?? "未设置⚠\ufe0f"));
 		Debug.WriteLine($"[LoginMenuItem]   _accountState.VipType={_accountState?.VipType}");
 		Debug.WriteLine($"[LoginMenuItem]   UsePersonalCookie(自动)={_apiClient.UsePersonalCookie}");
-		UpdateStatusBar("登录成功！欢迎 " + args.Nickname + " (" + GetVipDescription(args.VipType) + ")");
+		UpdateStatusBar(L.F($"Signed in. Welcome, {args.Nickname} ({GetVipDescription(args.VipType)})"));
 		UpdateLoginMenuItemText();
 		RefreshQualityMenuAvailability();
 		menuStrip1.Invalidate();
@@ -10612,8 +10333,8 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		{
 			if (_trayIcon != null)
 			{
-				_trayIcon.BalloonTipTitle = "易听";
-				_trayIcon.BalloonTipText = "窗口已隐藏，单击托盘图标可恢复";
+				_trayIcon.BalloonTipTitle = L.T("YTPlayer");
+				_trayIcon.BalloonTipText = L.T("YTPlayer is hidden. Click its system tray icon to restore it.");
 				_trayIcon.ShowBalloonTip(2000);
 			}
 			Hide();
@@ -10839,7 +10560,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		catch (Exception ex)
 		{
 			Debug.WriteLine("[MainForm] 跳转对话框错误: " + ex.Message);
-			MessageBox.Show("跳转失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			MessageBox.Show(L.F($"Could not jump to the selected position. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 		}
 	}
 
@@ -10847,7 +10568,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 	{
 		if (_audioEngine == null)
 		{
-			MessageBox.Show(this, "音频引擎尚未初始化。", "输出设备", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(this, L.T("The audio engine is not ready."), L.T("Output device"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		List<AudioOutputDeviceInfo> devices;
@@ -10859,12 +10580,12 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			MessageBox.Show(this, "无法获取输出设备列表: " + ex3.Message, "输出设备", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			MessageBox.Show(this, L.F($"Could not list output devices. {ex3.Message}"), L.T("Output device"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			return;
 		}
 		if (devices.Count == 0)
 		{
-			MessageBox.Show(this, "未检测到可用的声音输出设备。", "输出设备", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(this, L.T("No audio output devices found."), L.T("Output device"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		using OutputDeviceDialog dialog = new OutputDeviceDialog(devices, _audioEngine.ActiveOutputDeviceId);
@@ -10881,18 +10602,18 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		}
 		catch (OperationCanceledException)
 		{
-			MessageBox.Show(this, "切换输出设备超时。", "输出设备", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+			MessageBox.Show(this, L.T("Switching output devices timed out."), L.T("Output device"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 			return;
 		}
 		catch (Exception ex)
 		{
 			Exception ex5 = ex;
-			MessageBox.Show(this, "切换输出设备失败: " + ex5.Message, "输出设备", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+			MessageBox.Show(this, L.F($"Could not switch output devices. {ex5.Message}"), L.T("Output device"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 			return;
 		}
 		if (!switchResult.IsSuccess)
 		{
-			MessageBox.Show(this, "切换输出设备失败: " + switchResult.ErrorMessage, "输出设备", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+			MessageBox.Show(this, L.F($"Could not switch output devices. {switchResult.ErrorMessage}"), L.T("Output device"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 			return;
 		}
 		AudioOutputDeviceInfo appliedDevice = switchResult.Device ?? selectedDevice;
@@ -10901,7 +10622,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 			_config.OutputDevice = appliedDevice.DeviceId;
 			_configManager?.Save(_config);
 		}
-		UpdateStatusBar("输出设备已切换到: " + appliedDevice.DisplayName);
+		UpdateStatusBar(L.F($"Audio output: {appliedDevice.DisplayName}"));
 	}
 
 	private void sequentialMenuItem_Click(object sender, EventArgs e)
@@ -11068,13 +10789,13 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 
 	private string GetHighestAvailableQualityName()
 	{
-		if (masterQualityMenuItem.Enabled) return masterQualityMenuItem.Text;
-		if (dolbyQualityMenuItem.Enabled) return dolbyQualityMenuItem.Text;
-		if (surroundHDQualityMenuItem.Enabled) return surroundHDQualityMenuItem.Text;
-		if (hiresQualityMenuItem.Enabled) return hiresQualityMenuItem.Text;
-		if (losslessQualityMenuItem.Enabled) return losslessQualityMenuItem.Text;
-		if (highQualityMenuItem.Enabled) return highQualityMenuItem.Text;
-		return standardQualityMenuItem.Text;
+		if (masterQualityMenuItem.Enabled) return NeteaseApiClient.QualityOrder[6];
+		if (dolbyQualityMenuItem.Enabled) return NeteaseApiClient.QualityOrder[5];
+		if (surroundHDQualityMenuItem.Enabled) return NeteaseApiClient.QualityOrder[4];
+		if (hiresQualityMenuItem.Enabled) return NeteaseApiClient.QualityOrder[3];
+		if (losslessQualityMenuItem.Enabled) return NeteaseApiClient.QualityOrder[2];
+		if (highQualityMenuItem.Enabled) return NeteaseApiClient.QualityOrder[1];
+		return NeteaseApiClient.QualityOrder[0];
 	}
 
 	private void qualityMenuItem_Click(object sender, EventArgs e)
@@ -11083,7 +10804,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		{
 			return;
 		}
-		string text = toolStripMenuItem.Text;
+		if (toolStripMenuItem.Tag is not string text) return;
 		if (!(_config.DefaultQuality == text))
 		{
 			string defaultQuality = _config.DefaultQuality;
@@ -11095,7 +10816,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 			{
 				RefreshNextSongPreload();
 			}
-			UpdateStatusBar("已切换到 " + text);
+			UpdateStatusBar(L.F($"Switched to {toolStripMenuItem.Text}"));
 			Debug.WriteLine("[Quality] 音质已从 " + defaultQuality + " 切换到 " + text + "，多音质缓存已保留，将重新预加载下一首");
 		}
 	}
@@ -11132,7 +10853,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 
                         if (!File.Exists(updaterPath))
                         {
-                                MessageBox.Show(this, "未找到更新程序 YTPlayer.Updater.exe，请重新安装或修复。", "更新失败", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+                                MessageBox.Show(this, L.T("YTPlayer.Updater.exe was not found. Repair or reinstall YTPlayer."), L.T("Update failed"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
                                 return false;
                         }
 
@@ -11172,11 +10893,11 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
                         Process process = Process.Start(startInfo);
                         if (process == null)
                         {
-                                throw new InvalidOperationException("无法启动更新程序。");
+                                throw new InvalidOperationException(L.T("Could not start the updater."));
                         }
                         _isApplicationExitRequested = true;
                         string planVersionLabel = GetPlanVersionLabel(plan);
-                        UpdateStatusBar("正在准备更新至 " + planVersionLabel);
+                        UpdateStatusBar(L.F($"Preparing to update to {planVersionLabel}"));
                         Task.Run(async delegate
                         {
                                 await Task.Delay(300).ConfigureAwait(false);
@@ -11189,7 +10910,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
                 }
                 catch (Exception ex)
                 {
-                        MessageBox.Show(this, "启动更新程序失败：" + ex.Message, "更新失败", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+                        MessageBox.Show(this, L.F($"Could not start the updater. {ex.Message}"), L.T("Update failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
                         return false;
                 }
         }
@@ -11290,7 +11011,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 	{
 		if (plan == null)
 		{
-			return "最新版本";
+			return L.T("Latest version");
 		}
 		string text = plan.DisplayVersion;
 		if (string.IsNullOrWhiteSpace(text))
@@ -11299,7 +11020,7 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		}
 		if (string.IsNullOrWhiteSpace(text))
 		{
-			return "最新版本";
+			return L.T("Latest version");
 		}
 		return text.StartsWith("v", StringComparison.OrdinalIgnoreCase) ? text : ("v" + text);
 	}
@@ -11408,11 +11129,6 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		aboutDialog.ShowDialog(this);
 	}
 
-	private void autoReadLyricsMenuItem_Click(object sender, EventArgs e)
-	{
-		ToggleAutoReadLyrics();
-	}
-
 	private void focusFollowPlaybackMenuItem_Click(object sender, EventArgs e)
 	{
 		ToggleFocusFollowPlayback();
@@ -11473,34 +11189,12 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		SetMenuItemCheckedState(themeGrassMutedMenuItem, scheme == ThemeScheme.GrassMuted);
 	}
 
-private void ToggleAutoReadLyrics()
-{
-        _autoReadLyrics = !_autoReadLyrics;
-        if (!_autoReadLyrics)
-        {
-                CancelPendingLyricSpeech();
-        }
-        try
-        {
-                SetMenuItemCheckedState(autoReadLyricsMenuItem, _autoReadLyrics);
-                autoReadLyricsMenuItem.Text = (_autoReadLyrics ? "关闭歌词朗读\tF11" : "打开歌词朗读\tF11");
-        }
-        catch
-        {
-        }
-		string text = (_autoReadLyrics ? "已开启歌词朗读" : "已关闭歌词朗读");
-		AnnounceUiMessage(text, interrupt: true);
-		UpdateStatusBar(text);
-		Debug.WriteLine("[TTS] 歌词朗读: " + (_autoReadLyrics ? "开启" : "关闭"));
-		SaveConfig();
-	}
-
 private void TogglePreventSleepDuringPlayback()
 {
 	_preventSleepDuringPlayback = !_preventSleepDuringPlayback;
-	UpdatePreventSleepDuringPlaybackMenuItemText();
+	RefreshPlaybackMenuChecks();
 	UpdatePlaybackPowerRequests(IsPlaybackActiveState(GetCachedPlaybackState()));
-	string message = (_preventSleepDuringPlayback ? "已开启播放时禁止睡眠/息屏" : "已关闭播放时禁止睡眠/息屏");
+	string message = (_preventSleepDuringPlayback ? L.T("PC and screen will stay awake during playback") : L.T("PC and screen can sleep during playback"));
 	AnnounceUiMessage(message, interrupt: true);
 	UpdateStatusBar(message);
 	Debug.WriteLine("[Power] 播放时禁止睡眠/息屏: " + (_preventSleepDuringPlayback ? "开启" : "关闭"));
@@ -11510,63 +11204,26 @@ private void TogglePreventSleepDuringPlayback()
 private void ToggleFocusFollowPlayback()
 {
 	_focusFollowPlayback = !_focusFollowPlayback;
-	UpdateFocusFollowPlaybackMenuItemText();
+	RefreshPlaybackMenuChecks();
 	if (!_focusFollowPlayback)
 	{
 		ClearPlaybackFollowPendingState();
 	}
-	string message = (_focusFollowPlayback ? "\u5DF2\u5F00\u542F\u64AD\u653E\u7126\u70B9\u8DDF\u968F" : "\u5DF2\u5173\u95ED\u64AD\u653E\u7126\u70B9\u8DDF\u968F");
+	string message = (_focusFollowPlayback ? L.T("Focus follows the current track") : L.T("Focus no longer follows the current track"));
 	AnnounceUiMessage(message, interrupt: true);
 	UpdateStatusBar(message);
 	Debug.WriteLine("[FocusFollow] \u64AD\u653E\u7126\u70B9\u8DDF\u968F: " + (_focusFollowPlayback ? "\u5F00\u542F" : "\u5173\u95ED"));
 	SaveConfig();
 }
 
-private void UpdateFocusFollowPlaybackMenuItemText()
-{
-	try
-	{
-		SetMenuItemCheckedState(focusFollowPlaybackMenuItem, _focusFollowPlayback);
-	}
-	catch
-	{
-	}
-}
-
-private void UpdatePreventSleepDuringPlaybackMenuItemText()
-{
-	try
-	{
-		SetMenuItemCheckedState(preventSleepDuringPlaybackMenuItem, _preventSleepDuringPlayback);
-	}
-	catch
-	{
-	}
-}
-
-private void UpdateHideSequenceMenuItemText()
-{
-        try
-        {
-                ClearMenuItemCheckedState(hideSequenceMenuItem);
-                hideSequenceMenuItem.Text = (_hideSequenceNumbers ? "显示序号\tF8" : "隐藏序号\tF8");
-        }
-        catch
-        {
-        }
-}
-
-private void UpdateHideControlBarMenuItemText()
-{
-        try
-        {
-                ClearMenuItemCheckedState(hideControlBarMenuItem);
-                hideControlBarMenuItem.Text = (_hideControlBar ? "显示控制栏\tF7" : "隐藏控制栏\tF7");
-        }
-        catch
-        {
-        }
-}
+    private void RefreshPlaybackMenuChecks()
+    {
+        RefreshDesktopLyricCommands();
+        SetMenuItemCheckedState(focusFollowPlaybackMenuItem, _focusFollowPlayback);
+        SetMenuItemCheckedState(preventSleepDuringPlaybackMenuItem, _preventSleepDuringPlayback);
+        SetMenuItemCheckedState(hideSequenceMenuItem, !_hideSequenceNumbers);
+        SetMenuItemCheckedState(hideControlBarMenuItem, !_hideControlBar);
+    }
 
 private void AnnounceFocusedListViewItemAfterSequenceToggle()
 {
@@ -11584,10 +11241,10 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 	private async Task ToggleSequenceNumberHiddenAsync()
 	{
 		_hideSequenceNumbers = !_hideSequenceNumbers;
-		UpdateHideSequenceMenuItemText();
+		RefreshPlaybackMenuChecks();
 		RefreshSequenceDisplayInPlace();
 		AnnounceFocusedListViewItemAfterSequenceToggle();
-		string message = (_hideSequenceNumbers ? "已隐藏序号" : "已显示序号");
+		string message = (_hideSequenceNumbers ? L.T("Row numbers hidden") : L.T("Row numbers shown"));
 		AnnounceUiMessage(message, interrupt: true);
 		UpdateStatusBar(message);
 		Debug.WriteLine("[TTS] 序号隐藏: " + (_hideSequenceNumbers ? "开启" : "关闭"));
@@ -11619,9 +11276,9 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 	private void ToggleControlBarHidden()
 	{
 		_hideControlBar = !_hideControlBar;
-		UpdateHideControlBarMenuItemText();
+		RefreshPlaybackMenuChecks();
 		ApplyControlBarVisibility();
-		string text = (_hideControlBar ? "已隐藏控制栏" : "已显示控制栏");
+		string text = (_hideControlBar ? L.T("Control bar hidden") : L.T("Control bar shown"));
 		AnnounceUiMessage(text, interrupt: true);
 		UpdateStatusBar(text);
 		Debug.WriteLine("[TTS] 控制栏隐藏: " + (_hideControlBar ? "开启" : "关闭"));
@@ -11633,13 +11290,13 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		SongInfo selectedSongFromContextMenu = GetSelectedSongFromContextMenu(sender);
 		if (selectedSongFromContextMenu == null)
 		{
-			ShowContextSongMissingMessage("插播的歌曲");
+			ShowContextSongMissingMessage(L.T("to play next"));
 			return;
 		}
 		_playbackQueue.SetPendingInjection(selectedSongFromContextMenu, _currentViewSource);
-		UpdateStatusBar("已设置下一首插播：" + selectedSongFromContextMenu.Name + " - " + selectedSongFromContextMenu.Artist);
-		string text = (string.IsNullOrWhiteSpace(selectedSongFromContextMenu.Name) ? "未知歌曲" : selectedSongFromContextMenu.Name.Trim());
-		AnnounceUiMessage("以插播：" + text, interrupt: true);
+		UpdateStatusBar(L.F($"Up next: {selectedSongFromContextMenu.Name} - {selectedSongFromContextMenu.Artist}"));
+		string text = (string.IsNullOrWhiteSpace(selectedSongFromContextMenu.Name) ? L.T("Unknown song") : selectedSongFromContextMenu.Name.Trim());
+		AnnounceUiMessage(L.F($"Up next: {text}"), interrupt: true);
 		Debug.WriteLine("[MainForm] 设置插播歌曲: " + selectedSongFromContextMenu.Name);
 		RefreshNextSongPreload();
 	}
@@ -11658,10 +11315,10 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		}
 		if (string.IsNullOrWhiteSpace(playlist.Id))
 		{
-			throw new InvalidOperationException("歌单缺少有效的标识。");
+			throw new InvalidOperationException(L.T("This playlist has no valid ID."));
 		}
 		string playlistId = playlist.Id;
-		string playlistName = string.IsNullOrWhiteSpace(playlist.Name) ? ("歌单 " + playlistId) : playlist.Name;
+		string playlistName = string.IsNullOrWhiteSpace(playlist.Name) ? (L.F($"Playlist {playlistId}")) : playlist.Name;
 		          string viewSource = (string.IsNullOrWhiteSpace(operationName) ? ("playlist:" + playlistId) : operationName);
           List<SongInfo> skeletonSongs = playlist.Songs ?? new List<SongInfo>();
           int loadedCount = skeletonSongs.Count;
@@ -11682,20 +11339,20 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
           {
                   if (playlist.TrackCount > 0 && loadedCount < playlist.TrackCount)
                   {
-                          statusText = $"歌单: {playlistName} · 已加载 {loadedCount}/{playlist.TrackCount} 首";
+                          statusText = L.F($"Playlist: {playlistName} · Loaded {loadedCount} of {playlist.TrackCount} songs");
                   }
                   else
                   {
-                          statusText = $"歌单: {playlistName} · 共 {loadedCount} 首";
+                          statusText = L.F($"Playlist: {playlistName} · Songs: {loadedCount}");
                   }
           }
           else if (playlist.TrackCount > 0)
           {
-                  statusText = $"歌单: {playlistName} · 共 {playlist.TrackCount} 首";
+                  statusText = L.F($"Playlist: {playlistName} · Songs: {playlist.TrackCount}");
           }
           else
           {
-                  statusText = "歌单: " + playlistName + " 暂无歌曲";
+                  statusText = L.F($"Playlist: {playlistName} · No songs");
           }
           return (playlist, skeletonSongs, statusText);
 	}
@@ -11714,18 +11371,18 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		}
 		if (string.IsNullOrWhiteSpace(playlist.Id))
 		{
-			throw new InvalidOperationException("歌单缺少有效的标识。");
+			throw new InvalidOperationException(L.T("This playlist has no valid ID."));
 		}
 		string playlistId = playlist.Id;
 		List<SongInfo> resolvedSongs = (await FetchWithRetryUntilCancel((CancellationToken ct) => _apiClient.GetPlaylistSongsAsync(playlistId), string.IsNullOrWhiteSpace(operationName) ? ("playlist:" + playlistId) : operationName, cancellationToken, delegate(int attempt, Exception _)
 		{
 			SafeInvoke(delegate
 			{
-				UpdateStatusBar($"加载歌单失败，正在重试（第 {attempt} 次）...");
+				UpdateStatusBar(L.F($"Could not load the playlist. Retrying (attempt {attempt})…"));
 			});
 		}).ConfigureAwait(continueOnCapturedContext: false)) ?? new List<SongInfo>();
-		string playlistName = (string.IsNullOrWhiteSpace(playlist.Name) ? ("歌单 " + playlistId) : playlist.Name);
-		string statusText = ((resolvedSongs.Count == 0) ? (playlistName + " 暂无歌曲") : $"歌单: {playlistName}，共 {resolvedSongs.Count} 首歌曲");
+		string playlistName = (string.IsNullOrWhiteSpace(playlist.Name) ? (L.F($"Playlist {playlistId}")) : playlist.Name);
+		string statusText = ((resolvedSongs.Count == 0) ? (L.F($"No songs in {playlistName}")) : L.F($"Playlist: {playlistName}. Songs: {resolvedSongs.Count}"));
 		return (playlist, resolvedSongs, statusText);
 	}
 
@@ -11743,10 +11400,10 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		}
 		if (string.IsNullOrWhiteSpace(album.Id))
 		{
-			throw new InvalidOperationException("专辑缺少有效的标识。");
+			throw new InvalidOperationException(L.T("This album has no valid ID."));
 		}
 		string albumId = album.Id;
-		string albumName = string.IsNullOrWhiteSpace(album.Name) ? ("专辑 " + albumId) : album.Name;
+		string albumName = string.IsNullOrWhiteSpace(album.Name) ? (L.F($"Album {albumId}")) : album.Name;
 		string viewSource = (string.IsNullOrWhiteSpace(operationName) ? ("album:" + albumId) : operationName);
 		List<SongInfo> skeletonSongs = album.Songs ?? new List<SongInfo>();
 		foreach (SongInfo song in skeletonSongs)
@@ -11757,8 +11414,8 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			}
 		}
 		string statusText = skeletonSongs.Count > 0
-			? $"专辑: {albumName} · 共 {skeletonSongs.Count} 首"
-			: (album.TrackCount > 0 ? $"专辑: {albumName} · 共 {album.TrackCount} 首，正在加载歌曲..." : $"专辑: {albumName} 暂无歌曲");
+			? L.F($"Album: {albumName} · Songs: {skeletonSongs.Count}")
+			: (album.TrackCount > 0 ? L.F($"Album: {albumName} · Songs: {album.TrackCount}. Loading tracks…") : L.F($"Album: {albumName} · No songs"));
 		return (album, skeletonSongs, statusText);
 	}
 
@@ -11776,33 +11433,33 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		}
 		if (string.IsNullOrWhiteSpace(album.Id))
 		{
-			throw new InvalidOperationException("专辑缺少有效的标识。");
+			throw new InvalidOperationException(L.T("This album has no valid ID."));
 		}
 		string albumId = album.Id;
 		List<SongInfo> resolvedSongs = (await FetchWithRetryUntilCancel((CancellationToken ct) => _apiClient.GetAlbumSongsAsync(albumId, ct), string.IsNullOrWhiteSpace(operationName) ? ("album:" + albumId) : operationName, cancellationToken, delegate(int attempt, Exception _)
 		{
 			SafeInvoke(delegate
 			{
-				UpdateStatusBar($"加载专辑失败，正在重试（第 {attempt} 次）...");
+				UpdateStatusBar(L.F($"Could not load the album. Retrying (attempt {attempt})…"));
 			});
 		}).ConfigureAwait(continueOnCapturedContext: false)) ?? new List<SongInfo>();
-		string albumName = (string.IsNullOrWhiteSpace(album.Name) ? ("专辑 " + albumId) : album.Name);
-		string statusText = ((resolvedSongs.Count == 0) ? (albumName + " 暂无歌曲") : $"专辑: {albumName}，共 {resolvedSongs.Count} 首歌曲");
+		string albumName = (string.IsNullOrWhiteSpace(album.Name) ? (L.F($"Album {albumId}")) : album.Name);
+		string statusText = ((resolvedSongs.Count == 0) ? (L.F($"No songs in {albumName}")) : L.F($"Album: {albumName}. Songs: {resolvedSongs.Count}"));
 		return (album, resolvedSongs, statusText);
 	}
 
 	private static string BuildPlaylistStatusText(PlaylistInfo playlist, int songCount, bool enriched)
 	{
-		string text = (string.IsNullOrWhiteSpace(playlist?.Name) ? ("歌单 " + playlist?.Id) : playlist.Name);
-		string value = (enriched ? "（已丰富）" : string.Empty);
-		return (songCount <= 0) ? (text + " 暂无歌曲") : $"歌单: {text} · {songCount} 首{value}";
+		string text = (string.IsNullOrWhiteSpace(playlist?.Name) ? (L.F($"Playlist {playlist?.Id}")) : playlist.Name);
+		string value = (enriched ? L.T(" (details loaded)") : string.Empty);
+		return (songCount <= 0) ? (L.F($"No songs in {text}")) : L.F($"Playlist: {text} · Songs: {songCount}{value}");
 	}
 
 	private static string BuildAlbumStatusText(AlbumInfo album, int songCount, bool enriched)
 	{
-		string text = (string.IsNullOrWhiteSpace(album?.Name) ? ("专辑 " + album?.Id) : album.Name);
-		string value = (enriched ? "（已丰富）" : string.Empty);
-		return (songCount <= 0) ? (text + " 暂无歌曲") : $"专辑: {text} · {songCount} 首{value}";
+		string text = (string.IsNullOrWhiteSpace(album?.Name) ? (L.F($"Album {album?.Id}")) : album.Name);
+		string value = (enriched ? L.T(" (details loaded)") : string.Empty);
+		return (songCount <= 0) ? (L.F($"No songs in {text}")) : L.F($"Album: {text} · Songs: {songCount}{value}");
 	}
 
 	private static List<SongInfo> MergeSongsById(IReadOnlyList<SongInfo> skeleton, List<SongInfo> enriched, string? viewSource)
@@ -11892,6 +11549,16 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		return list;
 	}
 
+	// A row can be playable by ID while its list entry still contains only a title.
+	// Album-less tracks with a known artist and duration don't need another request.
+	private static bool NeedsPlaylistSongDetails(SongInfo? song)
+	{
+		if (song == null || IsPlaceholderSong(song) || string.IsNullOrWhiteSpace(song.Name)) return true;
+		bool missingArtist = string.IsNullOrWhiteSpace(song.Artist);
+		bool missingAlbum = string.IsNullOrWhiteSpace(song.Album);
+		return (missingArtist && missingAlbum) || (song.Duration <= 0 && (missingArtist || missingAlbum));
+	}
+
 	private bool TryGetLongPlaylistPlaceholderState(PlaylistInfo playlist, List<SongInfo> skeletonSongs, out List<SongInfo> placeholderSongs)
 	{
 		placeholderSongs = new List<SongInfo>();
@@ -11904,20 +11571,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		{
 			return false;
 		}
-		int num = skeletonSongs?.Count ?? 0;
-		bool flag = false;
-		if (skeletonSongs != null && skeletonSongs.Count > 0)
-		{
-			foreach (SongInfo skeletonSong in skeletonSongs)
-			{
-				if (IsPlaceholderSong(skeletonSong))
-				{
-					flag = true;
-					break;
-				}
-			}
-		}
-		if (num >= trackCount && !flag)
+		if (skeletonSongs != null && skeletonSongs.Count >= trackCount && !skeletonSongs.Any(NeedsPlaylistSongDetails))
 		{
 			return false;
 		}
@@ -12050,8 +11704,8 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		int code = infoResponse["code"]?.Value<int>() ?? 0;
 		if (code != 200)
 		{
-			string msg = infoResponse["message"]?.Value<string>() ?? "未知错误";
-			throw new Exception($"获取歌单详情失败: code={code}, message={msg}");
+			string msg = infoResponse["message"]?.Value<string>() ?? L.T("Unknown error");
+			throw new Exception(L.F($"Could not get playlist details. Code {code}. {msg}"));
 		}
 		JArray trackIds = infoResponse["playlist"]?["trackIds"] as JArray;
 		if (trackIds == null || trackIds.Count == 0)
@@ -12083,6 +11737,19 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		return await _apiClient.GetSongsByIdsAsync(filtered, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
 	}
 
+	private async Task<int> TakeNextPlaylistBatchAsync(List<int> pending, bool throttle, CancellationToken token)
+	{
+		// Sample focus after the rate limit. The user can page far away during the wait.
+		token.ThrowIfCancellationRequested();
+		if (throttle) await Task.Delay(LongPlaylistBatchDelayMs, token).ConfigureAwait(false);
+		int selectedIndex = await GetSelectedListViewIndexAsync().ConfigureAwait(false);
+		token.ThrowIfCancellationRequested();
+		int selectedBatch = selectedIndex < 0 ? -1 : selectedIndex / LongPlaylistBatchSize * LongPlaylistBatchSize;
+		int next = pending.Contains(selectedBatch) ? selectedBatch : pending[0];
+		pending.Remove(next);
+		return next;
+	}
+
 	private async Task EnrichCurrentPlaylistSongsAsync(PlaylistInfo playlist, List<SongInfo> skeleton, string viewSource, string accessibleName)
 	{
 		using var population = TrackListPopulation();
@@ -12095,7 +11762,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 				{
 					return;
 				}
-				string playlistName = (string.IsNullOrWhiteSpace(playlist.Name) ? ("歌单 " + playlist.Id) : playlist.Name);
+				string playlistName = (string.IsNullOrWhiteSpace(playlist.Name) ? (L.F($"Playlist {playlist.Id}")) : playlist.Name);
 				if (TryGetLongPlaylistPlaceholderState(playlist, skeleton, out var _))
 				{
 					List<string> trackIds = new List<string>();
@@ -12105,14 +11772,14 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 						{
 							SafeInvoke(delegate
 							{
-								UpdateStatusBar($"重新获取歌单曲目失败，正在重试第 {attempt} 次...");
+								UpdateStatusBar(L.F($"Could not retrieve the playlist tracks. Retrying (attempt {attempt})…"));
 							});
 						}).ConfigureAwait(continueOnCapturedContext: false);
 					}
 					catch (Exception ex)
 					{
 						Exception ex2 = ex;
-						if (!TryHandleOperationCancelled(ex2, "打开歌单已取消"))
+						if (!TryHandleOperationCancelled(ex2, L.T("Opening playlist canceled")))
 						{
 							Debug.WriteLine($"[EnrichPlaylist] 获取歌单 trackIds 失败: {ex2}");
 						}
@@ -12204,27 +11871,22 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 							{
 								return;
 							}
-							List<SongInfo> currentSongs = _currentSongs ?? placeholders;
 							bool[] loadedFlags = new bool[totalCount];
 							int loadedCount = 0;
-							for (int i2 = 0; i2 < totalCount; i2++)
+							for (int i = 0; i < totalCount; i++)
 							{
-								string expectedId = trackIds[i2];
-								if (i2 < currentSongs.Count)
+								SongInfo existing = placeholders[i];
+								if (!NeedsPlaylistSongDetails(existing) && string.Equals(existing.Id, trackIds[i], StringComparison.OrdinalIgnoreCase))
 								{
-									SongInfo existing = currentSongs[i2];
-									if (existing != null && !string.IsNullOrWhiteSpace(existing.Id) && string.Equals(existing.Id, expectedId, StringComparison.OrdinalIgnoreCase))
-									{
-										loadedFlags[i2] = true;
-										loadedCount++;
-									}
+									loadedFlags[i] = true;
+									loadedCount++;
 								}
 							}
-							UpdateStatusBar($"歌单: {playlistName} · 已加载 {loadedCount}/{totalCount} 首");
+							UpdateStatusBar(L.F($"Playlist: {playlistName} · Loaded {loadedCount} of {totalCount} songs"));
 							List<int> pendingBatchStarts = new List<int>();
-							for (int start = 0; start < totalCount; start += 200)
+							for (int start = 0; start < totalCount; start += LongPlaylistBatchSize)
 							{
-								int end = Math.Min(start + 200, totalCount);
+								int end = Math.Min(start + LongPlaylistBatchSize, totalCount);
 								bool hasMissing = false;
 								for (int i3 = start; i3 < end; i3++)
 								{
@@ -12239,15 +11901,11 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 									pendingBatchStarts.Add(start);
 								}
 							}
-							int batchFetched = 0;
+							bool throttle = false;
 							while (pendingBatchStarts.Count > 0)
 							{
-								viewToken.ThrowIfCancellationRequested();
-								int selectedIndex = await GetSelectedListViewIndexAsync().ConfigureAwait(continueOnCapturedContext: false);
-								int selectedBatchStart = ((selectedIndex >= 0) ? (unchecked(selectedIndex / 200) * 200) : (-1));
-								int batchStart = ((selectedBatchStart >= 0 && pendingBatchStarts.Contains(selectedBatchStart)) ? selectedBatchStart : pendingBatchStarts[0]);
-								pendingBatchStarts.Remove(batchStart);
-								int batchEnd = Math.Min(batchStart + 200, totalCount);
+								int batchStart = await TakeNextPlaylistBatchAsync(pendingBatchStarts, throttle, viewToken).ConfigureAwait(false);
+								int batchEnd = Math.Min(batchStart + LongPlaylistBatchSize, totalCount);
 								List<string> batchIds = new List<string>();
 								for (int i4 = batchStart; i4 < batchEnd; i4++)
 								{
@@ -12264,11 +11922,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 								{
 									continue;
 								}
-								if (batchFetched > 0)
-								{
-									await Task.Delay(1500, viewToken).ConfigureAwait(continueOnCapturedContext: false);
-								}
-								batchFetched++;
+								throttle = true;
 								List<SongInfo> fetchedSongs = await FetchPlaylistSongsByIdsBatchAsync(batchIds, viewToken).ConfigureAwait(continueOnCapturedContext: false);
 								if (viewToken.IsCancellationRequested || fetchedSongs == null || fetchedSongs.Count == 0)
 								{
@@ -12341,7 +11995,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 								{
 									UpdatePlaybackQueueSongs(mergedSongs);
 								}
-								UpdateStatusBar($"歌单: {playlistName} · 已加载 {loadedCount}/{totalCount} 首");
+								UpdateStatusBar(L.F($"Playlist: {playlistName} · Loaded {loadedCount} of {totalCount} songs"));
 							}
 							if (viewToken.IsCancellationRequested)
 							{
@@ -12363,7 +12017,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 				{
 					SafeInvoke(delegate
 					{
-						UpdateStatusBar($"重新获取歌单失败，正在重试第 {attempt} 次...");
+						UpdateStatusBar(L.F($"Could not retrieve the playlist. Retrying (attempt {attempt})…"));
 					});
 				}).ConfigureAwait(continueOnCapturedContext: false);
 				if (viewToken.IsCancellationRequested || songs == null)
@@ -12408,7 +12062,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			{
 				Exception ex3 = ex;
 				Exception ex4 = ex3;
-				if (!TryHandleOperationCancelled(ex4, "打开歌单已取消"))
+				if (!TryHandleOperationCancelled(ex4, L.T("Opening playlist canceled")))
 				{
 					Debug.WriteLine($"[EnrichPlaylist] 丰富歌单失败: {ex4}");
 				}
@@ -12426,7 +12080,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			{
 				SafeInvoke(delegate
 				{
-					UpdateStatusBar($"重新获取专辑失败，正在重试第 {attempt} 次...");
+					UpdateStatusBar(L.F($"Could not retrieve the album. Retrying (attempt {attempt})…"));
 				});
 			}).ConfigureAwait(continueOnCapturedContext: false);
 			if (viewToken.IsCancellationRequested || songs == null)
@@ -12470,7 +12124,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (!TryHandleOperationCancelled(ex3, "打开专辑已取消"))
+			if (!TryHandleOperationCancelled(ex3, L.T("Opening album canceled")))
 			{
 				Debug.WriteLine($"[EnrichAlbum] 丰富专辑失败: {ex3}");
 			}
@@ -12483,32 +12137,32 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		{
 			if (playlist == null || string.IsNullOrWhiteSpace(playlist.Id))
 			{
-				MessageBox.Show("无法打开歌单，缺少有效信息。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("打开歌单失败");
+				MessageBox.Show(L.T("Cannot open this playlist. Its details are missing."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Could not open playlist"));
 				return;
 			}
 			int pendingIndex = ((preserveSelection && resultListView.SelectedIndices.Count > 0) ? resultListView.SelectedIndices[0] : 0);
 			string playlistId = playlist.Id;
 			string viewSource = "playlist:" + playlistId;
-			string accessibleName = (string.IsNullOrWhiteSpace(playlist.Name) ? ("歌单 " + playlistId) : playlist.Name);
+			string accessibleName = (string.IsNullOrWhiteSpace(playlist.Name) ? (L.F($"Playlist {playlistId}")) : playlist.Name);
 			if (!skipSave)
 			{
 				SaveNavigationState();
 			}
-			ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, "正在加载歌单: " + accessibleName + "...", !skipSave, pendingIndex);
+			ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, L.F($"Loading playlist: {accessibleName}…"), !skipSave, pendingIndex);
 			ViewLoadResult<(PlaylistInfo Playlist, List<SongInfo> Songs, string StatusText)?> loadResult = await RunViewLoadAsync(request, (CancellationToken token) => BuildPlaylistSkeletonViewDataAsync(async delegate(CancellationToken ct)
 			{
 				PlaylistInfo detail = await _apiClient.GetPlaylistDetailAsync(playlistId).ConfigureAwait(continueOnCapturedContext: false);
 				ct.ThrowIfCancellationRequested();
 				return detail ?? playlist;
-			}, viewSource, token), "打开歌单已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, viewSource, token), L.T("Opening playlist canceled")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				(PlaylistInfo Playlist, List<SongInfo> Songs, string StatusText)? data = loadResult.Value;
 				if (!data.HasValue)
 				{
-					MessageBox.Show("歌单 " + accessibleName + " 当前不可用，可能已被删除或权限受限。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-					UpdateStatusBar("打开歌单失败");
+					MessageBox.Show(L.F($"Playlist {accessibleName} is unavailable. It may have been deleted or access may be restricted."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+					UpdateStatusBar(L.T("Could not open playlist"));
 					return;
 				}
 				(PlaylistInfo Playlist, List<SongInfo> Songs, string StatusText) viewData = data.Value;
@@ -12527,11 +12181,11 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (!TryHandleOperationCancelled(ex3, "打开歌单已取消"))
+			if (!TryHandleOperationCancelled(ex3, L.T("Opening playlist canceled")))
 			{
 				Debug.WriteLine($"[MainForm] 打开歌单失败: {ex3}");
-				MessageBox.Show("打开歌单失败: " + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("打开歌单失败");
+				MessageBox.Show(L.F($"Could not open the playlist. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not open playlist"));
 			}
 		}
 	}
@@ -12542,8 +12196,8 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		{
 			if (album == null || string.IsNullOrWhiteSpace(album.Id))
 			{
-				MessageBox.Show("无法获取专辑标识，无法加载数据。", "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("打开专辑失败");
+				MessageBox.Show(L.T("Cannot load the album without an ID."), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not open album"));
 				return;
 			}
 			if (!skipSave)
@@ -12552,21 +12206,21 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			}
 			string albumId = album.Id;
 			string viewSource = "album:" + albumId;
-			string accessibleName = (string.IsNullOrWhiteSpace(album.Name) ? ("专辑 " + albumId) : album.Name);
-			ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, "正在加载专辑: " + accessibleName + "...", !skipSave);
+			string accessibleName = (string.IsNullOrWhiteSpace(album.Name) ? (L.F($"Album {albumId}")) : album.Name);
+			ViewLoadRequest request = new ViewLoadRequest(viewSource, accessibleName, L.F($"Loading album: {accessibleName}…"), !skipSave);
 			ViewLoadResult<(AlbumInfo Album, List<SongInfo> Songs, string StatusText)?> loadResult = await RunViewLoadAsync(request, (CancellationToken token) => BuildAlbumSkeletonViewDataAsync(async delegate(CancellationToken ct)
 			{
 				AlbumInfo detail = await _apiClient.GetAlbumDetailAsync(albumId, ct).ConfigureAwait(continueOnCapturedContext: false);
 				ct.ThrowIfCancellationRequested();
 				return detail ?? album;
-			}, viewSource, token), "打开专辑已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, viewSource, token), L.T("Opening album canceled")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				(AlbumInfo Album, List<SongInfo> Songs, string StatusText)? data = loadResult.Value;
 				if (!data.HasValue)
 				{
-					MessageBox.Show("专辑 " + accessibleName + " 暂时不可用。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-					UpdateStatusBar("打开专辑失败");
+					MessageBox.Show(L.F($"Album {accessibleName} is temporarily unavailable."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+					UpdateStatusBar(L.T("Could not open album"));
 					return;
 				}
 				(AlbumInfo Album, List<SongInfo> Songs, string StatusText) viewData = data.Value;
@@ -12583,11 +12237,11 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (!TryHandleOperationCancelled(ex3, "打开专辑已取消"))
+			if (!TryHandleOperationCancelled(ex3, L.T("Opening album canceled")))
 			{
 				Debug.WriteLine($"[MainForm] 打开专辑失败: {ex3}");
-				MessageBox.Show("打开专辑失败: " + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("打开专辑失败");
+				MessageBox.Show(L.F($"Could not open the album. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not open album"));
 			}
 		}
 	}
@@ -12598,8 +12252,8 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		{
 			if (string.IsNullOrWhiteSpace(playlistId))
 			{
-				MessageBox.Show("缺少歌单标识", "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("加载歌单失败");
+				MessageBox.Show(L.T("Missing playlist ID"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not load playlist"));
 				return;
 			}
 			string viewSource = "playlist:" + playlistId;
@@ -12607,20 +12261,20 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			{
 				SaveNavigationState();
 			}
-			ViewLoadRequest request = new ViewLoadRequest(viewSource, "歌单 " + playlistId, "正在加载歌单...", !skipSave);
+			ViewLoadRequest request = new ViewLoadRequest(viewSource, L.F($"Playlist {playlistId}"), L.T("Loading playlist…"), !skipSave);
 			ViewLoadResult<(PlaylistInfo Playlist, List<SongInfo> Songs, string StatusText)?> loadResult = await RunViewLoadAsync(request, (CancellationToken token) => BuildPlaylistSkeletonViewDataAsync(async delegate(CancellationToken ct)
 			{
 				PlaylistInfo detail = await _apiClient.GetPlaylistDetailAsync(playlistId).ConfigureAwait(continueOnCapturedContext: false);
 				ct.ThrowIfCancellationRequested();
 				return detail;
-			}, viewSource, token), "加载歌单已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, viewSource, token), L.T("Canceled loading the playlist")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				(PlaylistInfo Playlist, List<SongInfo> Songs, string StatusText)? data = loadResult.Value;
 				if (!data.HasValue)
 				{
-					MessageBox.Show("歌单暂时无法访问。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-					UpdateStatusBar("加载歌单失败");
+					MessageBox.Show(L.T("This playlist is temporarily unavailable."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+					UpdateStatusBar(L.T("Could not load playlist"));
 					return;
 				}
 				(PlaylistInfo Playlist, List<SongInfo> Songs, string StatusText) viewData = data.Value;
@@ -12629,21 +12283,21 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 				_isHomePage = false;
 				if (HasSkeletonItems(viewData.Songs))
 				{
-					DisplaySongs(viewData.Songs, showPagination: false, hasNextPage: false, 1, preserveSelection: false, viewSource, viewData.Playlist.Name ?? ("歌单 " + playlistId), skipAvailabilityCheck: true);
+					DisplaySongs(viewData.Songs, showPagination: false, hasNextPage: false, 1, preserveSelection: false, viewSource, viewData.Playlist.Name ?? (L.F($"Playlist {playlistId}")), skipAvailabilityCheck: true);
 				}
 				UpdateStatusBar(viewData.StatusText);
-				EnrichCurrentPlaylistSongsAsync(viewData.Playlist, viewData.Songs, viewSource, viewData.Playlist.Name ?? ("歌单 " + playlistId));
+				EnrichCurrentPlaylistSongsAsync(viewData.Playlist, viewData.Songs, viewSource, viewData.Playlist.Name ?? (L.F($"Playlist {playlistId}")));
 			}
 		}
 		catch (Exception ex)
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (!TryHandleOperationCancelled(ex3, "加载歌单已取消"))
+			if (!TryHandleOperationCancelled(ex3, L.T("Canceled loading the playlist")))
 			{
 				Debug.WriteLine($"[LoadPlaylistById] 异常: {ex3}");
-				MessageBox.Show("加载歌单失败: " + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("加载歌单失败");
+				MessageBox.Show(L.F($"Could not load the playlist. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not load playlist"));
 			}
 		}
 	}
@@ -12654,8 +12308,8 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		{
 			if (string.IsNullOrWhiteSpace(albumId))
 			{
-				MessageBox.Show("缺少专辑标识", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("打开专辑失败");
+				MessageBox.Show(L.T("Missing album ID"), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Could not open album"));
 				return;
 			}
 			string viewSource = "album:" + albumId;
@@ -12663,20 +12317,20 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			{
 				SaveNavigationState();
 			}
-			ViewLoadRequest request = new ViewLoadRequest(viewSource, "专辑 " + albumId, "正在加载专辑...", !skipSave);
+			ViewLoadRequest request = new ViewLoadRequest(viewSource, L.F($"Album {albumId}"), L.T("Loading album…"), !skipSave);
 			ViewLoadResult<(AlbumInfo Album, List<SongInfo> Songs, string StatusText)?> loadResult = await RunViewLoadAsync(request, (CancellationToken token) => BuildAlbumSkeletonViewDataAsync(async delegate(CancellationToken ct)
 			{
 				AlbumInfo detail = await _apiClient.GetAlbumDetailAsync(albumId, ct).ConfigureAwait(continueOnCapturedContext: false);
 				ct.ThrowIfCancellationRequested();
 				return detail;
-			}, viewSource, token), "打开专辑已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, viewSource, token), L.T("Opening album canceled")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				(AlbumInfo Album, List<SongInfo> Songs, string StatusText)? data = loadResult.Value;
 				if (!data.HasValue)
 				{
-					MessageBox.Show("专辑暂时无法访问。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-					UpdateStatusBar("打开专辑失败");
+					MessageBox.Show(L.T("This album is temporarily unavailable."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+					UpdateStatusBar(L.T("Could not open album"));
 					return;
 				}
 				(AlbumInfo Album, List<SongInfo> Songs, string StatusText) viewData = data.Value;
@@ -12684,21 +12338,21 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 				_isHomePage = false;
 				if (HasSkeletonItems(viewData.Songs))
 				{
-					DisplaySongs(viewData.Songs, showPagination: false, hasNextPage: false, 1, preserveSelection: false, viewSource, viewData.Album.Name ?? ("专辑 " + albumId), skipAvailabilityCheck: true);
+					DisplaySongs(viewData.Songs, showPagination: false, hasNextPage: false, 1, preserveSelection: false, viewSource, viewData.Album.Name ?? (L.F($"Album {albumId}")), skipAvailabilityCheck: true);
 				}
 				UpdateStatusBar(viewData.StatusText);
-				EnrichCurrentAlbumSongsAsync(viewData.Album, viewData.Songs, viewSource, viewData.Album.Name ?? ("专辑 " + albumId));
+				EnrichCurrentAlbumSongsAsync(viewData.Album, viewData.Songs, viewSource, viewData.Album.Name ?? (L.F($"Album {albumId}")));
 			}
 		}
 		catch (Exception ex)
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (!TryHandleOperationCancelled(ex3, "打开专辑已取消"))
+			if (!TryHandleOperationCancelled(ex3, L.T("Opening album canceled")))
 			{
 				Debug.WriteLine($"[LoadAlbumById] 异常: {ex3}");
-				MessageBox.Show("打开专辑失败: " + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("打开专辑失败");
+				MessageBox.Show(L.F($"Could not open the album. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not open album"));
 			}
 		}
 	}
@@ -12711,7 +12365,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			string normalizedKeyword = keyword?.Trim();
 			if (string.IsNullOrWhiteSpace(normalizedKeyword))
 			{
-				UpdateStatusBar("无法加载搜索结果：关键词为空");
+				UpdateStatusBar(L.T("Cannot load search results without a search term."));
 				return;
 			}
 			searchCts = BeginSearchOperation();
@@ -12719,17 +12373,17 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		}
 		catch (OperationCanceledException)
 		{
-			UpdateStatusBar("搜索已取消");
+			UpdateStatusBar(L.T("Search canceled"));
 		}
 		catch (Exception ex2)
 		{
 			Exception ex3 = ex2;
 			Exception ex4 = ex3;
-			if (!TryHandleOperationCancelled(ex4, "搜索加载已取消"))
+			if (!TryHandleOperationCancelled(ex4, L.T("Search results loading canceled")))
 			{
 				Debug.WriteLine($"[LoadSearchResults] 异常: {ex4}");
-				MessageBox.Show("加载搜索结果失败: " + ex4.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("加载搜索结果失败");
+				MessageBox.Show(L.F($"Could not load search results. {ex4.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not load search results"));
 			}
 		}
 		finally
@@ -12786,7 +12440,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 					continue;
 				}
 			}
-			throw lastException ?? new Exception("操作失败");
+			throw lastException ?? new Exception(L.T("Operation failed"));
 		}
 	}
 
@@ -12993,7 +12647,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		SongInfo song = _audioEngine?.CurrentSong;
 		if (song == null)
 		{
-			UpdateStatusBar("暂无正在播放的歌曲");
+			UpdateStatusBar(L.T("No song is playing"));
 			return;
 		}
 		string viewSource = viewSourceMenuItem.Tag as string;
@@ -13003,11 +12657,11 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		}
 		if (string.IsNullOrWhiteSpace(viewSource))
 		{
-			MessageBox.Show("无法确定当前歌曲的来源", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot determine the source of the current song"), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 		}
 		else if (!(await NavigateByViewSourceAsync(viewSource, song)))
 		{
-			UpdateStatusBar("跳转到来源失败");
+			UpdateStatusBar(L.T("Could not go to the source"));
 		}
 	}
 
@@ -13193,8 +12847,8 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
                         }
                 }
 
-                string directionText = isNext ? "下一首" : "上一首";
-                string statusText = $"随机队列正在初始化（{queueCount}/{expectedCount}），{directionText}稍后可用";
+                string directionText = isNext ? L.T("Next song") : L.T("Previous song");
+                string statusText = L.F($"Preparing shuffle queue ({queueCount}/{expectedCount}). {directionText} will be available shortly.");
                 if (isManual)
                 {
                         UpdateStatusBar(statusText);
@@ -14385,6 +14039,13 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			{
 				await LoadCloudSongsAsync(skipSave: true, await JumpToCloudSongAsync(currentSong));
 			}
+			else if (viewSource.StartsWith(SimilarSourcePrefix, StringComparison.OrdinalIgnoreCase))
+			{
+				if (!await LoadSimilarRecommendationsAsync(viewSource.Substring(SimilarSourcePrefix.Length), skipSave: true))
+				{
+					return false;
+				}
+			}
 			else if (viewSource.StartsWith("url:song:", StringComparison.OrdinalIgnoreCase))
 			{
 				if (!await LoadSongFromUrlAsync(viewSource.Substring("url:song:".Length), skipSave: true))
@@ -14401,7 +14062,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			}
 			else if (!await TryLoadCategoryContentAsync(viewSource))
 			{
-				UpdateStatusBar("未找到匹配的来源页面");
+				UpdateStatusBar(L.T("No matching source page found"));
 				return false;
 			}
 			if (cancellationVersion != Interlocked.Read(ref _viewContentCancellationVersion))
@@ -14415,7 +14076,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		catch (Exception ex)
 		{
 			Debug.WriteLine($"[ViewSource] 跳转失败: {ex}");
-			MessageBox.Show("无法跳转到来源: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			MessageBox.Show(L.F($"Could not go to the source. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			return false;
 		}
 		finally
@@ -14579,7 +14240,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		return new AlbumInfo
 		{
 			Id = song.AlbumId,
-			Name = (string.IsNullOrWhiteSpace(song.Album) ? "\u4E13\u8F91" : song.Album),
+			Name = (string.IsNullOrWhiteSpace(song.Album) ? L.T("Album") : song.Album),
 			Artist = song.Artist ?? string.Empty,
 			PicUrl = song.PicUrl ?? string.Empty
 		};
@@ -14609,7 +14270,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		}
 		if (string.IsNullOrWhiteSpace(text))
 		{
-			text = (string.IsNullOrWhiteSpace(song.Artist) ? ("\u6B4C\u624B " + num) : song.Artist);
+			text = (string.IsNullOrWhiteSpace(song.Artist) ? (L.F($"Artist {num}")) : song.Artist);
 		}
 		return new ArtistInfo
 		{
@@ -14645,7 +14306,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			}
 			if (string.IsNullOrWhiteSpace(text))
 			{
-				text = "歌手 " + num2;
+				text = L.F($"Artist {num2}");
 			}
 			string text2 = text.Trim();
 			if (num2 <= 0 && !hashSet2.Add(text2))
@@ -14727,7 +14388,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			}
 			if (string.IsNullOrWhiteSpace(text))
 			{
-				text = "歌手 " + artistId;
+				text = L.F($"Artist {artistId}");
 			}
 			if (artistId <= 0 && !hashSet2.Add(text))
 			{
@@ -14845,7 +14506,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 					return new ArtistInfo
 					{
 						Id = artistId,
-						Name = (string.IsNullOrWhiteSpace(artistName) ? ("歌手 " + artistId) : artistName)
+						Name = (string.IsNullOrWhiteSpace(artistName) ? (L.F($"Artist {artistId}")) : artistName)
 					};
 				}
 			}
@@ -14999,7 +14660,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 				artistInfo = new ArtistInfo
 				{
 					Id = tag.Id,
-					Name = (string.IsNullOrWhiteSpace(tag.Name) ? ("歌手 " + tag.Id) : tag.Name)
+					Name = (string.IsNullOrWhiteSpace(tag.Name) ? (L.F($"Artist {tag.Id}")) : tag.Name)
 				};
 			}
 			else if (!string.IsNullOrWhiteSpace(tag.Name))
@@ -15012,12 +14673,12 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		{
 			if (!string.IsNullOrWhiteSpace(text))
 			{
-				UpdateStatusBar("正在加载歌手信息...");
+				UpdateStatusBar(L.T("Loading artist information…"));
 				artistInfo = await ResolveArtistByKeywordAsync(text);
 				if (artistInfo == null || artistInfo.Id <= 0)
 				{
-					MessageBox.Show("未找到该歌曲的歌手信息。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-					UpdateStatusBar("无法打开歌手");
+					MessageBox.Show(L.T("No artist details for this song."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+					UpdateStatusBar(L.T("Cannot open artist"));
 					return;
 				}
 			}
@@ -15026,7 +14687,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 				song = GetSelectedSongFromContextMenu(sender);
 				if (song == null || string.IsNullOrWhiteSpace(song.Id))
 				{
-					MessageBox.Show("无法获取当前歌曲信息。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+					MessageBox.Show(L.T("Cannot get the current song’s details."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					return;
 				}
 			}
@@ -15035,17 +14696,17 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		{
 			if (artistInfo == null)
 			{
-				UpdateStatusBar("正在加载歌手信息...");
+				UpdateStatusBar(L.T("Loading artist information…"));
 				var (artistId, artistName) = await ResolvePrimaryArtistAsync(song);
 				if (artistId <= 0)
 				{
-					MessageBox.Show("未找到该歌曲的歌手信息。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-					UpdateStatusBar("无法打开歌手");
+					MessageBox.Show(L.T("No artist details for this song."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+					UpdateStatusBar(L.T("Cannot open artist"));
 					return;
 				}
 				if (string.IsNullOrWhiteSpace(artistName))
 				{
-					artistName = song.ArtistNames.FirstOrDefault() ?? song.Artist ?? "歌手";
+					artistName = song.ArtistNames.FirstOrDefault() ?? song.Artist ?? L.T("Artist");
 				}
 				artistInfo = new ArtistInfo
 				{
@@ -15054,12 +14715,12 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 				};
 			}
 			await OpenArtistAsync(artistInfo);
-			UpdateStatusBar("已打开歌手：" + artistInfo.Name);
+			UpdateStatusBar(L.F($"Opened artist: {artistInfo.Name}"));
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("打开歌手失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("打开歌手失败");
+			MessageBox.Show(L.F($"Could not open the artist. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not open artist"));
 		}
 	}
 
@@ -15071,7 +14732,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			albumInfo = new AlbumInfo
 			{
 				Id = tag.Id,
-				Name = (string.IsNullOrWhiteSpace(tag.Name) ? ("专辑 " + tag.Id) : tag.Name),
+				Name = (string.IsNullOrWhiteSpace(tag.Name) ? (L.F($"Album {tag.Id}")) : tag.Name),
 				Artist = tag.Artist ?? string.Empty,
 				PicUrl = tag.PicUrl ?? string.Empty
 			};
@@ -15079,36 +14740,36 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		SongInfo song = GetSelectedSongFromContextMenu(sender);
 		if (albumInfo == null && (song == null || string.IsNullOrWhiteSpace(song.Id)))
 		{
-			MessageBox.Show("无法获取当前歌曲信息。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot get the current song’s details."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		try
 		{
-			UpdateStatusBar("正在加载专辑...");
+			UpdateStatusBar(L.T("Loading album…"));
 			if (albumInfo == null)
 			{
 				string albumId = await ResolveSongAlbumIdAsync(song);
 				if (string.IsNullOrWhiteSpace(albumId))
 				{
-					MessageBox.Show("未找到该歌曲的专辑信息。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-					UpdateStatusBar("无法打开专辑");
+					MessageBox.Show(L.T("No album details for this song."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+					UpdateStatusBar(L.T("Cannot open album"));
 					return;
 				}
 				albumInfo = new AlbumInfo
 				{
 					Id = albumId,
-					Name = (string.IsNullOrWhiteSpace(song.Album) ? ("专辑 " + albumId) : song.Album),
+					Name = (string.IsNullOrWhiteSpace(song.Album) ? (L.F($"Album {albumId}")) : song.Album),
 					Artist = song.Artist,
 					PicUrl = song.PicUrl
 				};
 			}
 			await OpenAlbum(albumInfo);
-			UpdateStatusBar("已打开专辑：" + albumInfo.Name);
+			UpdateStatusBar(L.F($"Opened album: {albumInfo.Name}"));
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("打开专辑失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("打开专辑失败");
+			MessageBox.Show(L.F($"Could not open this album. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not open album"));
 		}
 	}
 
@@ -15117,20 +14778,20 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		PodcastRadioInfo podcast = GetSelectedPodcastFromContextMenu(sender);
 		if (podcast == null || podcast.Id <= 0)
 		{
-			MessageBox.Show("无法获取播客信息。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot get podcast details."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		try
 		{
-			string displayName = (string.IsNullOrWhiteSpace(podcast.Name) ? $"播客 {podcast.Id}" : podcast.Name);
-			UpdateStatusBar("正在打开播客...");
+			string displayName = (string.IsNullOrWhiteSpace(podcast.Name) ? L.F($"Podcast {podcast.Id}") : podcast.Name);
+			UpdateStatusBar(L.T("Opening podcast…"));
 			await OpenPodcastRadioAsync(podcast);
-			UpdateStatusBar("已打开播客：" + displayName);
+			UpdateStatusBar(L.F($"Opened podcast: {displayName}"));
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("打开播客失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("打开播客失败");
+			MessageBox.Show(L.F($"Could not open the podcast. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not open podcast"));
 		}
 	}
 
@@ -15146,7 +14807,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			return string.Empty;
 		}
 		string artist = song.Artist;
-		if ((string.IsNullOrWhiteSpace(artist) || string.Equals(artist, "未知歌手", StringComparison.OrdinalIgnoreCase)) && song.ArtistNames != null && song.ArtistNames.Count > 0)
+		if ((string.IsNullOrWhiteSpace(artist) || string.Equals(artist, L.T("Unknown artist"), StringComparison.OrdinalIgnoreCase)) && song.ArtistNames != null && song.ArtistNames.Count > 0)
 		{
 			artist = song.ArtistNames[0];
 		}
@@ -15182,7 +14843,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		case "bilivideo":
 			return "https://search.bilibili.com/all?keyword=" + query;
 		case "bodian":
-			return "https://www.bing.com/search?q=" + Uri.EscapeDataString(keyword + " 波点音乐");
+			return "https://www.bing.com/search?q=" + Uri.EscapeDataString($"{keyword} 波点音乐");
 		case "pyncmd":
 			return "https://music.163.com/#/search/m/?s=" + query + "&type=1";
 		default:
@@ -15227,14 +14888,14 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		}
 		catch (ExternalException ex)
 		{
-			MessageBox.Show("复制链接失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("复制链接失败");
+			MessageBox.Show(L.F($"Could not copy the link. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not copy link"));
 			return false;
 		}
 		catch (Exception ex2)
 		{
-			MessageBox.Show("复制链接失败：" + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("复制链接失败");
+			MessageBox.Show(L.F($"Could not copy the link. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not copy link"));
 			return false;
 		}
 	}
@@ -15253,8 +14914,8 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("打开链接失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("打开链接失败");
+			MessageBox.Show(L.F($"Could not open the link. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not open link"));
 			return false;
 		}
 	}
@@ -15322,7 +14983,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 
 	private static string ResolveSongShareEntityName(SongInfo song)
 	{
-		return (song != null && song.IsCloudSong) ? "音乐" : "歌曲";
+		return (song != null && song.IsCloudSong) ? L.T("Music") : L.T("Song");
 	}
 
 	private async void shareSongWebMenuItem_Click(object sender, EventArgs e)
@@ -15331,31 +14992,31 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		string text = ResolveSongShareEntityName(song);
 		if (song == null || string.IsNullOrWhiteSpace(ResolveSongIdForLibraryState(song) ?? song.Id))
 		{
-			MessageBox.Show("无法获取当前" + text + "信息，无法分享。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.F($"{text} details are unavailable. Cannot share this item."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		try
 		{
-			UpdateStatusBar("正在生成" + text + "网页链接...");
+			UpdateStatusBar(L.F($"Generating a web link for {text}…"));
 			using CancellationTokenSource cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(12.0));
 			var (url, usedFallback) = await ResolveSongWebShareUrlAsync(song, cancellationTokenSource.Token);
 			if (string.IsNullOrWhiteSpace(url))
 			{
-				MessageBox.Show("该" + text + "资源不可用，无法分享网页链接。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar(text + "资源不可用");
+				MessageBox.Show(L.F($"{text} is unavailable. Cannot share a web link."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.F($"{text} unavailable"));
 				return;
 			}
-			string successStatus = usedFallback ? (text + "替代网页链接已复制到剪贴板") : (text + "网页链接已复制到剪贴板");
+			string successStatus = usedFallback ? (L.F($"Alternate web link copied for {text}")) : (L.F($"Web link copied for {text}"));
 			TryCopyLinkToClipboard(url, successStatus);
 		}
 		catch (OperationCanceledException)
 		{
-			UpdateStatusBar("生成网页链接已取消");
+			UpdateStatusBar(L.T("Web link generation canceled"));
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("分享" + text + "失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar(text + "分享失败");
+			MessageBox.Show(L.F($"Could not share {text}. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.F($"Could not share {text}"));
 		}
 	}
 
@@ -15365,31 +15026,31 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		string text = ResolveSongShareEntityName(song);
 		if (song == null || string.IsNullOrWhiteSpace(ResolveSongIdForLibraryState(song) ?? song.Id))
 		{
-			MessageBox.Show("无法获取当前" + text + "信息，无法打开网页。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.F($"{text} details are unavailable. Cannot open the web page."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		try
 		{
-			UpdateStatusBar("正在生成" + text + "网页链接...");
+			UpdateStatusBar(L.F($"Generating a web link for {text}…"));
 			using CancellationTokenSource cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromSeconds(12.0));
 			var (url, usedFallback) = await ResolveSongWebShareUrlAsync(song, cancellationTokenSource.Token);
 			if (string.IsNullOrWhiteSpace(url))
 			{
-				MessageBox.Show("该" + text + "资源不可用，无法打开网页链接。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar(text + "资源不可用");
+				MessageBox.Show(L.F($"{text} is unavailable. Cannot open the web link."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.F($"{text} unavailable"));
 				return;
 			}
-			string successStatus = usedFallback ? ("已在浏览器打开" + text + "替代网页") : ("已在浏览器打开" + text + "网页");
+			string successStatus = usedFallback ? (L.F($"Opened the alternative page for {text} in the browser")) : (L.F($"Opened the web page for {text} in the browser"));
 			TryOpenLinkInDefaultBrowser(url, successStatus);
 		}
 		catch (OperationCanceledException)
 		{
-			UpdateStatusBar("生成网页链接已取消");
+			UpdateStatusBar(L.T("Web link generation canceled"));
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("打开" + text + "网页失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("打开网页失败");
+			MessageBox.Show(L.F($"Could not open the web page for {text}. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not open the web page"));
 		}
 	}
 
@@ -15399,38 +15060,38 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		string text = ResolveSongShareEntityName(song);
 		if (song == null || string.IsNullOrWhiteSpace(song.Id))
 		{
-			MessageBox.Show("无法获取当前" + text + "信息，无法分享。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.F($"{text} details are unavailable. Cannot share this item."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		try
 		{
-			UpdateStatusBar("正在生成" + text + "直链...");
+			UpdateStatusBar(L.F($"Generating a direct link for {text}…"));
 			var (resolve, url) = await ResolveShareUrlAsync(song, GetCurrentQuality(), CancellationToken.None);
 			Debug.WriteLine($"[ShareDirect] song={song.Name}, id={song.Id}, usedUnblock={resolve.UsedUnblock}, level={song.Level}, url={(string.IsNullOrWhiteSpace(url) ? "<null>" : url)}");
 			if (resolve.Status == SongResolveStatus.NotAvailable)
 			{
-				MessageBox.Show("该" + text + "资源不可用，无法分享直链。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar(text + "资源不可用");
+				MessageBox.Show(L.F($"{text} is unavailable. Cannot share a direct link."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.F($"{text} unavailable"));
 				return;
 			}
 			if (resolve.Status == SongResolveStatus.PaidAlbumNotPurchased)
 			{
-				MessageBox.Show("该" + text + "属于付费数字专辑，未购买无法分享直链。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("付费专辑不可用");
+				MessageBox.Show(L.F($"{text} is part of a paid digital album. Purchase the album before sharing a direct link."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Paid album unavailable"));
 				return;
 			}
 			if (string.IsNullOrWhiteSpace(url))
 			{
-				MessageBox.Show("未能获取" + text + "直链，可能需要登录或切换音质。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("获取直链失败");
+				MessageBox.Show(L.F($"Could not get a direct link for {text}. Try signing in or changing the audio quality."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Could not get direct link"));
 				return;
 			}
-			TryCopyLinkToClipboard(url, text + "直链已复制到剪贴板");
+			TryCopyLinkToClipboard(url, L.F($"Direct link copied for {text}"));
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("分享" + text + "直链失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar(text + "分享失败");
+			MessageBox.Show(L.F($"Could not share a direct link for {text}. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.F($"Could not share {text}"));
 		}
 	}
 
@@ -15439,18 +15100,18 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		PlaylistInfo selectedPlaylistFromContextMenu = GetSelectedPlaylistFromContextMenu(sender);
 		if (selectedPlaylistFromContextMenu == null || string.IsNullOrWhiteSpace(selectedPlaylistFromContextMenu.Id))
 		{
-			MessageBox.Show("无法获取歌单信息，无法分享。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot share this playlist because its details are unavailable."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		try
 		{
 			string text = "https://music.163.com/#/playlist?id=" + selectedPlaylistFromContextMenu.Id;
-			TryCopyLinkToClipboard(text, "歌单网页链接已复制到剪贴板");
+			TryCopyLinkToClipboard(text, L.T("Playlist web link copied"));
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("复制链接失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("复制链接失败");
+			MessageBox.Show(L.F($"Could not copy the link. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not copy link"));
 		}
 	}
 
@@ -15459,11 +15120,11 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		PlaylistInfo selectedPlaylistFromContextMenu = GetSelectedPlaylistFromContextMenu(sender);
 		if (selectedPlaylistFromContextMenu == null || string.IsNullOrWhiteSpace(selectedPlaylistFromContextMenu.Id))
 		{
-			MessageBox.Show("无法获取歌单信息，无法打开网页。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot open this playlist’s page because its details are unavailable."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		string text = "https://music.163.com/#/playlist?id=" + selectedPlaylistFromContextMenu.Id;
-		TryOpenLinkInDefaultBrowser(text, "已在浏览器打开歌单网页");
+		TryOpenLinkInDefaultBrowser(text, L.T("Opened the playlist in the browser"));
 	}
 
 	private void shareAlbumMenuItem_Click(object sender, EventArgs e)
@@ -15471,18 +15132,18 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		AlbumInfo selectedAlbumFromContextMenu = GetSelectedAlbumFromContextMenu(sender);
 		if (selectedAlbumFromContextMenu == null || string.IsNullOrWhiteSpace(selectedAlbumFromContextMenu.Id))
 		{
-			MessageBox.Show("无法获取专辑信息，无法分享。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot share this album because its details are unavailable."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		try
 		{
 			string text = "https://music.163.com/#/album?id=" + selectedAlbumFromContextMenu.Id;
-			TryCopyLinkToClipboard(text, "专辑网页链接已复制到剪贴板");
+			TryCopyLinkToClipboard(text, L.T("Album web link copied"));
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("复制链接失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("复制链接失败");
+			MessageBox.Show(L.F($"Could not copy the link. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not copy link"));
 		}
 	}
 
@@ -15491,18 +15152,18 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		AlbumInfo selectedAlbumFromContextMenu = GetSelectedAlbumFromContextMenu(sender);
 		if (selectedAlbumFromContextMenu == null || string.IsNullOrWhiteSpace(selectedAlbumFromContextMenu.Id))
 		{
-			MessageBox.Show("无法获取专辑信息，无法打开网页。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot open this album’s page because its details are unavailable."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		string text = "https://music.163.com/#/album?id=" + selectedAlbumFromContextMenu.Id;
-		TryOpenLinkInDefaultBrowser(text, "已在浏览器打开专辑网页");
+		TryOpenLinkInDefaultBrowser(text, L.T("Opened the album in the browser"));
 	}
 
 	private async void createPlaylistMenuItem_Click(object sender, EventArgs e)
 	{
 		if (!IsUserLoggedIn())
 		{
-			MessageBox.Show("请先登录后再新建歌单", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Sign in before creating a playlist."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		string playlistName;
@@ -15520,13 +15181,13 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		}
 		try
 		{
-			AnnounceStatusBarMessage("正在创建歌单...");
+			AnnounceStatusBarMessage(L.T("Creating playlist…"));
 			PlaylistInfo created = await _apiClient.CreatePlaylistAsync(playlistName);
 			if (created != null && !string.IsNullOrWhiteSpace(created.Id))
 			{
 				UpdatePlaylistOwnershipState(created.Id, isOwned: true);
-				MessageBox.Show("已新建歌单：" + created.Name, "成功", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("歌单创建成功");
+				MessageBox.Show(L.F($"Created playlist: {created.Name}"), L.T("Success"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Playlist created"));
 				try
 				{
 					await RefreshUserPlaylistsIfActiveAsync();
@@ -15540,14 +15201,14 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			}
 			else
 			{
-				MessageBox.Show("创建歌单失败，请稍后重试。", "失败", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("创建歌单失败");
+				MessageBox.Show(L.T("Could not create the playlist. Try again later."), L.T("Failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not create playlist"));
 			}
 		}
 		catch (Exception ex3)
 		{
-			MessageBox.Show("创建歌单失败: " + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("创建歌单失败");
+			MessageBox.Show(L.F($"Could not create the playlist. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not create playlist"));
 		}
 	}
 
@@ -15556,29 +15217,29 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		PlaylistInfo playlist = GetSelectedPlaylistFromContextMenu(sender);
 		if (playlist == null || string.IsNullOrWhiteSpace(playlist.Id))
 		{
-			MessageBox.Show("无法获取歌单信息，无法收藏。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot save this playlist because its details are unavailable."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		try
 		{
-			AnnounceStatusBarMessage("正在收藏歌单...");
+			AnnounceStatusBarMessage(L.T("Saving playlist…"));
 			if (await _apiClient.SubscribePlaylistAsync(playlist.Id, subscribe: true))
 			{
 				playlist.IsSubscribed = true;
 				UpdatePlaylistSubscriptionState(playlist.Id, isSubscribed: true);
-				MessageBox.Show("已收藏歌单：" + playlist.Name, "成功", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("歌单收藏成功");
+				MessageBox.Show(L.F($"Saved playlist: {playlist.Name}"), L.T("Success"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Playlist saved"));
 			}
 			else
 			{
-				MessageBox.Show("收藏歌单失败，请检查网络或稍后重试。", "失败", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("歌单收藏失败");
+				MessageBox.Show(L.T("Could not save this playlist. Check your connection or try again later."), L.T("Failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not save playlist"));
 			}
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("收藏歌单失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("歌单收藏失败");
+			MessageBox.Show(L.F($"Could not save the playlist. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not save playlist"));
 		}
 	}
 
@@ -15587,18 +15248,18 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		PlaylistInfo playlist = GetSelectedPlaylistFromContextMenu(sender);
 		if (playlist == null || string.IsNullOrWhiteSpace(playlist.Id))
 		{
-			MessageBox.Show("无法获取歌单信息，无法取消收藏。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot remove this playlist from your library. Playlist details are unavailable."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		try
 		{
-			AnnounceStatusBarMessage("正在取消收藏歌单...");
+			AnnounceStatusBarMessage(L.T("Removing from saved playlists…"));
 			if (await _apiClient.SubscribePlaylistAsync(playlist.Id, subscribe: false))
 			{
 				playlist.IsSubscribed = false;
 				UpdatePlaylistSubscriptionState(playlist.Id, isSubscribed: false);
-				MessageBox.Show("已取消收藏歌单：" + playlist.Name, "成功", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("取消收藏成功");
+				MessageBox.Show(L.F($"Removed from saved playlists: {playlist.Name}"), L.T("Success"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Removed from your library"));
 				try
 				{
 					await RefreshUserPlaylistsIfActiveAsync();
@@ -15612,13 +15273,13 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 					return;
 				}
 			}
-			MessageBox.Show("取消收藏失败，请检查网络或稍后重试。", "失败", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("取消收藏失败");
+			MessageBox.Show(L.T("Could not remove this item from your library. Check your connection or try again later."), L.T("Failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not remove this item from your library"));
 		}
 		catch (Exception ex3)
 		{
-			MessageBox.Show("取消收藏失败: " + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("取消收藏失败");
+			MessageBox.Show(L.F($"Could not remove this item from your library. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not remove this item from your library"));
 		}
 	}
 
@@ -15630,27 +15291,27 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		string viewSource = _currentViewSource;
 		string requestKey = $"{accountId}:playlist:{playlist.Id}";
 		if (_pendingListRemovals.Contains(requestKey)) return;
-		if (MessageBox.Show("确定要删除歌单：" + playlist.Name + "？\n删除后将无法恢复。", "确认删除", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) != DialogResult.Yes) return;
+		if (MessageBox.Show(L.F($"Delete the playlist “{playlist.Name}”?\nYou cannot undo this."), L.T("Confirm deletion"), MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) != DialogResult.Yes) return;
 		if (!_pendingListRemovals.Add(requestKey)) return;
 		try
 		{
-			AnnounceStatusBarMessage("正在删除歌单...");
+			AnnounceStatusBarMessage(L.T("Deleting playlist…"));
 			if (await _apiClient.DeletePlaylistAsync(playlist.Id))
 			{
 				if (accountId != GetCurrentUserId()) return;
 				UpdatePlaylistOwnershipState(playlist.Id, isOwned: false);
 				UpdatePlaylistSubscriptionState(playlist.Id, isSubscribed: false);
 				if (IsRemovalViewCurrent(viewSource, accountId)) RemovePlaylistFromVisibleList(playlist);
-				AnnounceStatusBarMessage("已删除歌单：" + playlist.Name);
+				AnnounceStatusBarMessage(L.F($"Deleted playlist: {playlist.Name}"));
 				return;
 			}
-			MessageBox.Show("删除歌单失败，请检查网络或稍后重试。", "失败", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("删除歌单失败");
+			MessageBox.Show(L.T("Could not delete this playlist. Check your connection or try again later."), L.T("Failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not delete playlist"));
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("删除歌单失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("删除歌单失败");
+			MessageBox.Show(L.F($"Could not delete the playlist. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not delete playlist"));
 		}
 		finally { _pendingListRemovals.Remove(requestKey); }
 	}
@@ -15660,7 +15321,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		AlbumInfo album = GetSelectedAlbumFromContextMenu(sender);
 		if (album == null || string.IsNullOrWhiteSpace(album.Id))
 		{
-			MessageBox.Show("\u65E0\u6CD5\u8BC6\u522B\u4E13\u8F91\u4FE1\u606F\uFF0C\u6536\u85CF\u64CD\u4F5C\u5DF2\u53D6\u6D88\u3002", "\u63D0\u793A", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot identify the album. Save canceled."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		await SubscribeAlbumAsync(album);
@@ -15697,20 +15358,20 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			}
 			if (artistInfo == null || artistInfo.Id <= 0)
 			{
-				MessageBox.Show("\u65E0\u6CD5\u8BC6\u522B\u6B4C\u624B\u4FE1\u606F\uFF0C\u6536\u85CF\u64CD\u4F5C\u5DF2\u53D6\u6D88\u3002", "\u63D0\u793A", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				MessageBox.Show(L.T("Cannot identify the artist. Follow canceled."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 				return;
 			}
 			if (IsArtistSubscribed(artistInfo))
 			{
-				UpdateStatusBar("\u8BE5\u6B4C\u66F2\u6B4C\u624B\u5DF2\u5728\u6536\u85CF\u4E2D");
+				UpdateStatusBar(L.T("You already follow this artist."));
 				return;
 			}
 			await SubscribeArtistAsync(artistInfo);
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("收藏歌手失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("收藏歌手失败");
+			MessageBox.Show(L.F($"Could not follow this artist. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not follow artist"));
 		}
 	}
 
@@ -15741,7 +15402,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 				album = TryCreateAlbumInfoFromSong(song) ?? new AlbumInfo
 				{
 					Id = text,
-					Name = (string.IsNullOrWhiteSpace(song.Album) ? "\u4E13\u8F91" : song.Album),
+					Name = (string.IsNullOrWhiteSpace(song.Album) ? L.T("Album") : song.Album),
 					Artist = song.Artist ?? string.Empty,
 					PicUrl = song.PicUrl ?? string.Empty
 				};
@@ -15749,12 +15410,12 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		}
 		if (album == null || string.IsNullOrWhiteSpace(album.Id))
 		{
-			MessageBox.Show("\u65E0\u6CD5\u8BC6\u522B\u4E13\u8F91\u4FE1\u606F\uFF0C\u6536\u85CF\u64CD\u4F5C\u5DF2\u53D6\u6D88\u3002", "\u63D0\u793A", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot identify the album. Save canceled."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		if (IsAlbumSubscribed(album))
 		{
-			UpdateStatusBar("\u8BE5\u6B4C\u66F2\u4E13\u8F91\u5DF2\u5728\u6536\u85CF\u4E2D");
+			UpdateStatusBar(L.T("You have already saved this album."));
 			return;
 		}
 		await SubscribeAlbumAsync(album);
@@ -15764,29 +15425,29 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 	{
 		if (album == null || string.IsNullOrWhiteSpace(album.Id))
 		{
-			MessageBox.Show("\u65E0\u6CD5\u8BC6\u522B\u4E13\u8F91\u4FE1\u606F\uFF0C\u6536\u85CF\u64CD\u4F5C\u5DF2\u53D6\u6D88\u3002", "\u63D0\u793A", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot identify the album. Save canceled."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		try
 		{
-			UpdateStatusBar("\u6B63\u5728\u6536\u85CF\u4E13\u8F91...");
+			UpdateStatusBar(L.T("Saving album…"));
 			if (await _apiClient.SubscribeAlbumAsync(album.Id))
 			{
 				album.IsSubscribed = true;
 				UpdateAlbumSubscriptionState(album.Id, isSubscribed: true);
-				MessageBox.Show("\u5DF2\u6536\u85CF\u4E13\u8F91\uFF1A" + album.Name, "\u6210\u529F", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("\u4E13\u8F91\u6536\u85CF\u6210\u529F");
+				MessageBox.Show(L.F($"Saved album: {album.Name}"), L.T("Success"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Album saved"));
 			}
 			else
 			{
-				MessageBox.Show("\u6536\u85CF\u4E13\u8F91\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u6216\u7A0D\u540E\u91CD\u8BD5\u3002", "\u5931\u8D25", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("\u4E13\u8F91\u6536\u85CF\u5931\u8D25");
+				MessageBox.Show(L.T("Could not save this album. Check your connection or try again later."), L.T("Failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not save album"));
 			}
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("\u6536\u85CF\u4E13\u8F91\u5931\u8D25: " + ex.Message, "\u9519\u8BEF", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("\u4E13\u8F91\u6536\u85CF\u5931\u8D25");
+			MessageBox.Show(L.F($"Could not save the album. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not save album"));
 		}
 	}
 
@@ -15795,18 +15456,18 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		PodcastRadioInfo selectedPodcastFromContextMenu = GetSelectedPodcastFromContextMenu(sender);
 		if (selectedPodcastFromContextMenu == null || selectedPodcastFromContextMenu.Id <= 0)
 		{
-			MessageBox.Show("无法获取播客信息，无法分享。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot share this podcast because its details are unavailable."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		try
 		{
 			string text = $"https://music.163.com/#/djradio?id={selectedPodcastFromContextMenu.Id}";
-			TryCopyLinkToClipboard(text, "播客网页链接已复制到剪贴板");
+			TryCopyLinkToClipboard(text, L.T("Podcast web link copied"));
 		}
 		catch (ExternalException ex)
 		{
-			MessageBox.Show("复制链接失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("复制链接失败");
+			MessageBox.Show(L.F($"Could not copy the link. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not copy link"));
 		}
 	}
 
@@ -15815,11 +15476,11 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		PodcastRadioInfo selectedPodcastFromContextMenu = GetSelectedPodcastFromContextMenu(sender);
 		if (selectedPodcastFromContextMenu == null || selectedPodcastFromContextMenu.Id <= 0)
 		{
-			MessageBox.Show("无法获取播客信息，无法打开网页。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot open this podcast’s page because its details are unavailable."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		string text = $"https://music.163.com/#/djradio?id={selectedPodcastFromContextMenu.Id}";
-		TryOpenLinkInDefaultBrowser(text, "已在浏览器打开播客网页");
+		TryOpenLinkInDefaultBrowser(text, L.T("Opened the podcast in the browser"));
 	}
 
 	private void sharePodcastEpisodeWebMenuItem_Click(object sender, EventArgs e)
@@ -15827,18 +15488,18 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		PodcastEpisodeInfo selectedPodcastEpisodeFromContextMenu = GetSelectedPodcastEpisodeFromContextMenu(sender);
 		if (selectedPodcastEpisodeFromContextMenu == null || selectedPodcastEpisodeFromContextMenu.ProgramId <= 0)
 		{
-			MessageBox.Show("无法获取节目详情，无法分享。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot share this episode because its details are unavailable."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		try
 		{
 			string text = $"https://music.163.com/#/program?id={selectedPodcastEpisodeFromContextMenu.ProgramId}";
-			TryCopyLinkToClipboard(text, "节目网页链接已复制到剪贴板");
+			TryCopyLinkToClipboard(text, L.T("Episode web link copied"));
 		}
 		catch (ExternalException ex)
 		{
-			MessageBox.Show("复制链接失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("复制链接失败");
+			MessageBox.Show(L.F($"Could not copy the link. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not copy link"));
 		}
 	}
 
@@ -15847,11 +15508,11 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		PodcastEpisodeInfo selectedPodcastEpisodeFromContextMenu = GetSelectedPodcastEpisodeFromContextMenu(sender);
 		if (selectedPodcastEpisodeFromContextMenu == null || selectedPodcastEpisodeFromContextMenu.ProgramId <= 0)
 		{
-			MessageBox.Show("无法获取节目详情，无法打开网页。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot open this episode’s page because its details are unavailable."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		string text = $"https://music.163.com/#/program?id={selectedPodcastEpisodeFromContextMenu.ProgramId}";
-		TryOpenLinkInDefaultBrowser(text, "已在浏览器打开节目网页");
+		TryOpenLinkInDefaultBrowser(text, L.T("Opened the episode in the browser"));
 	}
 
 	private async void sharePodcastEpisodeDirectMenuItem_Click(object sender, EventArgs e)
@@ -15859,49 +15520,49 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		PodcastEpisodeInfo episode = GetSelectedPodcastEpisodeFromContextMenu(sender);
 		if (episode == null || episode.ProgramId <= 0)
 		{
-			MessageBox.Show("无法获取节目详情，无法分享。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot share this episode because its details are unavailable."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		SongInfo song = EnsurePodcastEpisodeSong(episode);
 		if (song == null || string.IsNullOrWhiteSpace(song.Id))
 		{
-			MessageBox.Show("该节目缺少可用的音频资源，无法分享直链。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("No audio is available for this episode. Cannot share a direct link."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		try
 		{
-			UpdateStatusBar("正在生成节目直链...");
+			UpdateStatusBar(L.T("Generating a direct link to the episode…"));
 			var (resolve, url) = await ResolveShareUrlAsync(song, GetCurrentQuality(), CancellationToken.None);
 			Debug.WriteLine($"[ShareDirect] episode={episode.Name}, id={song.Id}, usedUnblock={resolve.UsedUnblock}, level={song.Level}, url={(string.IsNullOrWhiteSpace(url) ? "<null>" : url)}");
 			if (resolve.Status == SongResolveStatus.NotAvailable)
 			{
-				MessageBox.Show("该节目资源不可用，无法分享直链。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("节目资源不可用");
+				MessageBox.Show(L.T("This episode is unavailable. Cannot share a direct link."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Episode unavailable"));
 			}
 			else if (resolve.Status == SongResolveStatus.PaidAlbumNotPurchased)
 			{
-				MessageBox.Show("该节目属于付费数字专辑，未购买无法分享直链。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("付费专辑不可用");
+				MessageBox.Show(L.T("This episode is part of a paid digital album. Purchase the album before sharing a direct link."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Paid album unavailable"));
 			}
 			else if (string.IsNullOrWhiteSpace(url))
 			{
-				MessageBox.Show("未能获取节目直链，可能需要登录或稍后重试。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("获取直链失败");
+				MessageBox.Show(L.T("Could not get a direct link to this episode. Try signing in or try again later."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Could not get direct link"));
 			}
 			else
 			{
-				TryCopyLinkToClipboard(url, "节目直链已复制到剪贴板");
+				TryCopyLinkToClipboard(url, L.T("Direct episode link copied"));
 			}
 		}
 		catch (ExternalException ex)
 		{
-			MessageBox.Show("复制链接失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("复制链接失败");
+			MessageBox.Show(L.F($"Could not copy the link. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not copy link"));
 		}
 		catch (Exception ex2)
 		{
-			MessageBox.Show("分享节目直链失败：" + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("节目分享失败");
+			MessageBox.Show(L.F($"Could not share a direct link to the episode. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not share episode"));
 		}
 	}
 
@@ -15909,13 +15570,13 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 	{
 		if (string.IsNullOrWhiteSpace(_currentViewSource))
 		{
-			UpdateStatusBar("当前没有可刷新的内容");
+			UpdateStatusBar(L.T("Nothing to refresh"));
 			return;
 		}
 		NavigationHistoryItem state = CreateCurrentState();
 		if (state == null)
 		{
-			UpdateStatusBar("当前视图不支持刷新");
+			UpdateStatusBar(L.T("This view cannot be refreshed"));
 			return;
 		}
 		try
@@ -15930,13 +15591,13 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			}
 			if (await RestoreNavigationStateAsync(state))
 			{
-				UpdateStatusBar("页面已刷新");
+				UpdateStatusBar(L.T("Page refreshed"));
 			}
 		}
 		catch (Exception value)
 		{
 			Debug.WriteLine($"[Refresh] 刷新失败: {value}");
-			UpdateStatusBar("刷新失败");
+			UpdateStatusBar(L.T("Refresh failed"));
 		}
 	}
 
@@ -16060,13 +15721,13 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		PodcastRadioInfo podcast = GetSelectedPodcastFromContextMenu(sender);
 		if (podcast == null || podcast.Id <= 0)
 		{
-			MessageBox.Show("无法识别播客信息，收藏操作已取消。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-			UpdateStatusBar("收藏播客失败");
+			MessageBox.Show(L.T("Cannot identify this podcast. Save canceled."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			UpdateStatusBar(L.T("Could not save podcast"));
 			return;
 		}
 		try
 		{
-			AnnounceStatusBarMessage("正在收藏播客...");
+			AnnounceStatusBarMessage(L.T("Saving podcast…"));
 			if (await _apiClient.SubscribePodcastAsync(podcast.Id))
 			{
 				podcast.Subscribed = true;
@@ -16075,20 +15736,20 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 					_currentPodcast.Subscribed = true;
 				}
 				UpdatePodcastSubscriptionState(podcast.Id, isSubscribed: true);
-				MessageBox.Show("已收藏播客：" + podcast.Name, "成功", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("播客收藏成功");
+				MessageBox.Show(L.F($"Saved podcast: {podcast.Name}"), L.T("Success"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Podcast saved"));
 				await RefreshUserPodcastsIfActiveAsync();
 			}
 			else
 			{
-				MessageBox.Show("收藏播客失败，请稍后重试。", "失败", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("收藏播客失败");
+				MessageBox.Show(L.T("Could not save this podcast. Try again later."), L.T("Failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not save podcast"));
 			}
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("收藏播客失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("收藏播客失败");
+			MessageBox.Show(L.F($"Could not save the podcast. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not save podcast"));
 		}
 	}
 
@@ -16097,13 +15758,13 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		PodcastRadioInfo podcast = GetSelectedPodcastFromContextMenu(sender);
 		if (podcast == null || podcast.Id <= 0)
 		{
-			MessageBox.Show("无法识别播客信息，取消收藏操作已取消。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-			UpdateStatusBar("取消收藏播客失败");
+			MessageBox.Show(L.T("Cannot identify this podcast. Removal canceled."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			UpdateStatusBar(L.T("Could not remove saved podcast"));
 			return;
 		}
 		try
 		{
-			AnnounceStatusBarMessage("正在取消收藏播客...");
+			AnnounceStatusBarMessage(L.T("Removing from saved podcasts…"));
 			if (await _apiClient.UnsubscribePodcastAsync(podcast.Id))
 			{
 				podcast.Subscribed = false;
@@ -16112,20 +15773,20 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 					_currentPodcast.Subscribed = false;
 				}
 				UpdatePodcastSubscriptionState(podcast.Id, isSubscribed: false);
-				MessageBox.Show("已取消收藏播客：" + podcast.Name, "成功", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("取消收藏播客成功");
+				MessageBox.Show(L.F($"Removed from saved podcasts: {podcast.Name}"), L.T("Success"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Podcast removed from your library"));
 				await RefreshUserPodcastsIfActiveAsync();
 			}
 			else
 			{
-				MessageBox.Show("取消收藏播客失败，请稍后重试。", "失败", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("取消收藏播客失败");
+				MessageBox.Show(L.T("Could not remove the saved podcast. Try again later."), L.T("Failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not remove saved podcast"));
 			}
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("取消收藏播客失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("取消收藏播客失败");
+			MessageBox.Show(L.F($"Could not remove the saved podcast. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not remove saved podcast"));
 		}
 	}
 
@@ -16134,18 +15795,18 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		AlbumInfo album = GetSelectedAlbumFromContextMenu(sender);
 		if (album == null || string.IsNullOrWhiteSpace(album.Id))
 		{
-			MessageBox.Show("无法识别专辑信息，取消收藏操作已取消。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Cannot identify the album. Removal canceled."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		try
 		{
-			AnnounceStatusBarMessage("正在取消收藏专辑...");
+			AnnounceStatusBarMessage(L.T("Removing from saved albums…"));
 			if (await _apiClient.UnsubscribeAlbumAsync(album.Id))
 			{
 				album.IsSubscribed = false;
 				UpdateAlbumSubscriptionState(album.Id, isSubscribed: false);
-				MessageBox.Show("已取消收藏专辑：" + album.Name, "成功", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				UpdateStatusBar("取消收藏成功");
+				MessageBox.Show(L.F($"Removed from saved albums: {album.Name}"), L.T("Success"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				UpdateStatusBar(L.T("Removed from your library"));
 				try
 				{
 					await RefreshUserAlbumsIfActiveAsync();
@@ -16159,13 +15820,13 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 					return;
 				}
 			}
-			MessageBox.Show("取消收藏失败，请检查网络或稍后重试。", "失败", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("取消收藏失败");
+			MessageBox.Show(L.T("Could not remove this item from your library. Check your connection or try again later."), L.T("Failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not remove this item from your library"));
 		}
 		catch (Exception ex3)
 		{
-			MessageBox.Show("取消收藏失败: " + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("取消收藏失败");
+			MessageBox.Show(L.F($"Could not remove this item from your library. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not remove this item from your library"));
 		}
 	}
 
@@ -16388,7 +16049,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 				selectedId = _currentPlaylists[selectedIndex]?.Id;
 			}
 		}
-		DisplayPlaylists(normalized, preserveSelection: false, _currentViewSource, "创建和收藏的歌单", announceHeader: false, suppressFocus: true);
+		DisplayPlaylists(normalized, preserveSelection: false, _currentViewSource, L.T("Created and saved playlists"), announceHeader: false, suppressFocus: true);
 		if (!string.IsNullOrWhiteSpace(selectedId))
 		{
 			int newIndex = _currentPlaylists.FindIndex((PlaylistInfo p) => string.Equals(p?.Id, selectedId, StringComparison.OrdinalIgnoreCase));
@@ -16462,12 +16123,12 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		int groupEnd = isOwned ? Math.Max(boundary - 1, 0) : _currentPlaylists.Count - 1;
 		if (newIndex < groupStart)
 		{
-			boundaryStatus = "已经到顶了";
+			boundaryStatus = L.T("Already at the top");
 			return false;
 		}
 		if (newIndex > groupEnd)
 		{
-			boundaryStatus = "已经到底了";
+			boundaryStatus = L.T("Already at the bottom");
 			return false;
 		}
 		return true;
@@ -16529,21 +16190,21 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		int newIndex = oldIndex + delta;
 		if (newIndex < groupStart)
 		{
-			UpdateStatusBar("已经到顶了");
+			UpdateStatusBar(L.T("Already at the top"));
 			return;
 		}
 		if (newIndex > groupEnd)
 		{
-			UpdateStatusBar("已经到底了");
+			UpdateStatusBar(L.T("Already at the bottom"));
 			return;
 		}
 		if (!TryMoveItem(_currentPlaylists, oldIndex, newIndex))
 		{
 			return;
 		}
-		DisplayPlaylists(_currentPlaylists, preserveSelection: false, _currentViewSource, "创建和收藏的歌单", announceHeader: false, suppressFocus: true);
+		DisplayPlaylists(_currentPlaylists, preserveSelection: false, _currentViewSource, L.T("Created and saved playlists"), announceHeader: false, suppressFocus: true);
 		EnsureListSelectionWithoutFocus(newIndex);
-		UpdateStatusBar("歌单顺序已调整（自动保存中）");
+		UpdateStatusBar(L.T("Playlist order changed. Saving…"));
 		SchedulePlaylistOrderAutoSave();
 	}
 
@@ -16567,9 +16228,9 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		{
 			return;
 		}
-		DisplaySongs(_currentSongs, showPagination: false, hasNextPage: false, 1, preserveSelection: false, _currentViewSource, _currentPlaylist?.Name ?? "歌单", skipAvailabilityCheck: true, announceHeader: false, suppressFocus: true);
+		DisplaySongs(_currentSongs, showPagination: false, hasNextPage: false, 1, preserveSelection: false, _currentViewSource, _currentPlaylist?.Name ?? L.T("Playlist"), skipAvailabilityCheck: true, announceHeader: false, suppressFocus: true);
 		EnsureListSelectionWithoutFocus(newIndex);
-		UpdateStatusBar("歌曲顺序已调整（自动保存中）");
+		UpdateStatusBar(L.T("Song order changed. Saving…"));
 		ScheduleSongOrderAutoSave();
 	}
 
@@ -16618,8 +16279,8 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		}
 		if (!IsUserLoggedIn())
 		{
-			MessageBox.Show("请先登录后再保存歌单顺序。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-			UpdateStatusBar("保存歌单顺序失败");
+			MessageBox.Show(L.T("Sign in to save the playlist order."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			UpdateStatusBar(L.T("Could not save playlist order"));
 			return;
 		}
 		if (_pendingPlaylistOrderIds == null || _pendingPlaylistOrderIds.Count == 0)
@@ -16629,14 +16290,14 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 
 		var idsSnapshot = new List<string>(_pendingPlaylistOrderIds);
 		_playlistOrderSaving = true;
-		UpdateStatusBar("正在保存歌单顺序...");
+		UpdateStatusBar(L.T("Saving playlist order…"));
 		bool ok = await _apiClient.UpdatePlaylistOrderAsync(idsSnapshot).ConfigureAwait(true);
 		_playlistOrderSaving = false;
 
 		if (!ok)
 		{
-			MessageBox.Show("保存歌单顺序失败，请稍后再试。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-			UpdateStatusBar("保存歌单顺序失败");
+			MessageBox.Show(L.T("Could not save the playlist order. Try again later."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			UpdateStatusBar(L.T("Could not save playlist order"));
 			return;
 		}
 
@@ -16648,7 +16309,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		}
 
 		_pendingPlaylistOrderIds = null;
-		UpdateStatusBar("歌单顺序已自动保存");
+		UpdateStatusBar(L.T("Playlist order saved"));
 	}
 
 	private async Task TryAutoSaveSongOrderAsync()
@@ -16661,8 +16322,8 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		}
 		if (!IsUserLoggedIn())
 		{
-			MessageBox.Show("请先登录后再保存歌曲顺序。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-			UpdateStatusBar("保存歌曲顺序失败");
+			MessageBox.Show(L.T("Sign in to save the song order."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			UpdateStatusBar(L.T("Could not save song order"));
 			return;
 		}
 		if (string.IsNullOrWhiteSpace(_pendingSongOrderPlaylistId) || _pendingSongOrderIds == null || _pendingSongOrderIds.Count == 0)
@@ -16673,14 +16334,14 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		string playlistIdSnapshot = _pendingSongOrderPlaylistId;
 		var idsSnapshot = new List<string>(_pendingSongOrderIds);
 		_songOrderSaving = true;
-		UpdateStatusBar("正在保存歌曲顺序...");
+		UpdateStatusBar(L.T("Saving song order…"));
 		bool ok = await _apiClient.UpdatePlaylistTrackOrderAsync(playlistIdSnapshot, idsSnapshot).ConfigureAwait(true);
 		_songOrderSaving = false;
 
 		if (!ok)
 		{
-			MessageBox.Show("保存歌曲顺序失败，请稍后再试。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-			UpdateStatusBar("保存歌曲顺序失败");
+			MessageBox.Show(L.T("Could not save the song order. Try again later."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			UpdateStatusBar(L.T("Could not save song order"));
 			return;
 		}
 
@@ -16694,7 +16355,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 
 		_pendingSongOrderIds = null;
 		_pendingSongOrderPlaylistId = null;
-		UpdateStatusBar("歌曲顺序已自动保存");
+		UpdateStatusBar(L.T("Song order saved"));
 	}
 
 	private bool TryHandleReorderShortcut(bool moveUp)
@@ -16844,9 +16505,9 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			{
 				return;
 			}
-			DisplayPlaylists(_currentPlaylists, preserveSelection: false, _currentViewSource, "创建和收藏的歌单", announceHeader: false, suppressFocus: true);
+			DisplayPlaylists(_currentPlaylists, preserveSelection: false, _currentViewSource, L.T("Created and saved playlists"), announceHeader: false, suppressFocus: true);
 			EnsureListSelectionWithoutFocus(targetIndex);
-			UpdateStatusBar("歌单顺序已调整（自动保存中）");
+			UpdateStatusBar(L.T("Playlist order changed. Saving…"));
 			SchedulePlaylistOrderAutoSave();
 			return;
 		}
@@ -16857,9 +16518,9 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			{
 				return;
 			}
-			DisplaySongs(_currentSongs, showPagination: false, hasNextPage: false, 1, preserveSelection: false, _currentViewSource, _currentPlaylist?.Name ?? "歌单", skipAvailabilityCheck: true, announceHeader: false, suppressFocus: true);
+			DisplaySongs(_currentSongs, showPagination: false, hasNextPage: false, 1, preserveSelection: false, _currentViewSource, _currentPlaylist?.Name ?? L.T("Playlist"), skipAvailabilityCheck: true, announceHeader: false, suppressFocus: true);
 			EnsureListSelectionWithoutFocus(targetIndex);
-			UpdateStatusBar("歌曲顺序已调整（自动保存中）");
+			UpdateStatusBar(L.T("Song order changed. Saving…"));
 			ScheduleSongOrderAutoSave();
 		}
 	}
@@ -16875,7 +16536,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		_isFormClosing = true;
 		_isApplicationExitRequested = true;
 		PersistPlaybackState();
-		StopInitialHomeLoadLoop("窗口关闭");
+		StopInitialHomeLoadLoop(L.T("Window closed"));
                 _autoUpdateCheckCts?.Cancel();
                 _autoUpdateCheckCts?.Dispose();
                 _autoUpdateCheckCts = null;
@@ -17026,40 +16687,40 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 	{
 		if (!IsUserLoggedIn())
 		{
-			MessageBox.Show("请先登录后再收藏歌曲", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Sign in to like songs."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		SongInfo song = GetSelectedSongFromContextMenu(sender);
 		if (song == null)
 		{
-			ShowContextSongMissingMessage("收藏的歌曲");
+			ShowContextSongMissingMessage(L.T("to like"));
 		}
 		else
 		{
-			if (!TryResolveSongIdForLibraryActions(song, "收藏歌曲", out var targetSongId))
+			if (!TryResolveSongIdForLibraryActions(song, L.T("Like song"), out var targetSongId))
 			{
 				return;
 			}
 			try
 			{
-				AnnounceStatusBarMessage("正在收藏歌曲...");
+				AnnounceStatusBarMessage(L.T("Liking song…"));
 				if (await _apiClient.LikeSongAsync(targetSongId, like: true))
 				{
 					UpdateSongLikeState(song, isLiked: true);
-					MessageBox.Show("已收藏歌曲：" + song.Name + " - " + song.Artist, "成功", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-					UpdateStatusBar("歌曲收藏成功");
+					MessageBox.Show(L.F($"Liked song: {song.Name} - {song.Artist}"), L.T("Success"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+					UpdateStatusBar(L.T("Song liked"));
 				}
 				else
 				{
-					MessageBox.Show("收藏歌曲失败，请检查网络或稍后重试。", "失败", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					UpdateStatusBar("歌曲收藏失败");
+					MessageBox.Show(L.T("Could not like the song. Check your connection or try again later."), L.T("Failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					UpdateStatusBar(L.T("Could not like song"));
 				}
 			}
 			catch (Exception ex)
 			{
 				Exception ex2 = ex;
-				MessageBox.Show("收藏歌曲失败: " + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("歌曲收藏失败");
+				MessageBox.Show(L.F($"Could not like the song. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not like song"));
 			}
 		}
 	}
@@ -17068,16 +16729,16 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 	{
 		if (!IsUserLoggedIn())
 		{
-			MessageBox.Show("请先登录后再标记不感兴趣", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Sign in to mark songs as “Not interested”."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		SongInfo song = GetSelectedSongFromContextMenu(sender);
 		if (song == null)
 		{
-			ShowContextSongMissingMessage("标记为不感兴趣的歌曲");
+			ShowContextSongMissingMessage(L.T("to mark as “Not interested”"));
 			return;
 		}
-		if (!TryResolveSongIdForLibraryActions(song, "标记为不感兴趣", out var targetSongId))
+		if (!TryResolveSongIdForLibraryActions(song, L.T("Not interested"), out var targetSongId))
 		{
 			return;
 		}
@@ -17088,7 +16749,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		if (!_pendingSongDislikes.Add(requestKey)) return;
 		try
 		{
-			AnnounceStatusBarMessage("正在标记歌曲为不感兴趣...");
+			AnnounceStatusBarMessage(L.T("Marking as “Not interested”…"));
 			bool success = isPersonalFm
 				? await _apiClient.MarkPersonalFmSongNotInterestedAsync(targetSongId, song.RecommendationAlgorithm, GetSongDislikePlayedMilliseconds(targetSongId))
 				: await _apiClient.MarkSongNotInterestedAsync(targetSongId);
@@ -17096,17 +16757,17 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			{
 				if (isPersonalFm) RemoveNotInterestedSongFromPersonalFmCache(song);
 				bool removedFromList = string.Equals(source, _currentViewSource, StringComparison.OrdinalIgnoreCase) && TryRemoveSongFromCurrentRecommendationList(song);
-				string statusText = removedFromList ? "已标记为不感兴趣，已从列表移除" : "已标记为不感兴趣";
+				string statusText = removedFromList ? L.T("Marked as “Not interested” and removed from the list") : L.T("Marked as “Not interested”");
 				AnnounceStatusBarMessage(statusText);
 				return;
 			}
-			MessageBox.Show("标记不感兴趣失败，请检查网络或稍后重试。", "失败", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("标记不感兴趣失败");
+			MessageBox.Show(L.T("Could not save your feedback. Check your connection or try again later."), L.T("Failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not save your feedback"));
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("标记不感兴趣失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("标记不感兴趣失败");
+			MessageBox.Show(L.F($"Could not save your feedback. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not save your feedback"));
 		}
 		finally
 		{
@@ -17147,17 +16808,17 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		}
 		if (!IsUserLoggedIn())
 		{
-			MessageBox.Show("请先登录后再删除最近播放记录", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Sign in to remove items from Recently played."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 
 		SongInfo song = GetSelectedSongFromContextMenu(sender);
 		if (song == null)
 		{
-			ShowContextSongMissingMessage("删除最近播放记录的歌曲");
+			ShowContextSongMissingMessage(L.T("to remove from Recently played"));
 			return;
 		}
-		if (!TryResolveSongIdForLibraryActions(song, "删除最近播放记录", out var targetSongId))
+		if (!TryResolveSongIdForLibraryActions(song, L.T("Remove from Recently played"), out var targetSongId))
 		{
 			return;
 		}
@@ -17165,9 +16826,9 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		string requestKey = accountId.ToString(CultureInfo.InvariantCulture) + ":" + targetSongId;
 		if (_pendingRecentPlayDeletes.Contains(requestKey)) return;
 
-		string songTitle = string.IsNullOrWhiteSpace(song.Name) ? "未知歌曲" : song.Name.Trim();
-		string artistTitle = string.IsNullOrWhiteSpace(song.Artist) ? "未知歌手" : song.Artist.Trim();
-		if (MessageBox.Show("确定要从最近播放记录中删除：\n" + songTitle + " - " + artistTitle, "确认删除", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+		string songTitle = string.IsNullOrWhiteSpace(song.Name) ? L.T("Unknown song") : song.Name.Trim();
+		string artistTitle = string.IsNullOrWhiteSpace(song.Artist) ? L.T("Unknown artist") : song.Artist.Trim();
+		if (MessageBox.Show(L.F($"Remove this song from Recently played?\n{songTitle} - {artistTitle}"), L.T("Confirm deletion"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
 		{
 			return;
 		}
@@ -17175,23 +16836,23 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		if (!_pendingRecentPlayDeletes.Add(requestKey)) return;
 		try
 		{
-			AnnounceStatusBarMessage("正在删除最近播放记录...");
+			AnnounceStatusBarMessage(L.T("Removing from Recently played…"));
 			if (await _apiClient.DeleteRecentPlayedSongAsync(targetSongId))
 			{
 				if (accountId != GetCurrentUserId()) return;
 				TryRemoveRecentPlayedSongLocally(song, targetSongId);
-				string statusText = _recentPlayCount <= 0 ? "最近播放记录已删除，当前列表为空" : $"最近播放记录已删除，剩余 {_recentPlayCount} 首";
+				string statusText = _recentPlayCount <= 0 ? L.T("Removed from Recently played. This list is empty.") : L.F($"Removed from Recently played. Songs left: {_recentPlayCount}");
 				AnnounceStatusBarMessage(statusText);
 				return;
 			}
 
-			MessageBox.Show("删除最近播放记录失败，请检查网络或稍后重试。", "失败", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("删除最近播放记录失败");
+			MessageBox.Show(L.T("Could not remove this item from Recently played. Check your connection or try again later."), L.T("Failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not remove item from Recently played"));
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("删除最近播放记录失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("删除最近播放记录失败");
+			MessageBox.Show(L.F($"Could not remove item from Recently played. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not remove item from Recently played"));
 		}
 		finally
 		{
@@ -17293,16 +16954,16 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 	{
 		if (!IsUserLoggedIn())
 		{
-			MessageBox.Show("请先登录", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Sign in first"), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return false;
 		}
 		SongInfo song = GetSelectedSongFromContextMenu(sender);
 		if (song == null)
 		{
-			ShowContextSongMissingMessage("取消收藏的歌曲");
+			ShowContextSongMissingMessage(L.T("to unlike"));
 			return false;
 		}
-		if (!TryResolveSongIdForLibraryActions(song, "取消收藏歌曲", out var targetSongId))
+		if (!TryResolveSongIdForLibraryActions(song, L.T("Unlike song"), out var targetSongId))
 		{
 			return false;
 		}
@@ -17312,23 +16973,23 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		if (!_pendingListRemovals.Add(requestKey)) return false;
 		try
 		{
-			AnnounceStatusBarMessage("正在取消收藏...");
+			AnnounceStatusBarMessage(L.T("Removing from your library…"));
 			if (await _apiClient.LikeSongAsync(targetSongId, like: false))
 			{
 				if (accountId != GetCurrentUserId()) return false;
 				UpdateSongLikeState(song, isLiked: false);
 				if (IsRemovalViewCurrent(viewSource, accountId) && IsCurrentLikedSongsView())
 					RemoveSongFromVisibleList(candidate => string.Equals(ResolveSongIdForLibraryState(candidate) ?? candidate?.Id, targetSongId, StringComparison.OrdinalIgnoreCase), playlistChanged: true);
-				AnnounceStatusBarMessage("已取消收藏：" + song.Name + " - " + song.Artist);
+				AnnounceStatusBarMessage(L.F($"Unliked: {song.Name} - {song.Artist}"));
 				return true;
 			}
-			MessageBox.Show("取消收藏失败，请检查网络或稍后重试。", "失败", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("取消收藏失败");
+			MessageBox.Show(L.T("Could not remove this item from your library. Check your connection or try again later."), L.T("Failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not remove this item from your library"));
 		}
 		catch (Exception ex3)
 		{
-			MessageBox.Show("取消收藏失败: " + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("取消收藏失败");
+			MessageBox.Show(L.F($"Could not remove this item from your library. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not remove this item from your library"));
 		}
 		finally { _pendingListRemovals.Remove(requestKey); }
 		return false;
@@ -17343,7 +17004,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		}
 		if (!IsUserLoggedIn() || !CanRemovePlaylistSong(_currentViewSource)) return;
 		SongInfo song = GetSelectedSongFromContextMenu(sender);
-		if (song == null || !TryResolveSongIdForLibraryActions(song, "从歌单中移除歌曲", out var targetSongId)) return;
+		if (song == null || !TryResolveSongIdForLibraryActions(song, L.T("Remove song from playlist"), out var targetSongId)) return;
 		string playlistId = _currentPlaylist.Id;
 		string viewSource = _currentViewSource;
 		long accountId = GetCurrentUserId();
@@ -17351,24 +17012,24 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		if (!_pendingListRemovals.Add(requestKey)) return;
 		try
 		{
-			AnnounceStatusBarMessage("正在从歌单中移除歌曲...");
+			AnnounceStatusBarMessage(L.T("Removing song from playlist…"));
 			if (await _apiClient.RemoveTracksFromPlaylistAsync(playlistId, new string[] { targetSongId }))
 			{
 				if (accountId != GetCurrentUserId()) return;
 				if (IsRemovalViewCurrent(viewSource, accountId))
 					RemoveSongFromVisibleList(candidate => string.Equals(ResolveSongIdForLibraryState(candidate) ?? candidate?.Id, targetSongId, StringComparison.OrdinalIgnoreCase), playlistChanged: true);
-				AnnounceStatusBarMessage("已从歌单中移除：" + song.Name);
+				AnnounceStatusBarMessage(L.F($"Removed from playlist: {song.Name}"));
 			}
 			else
 			{
-				MessageBox.Show("从歌单中移除歌曲失败，请稍后重试。", "失败", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("移除失败");
+				MessageBox.Show(L.T("Could not remove the song from this playlist. Try again later."), L.T("Failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Removal failed"));
 			}
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("从歌单中移除歌曲失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("移除失败");
+			MessageBox.Show(L.F($"Could not remove the song from this playlist. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Removal failed"));
 		}
 		finally { _pendingListRemovals.Remove(requestKey); }
 	}
@@ -17377,17 +17038,17 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 	{
 		if (!IsUserLoggedIn())
 		{
-			MessageBox.Show(this, "请先登录后再添加歌曲到歌单", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(this, L.T("Sign in to add songs to playlists."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		SongInfo song = GetSelectedSongFromContextMenu(sender);
 		if (song == null)
 		{
-			ShowContextSongMissingMessage("添加到歌单的歌曲");
+			ShowContextSongMissingMessage(L.T("to add to a playlist"));
 		}
 		else
 		{
-			if (!TryResolveSongIdForLibraryActions(song, "添加到歌单", out var targetSongId))
+			if (!TryResolveSongIdForLibraryActions(song, L.T("Add to playlist"), out var targetSongId))
 			{
 				return;
 			}
@@ -17400,8 +17061,8 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 				}
 				if (userId <= 0)
 				{
-					MessageBox.Show(this, "获取用户信息失败，请重新登录后重试。", "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					UpdateStatusBar("添加失败");
+					MessageBox.Show(this, L.T("Could not get account information. Sign in again and retry."), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					UpdateStatusBar(L.T("Could not add"));
 					return;
 				}
 				using AddToPlaylistDialog dialog = new AddToPlaylistDialog(userId: userId, apiClient: _apiClient, songId: targetSongId);
@@ -17417,37 +17078,37 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 				{
 					return;
 				}
-				AnnounceStatusBarMessage("正在添加歌曲到歌单...");
+				AnnounceStatusBarMessage(L.T("Adding song to playlist…"));
 				(int successCount, int failCount) = await AddSongToPlaylistsAsync(targetSongId, targetPlaylistIds);
 				if (successCount > 0 && failCount == 0)
 				{
 					if (targetPlaylistIds.Count == 1)
 					{
-						MessageBox.Show(this, "已将歌曲 \"" + song.Name + "\" 添加到歌单", "成功", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-						UpdateStatusBar("添加成功");
+						MessageBox.Show(this, L.F($"Added “{song.Name}” to the playlist"), L.T("Success"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+						UpdateStatusBar(L.T("Added to playlist"));
 					}
 					else
 					{
-						MessageBox.Show(this, "已将歌曲 \"" + song.Name + "\" 添加到 " + successCount + " 个歌单", "成功", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-						UpdateStatusBar("批量添加成功");
+						MessageBox.Show(this, L.F($"Added “{song.Name}” to {successCount} playlists"), L.T("Success"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+						UpdateStatusBar(L.T("Added to all selected playlists"));
 					}
 				}
 				else if (successCount > 0)
 				{
-					MessageBox.Show(this, "歌曲已添加到 " + successCount + " 个歌单，另有 " + failCount + " 个歌单添加失败。", "部分成功", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-					UpdateStatusBar("部分添加成功");
+					MessageBox.Show(this, L.F($"Playlists updated: {successCount}. Failed: {failCount}."), L.T("Partially successful"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+					UpdateStatusBar(L.T("Added to some playlists"));
 				}
 				else
 				{
-					MessageBox.Show(this, "添加歌曲到歌单失败，请稍后重试。", "失败", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					UpdateStatusBar("添加失败");
+					MessageBox.Show(this, L.T("Could not add the song to this playlist. Try again later."), L.T("Failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					UpdateStatusBar(L.T("Could not add"));
 				}
 			}
 			catch (Exception ex)
 			{
 				Exception ex2 = ex;
-				MessageBox.Show(this, "添加歌曲到歌单失败: " + ex2.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("添加失败");
+				MessageBox.Show(this, L.F($"Could not add the song to this playlist. {ex2.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not add"));
 			}
 		}
 	}
@@ -17547,11 +17208,11 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		{
 			if (song != null && song.IsCloudSong)
 			{
-				MessageBox.Show("当前云盘歌曲尚未匹配到网易云曲库，无法执行“" + actionDescription + "”。", "暂不支持", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				MessageBox.Show(L.F($"This cloud track has no match in the NetEase catalog. “{actionDescription}” is unavailable."), L.T("Currently unsupported"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			}
 			else
 			{
-				MessageBox.Show("无法执行“" + actionDescription + "”，歌曲缺少必要的ID信息。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				MessageBox.Show(L.F($"Cannot perform “{actionDescription}” without a valid song ID."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			}
 			return false;
 		}
@@ -17615,7 +17276,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			{
                                 _listenRecognitionMenuItem = new ToolStripMenuItem
                                 {
-                                        Text = "听歌识曲(&L)",
+                                        Text = L.T("Identify a song (&L)"),
                                         Name = "listenRecognitionMenuItem",
                                         ShortcutKeys = (Keys.Control | Keys.Shift | Keys.L)
                                 };
@@ -17646,11 +17307,11 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 	private async Task StartSongRecognitionAsync()
 	{
 		if (_songRecognitionDialog != null && !_songRecognitionDialog.IsDisposed) { _songRecognitionDialog.Activate(); return; }
-		if (_songRecognitionCoordinator == null) { UpdateStatusBar("识曲服务初始化失败，请重启应用。"); return; }
+		if (_songRecognitionCoordinator == null) { UpdateStatusBar(L.T("Could not initialize song recognition. Restart YTPlayer.")); return; }
 		try
 		{
 			var devices = _songRecognitionCoordinator.EnumerateDevices();
-			if (devices.Count == 0) { UpdateStatusBar("未找到可用的录音或系统内录设备。"); return; }
+			if (devices.Count == 0) { UpdateStatusBar(L.T("No microphones or system audio devices found.")); return; }
 			using var cancellation = new CancellationTokenSource();
 			_recognitionCancellation = cancellation;
 			using var dialog = new SongRecognitionDialog(devices, _config?.RecognitionInputDeviceId,
@@ -17663,11 +17324,11 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			if (dialog.ShowDialog(this) == DialogResult.OK && dialog.Result != null &&
 				!cancellation.IsCancellationRequested && !_isApplicationExitRequested)
 				await ShowRecognitionResultsAsync(dialog.Result);
-			else if (!_isApplicationExitRequested) UpdateStatusBar("听歌识曲已取消");
+			else if (!_isApplicationExitRequested) UpdateStatusBar(L.T("Song recognition canceled"));
 		}
 		catch (Exception ex)
 		{
-			if (!_isApplicationExitRequested) MessageBox.Show(this, "听歌识曲失败：" + ex.Message, "听歌识曲", MessageBoxButtons.OK, MessageBoxIcon.Error);
+			if (!_isApplicationExitRequested) MessageBox.Show(this, L.F($"Song recognition failed. {ex.Message}"), L.T("Song recognition"), MessageBoxButtons.OK, MessageBoxIcon.Error);
 		}
 		finally { _songRecognitionDialog = null; _recognitionCancellation = null; }
 	}
@@ -17699,13 +17360,13 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		_listenMatchCache["listen-match"] = CloneList(mergedAggregate);
 		EnsureSearchTypeSelection("歌曲");
 		_currentSearchType = "歌曲";
-		_lastKeyword = "听歌识曲";
+		_lastKeyword = L.T("Song recognition");
 		_currentPage = 1;
 		_maxPage = 1;
 		_hasNextSearchPage = false;
 		_isHomePage = false;
-		ViewLoadRequest request = new ViewLoadRequest(viewSource, "听歌识曲", isListeningView ? "正在更新听歌识曲结果..." : "正在载入听歌识曲结果...", cancelActiveNavigation: true, -1);
-		if ((await RunViewLoadAsync(request, (CancellationToken _) => Task.FromResult(mergedAggregate), "听歌识曲已取消").ConfigureAwait(continueOnCapturedContext: true)).IsCanceled)
+		ViewLoadRequest request = new ViewLoadRequest(viewSource, L.T("Song recognition"), isListeningView ? L.T("Updating song recognition results…") : L.T("Loading song recognition results…"), cancelActiveNavigation: true, -1);
+		if ((await RunViewLoadAsync(request, (CancellationToken _) => Task.FromResult(mergedAggregate), L.T("Song recognition canceled")).ConfigureAwait(continueOnCapturedContext: true)).IsCanceled)
 		{
 			return;
 		}
@@ -17714,10 +17375,10 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		_currentMixedQueryKey = null;
 		await ExecuteOnUiThreadAsync(delegate
 		{
-			DisplaySongs(_currentSongs, showPagination: false, hasNextPage: false, 1, preserveSelection: false, viewSource, "听歌识曲");
-			string message = ((mergedAggregate.Count <= 0) ? "未能识别出歌曲" : (isListeningView ? $"识别到 {aggregateAdded} 首新歌曲，累计 {mergedAggregate.Count} 首" : $"识别到 {mergedAggregate.Count} 首歌曲"));
+			DisplaySongs(_currentSongs, showPagination: false, hasNextPage: false, 1, preserveSelection: false, viewSource, L.T("Song recognition"));
+			string message = ((mergedAggregate.Count <= 0) ? L.T("No song identified") : (isListeningView ? L.F($"New matches: {aggregateAdded}. Total matches: {mergedAggregate.Count}") : L.F($"Songs identified: {mergedAggregate.Count}")));
 			UpdateStatusBar(message);
-			AnnounceListViewHeaderIfNeeded("听歌识曲");
+			AnnounceListViewHeaderIfNeeded(L.T("Song recognition"));
 			if (!IsListAutoFocusSuppressed && resultListView != null && resultListView.Items.Count > 0 && !resultListView.Focused && resultListView.CanFocus)
 			{
 				int val = ((resultListView.SelectedIndices.Count > 0) ? resultListView.SelectedIndices[0] : 0);
@@ -17729,10 +17390,10 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 	private async Task LoadListenMatchAsync(string viewSource, bool skipSave = false, int pendingFocusIndex = -1)
 	{
 		string normalized = NormalizeListenMatchViewSource(viewSource);
-		ViewLoadRequest request = new ViewLoadRequest(normalized, "听歌识曲", "正在载入听歌识曲结果...", !skipSave, pendingFocusIndex);
+		ViewLoadRequest request = new ViewLoadRequest(normalized, L.T("Song recognition"), L.T("Loading song recognition results…"), !skipSave, pendingFocusIndex);
 		List<SongInfo> cached;
 		List<SongInfo> songs = (_listenMatchCache.TryGetValue("listen-match", out cached) ? CloneList(cached) : CloneList(_listenMatchAggregate));
-		if ((await RunViewLoadAsync(request, (CancellationToken _) => Task.FromResult(songs), "听歌识曲已取消").ConfigureAwait(continueOnCapturedContext: true)).IsCanceled)
+		if ((await RunViewLoadAsync(request, (CancellationToken _) => Task.FromResult(songs), L.T("Song recognition canceled")).ConfigureAwait(continueOnCapturedContext: true)).IsCanceled)
 		{
 			return;
 		}
@@ -17741,10 +17402,10 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		_currentMixedQueryKey = null;
 		await ExecuteOnUiThreadAsync(delegate
 		{
-			DisplaySongs(_currentSongs, showPagination: false, hasNextPage: false, 1, preserveSelection: false, normalized, "听歌识曲");
-			string message = ((_currentSongs.Count <= 0) ? "未能识别出歌曲" : $"听歌识曲结果：{_currentSongs.Count} 首");
+			DisplaySongs(_currentSongs, showPagination: false, hasNextPage: false, 1, preserveSelection: false, normalized, L.T("Song recognition"));
+			string message = ((_currentSongs.Count <= 0) ? L.T("No song identified") : L.F($"Song recognition results: {_currentSongs.Count}"));
 			UpdateStatusBar(message);
-			AnnounceListViewHeaderIfNeeded("听歌识曲");
+			AnnounceListViewHeaderIfNeeded(L.T("Song recognition"));
 			if (!IsListAutoFocusSuppressed && resultListView != null && resultListView.Items.Count > 0 && !resultListView.Focused && resultListView.CanFocus)
 			{
 				int val = ((resultListView.SelectedIndices.Count > 0) ? resultListView.SelectedIndices[0] : 0);
@@ -17937,7 +17598,6 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		MarkListViewLayoutDataChanged();
 		UpdateStatusBar(loadingText);
 		DisableVirtualSongList();
-		_listLoadingPlaceholderActive = true;
 		resultListView.BeginUpdate();
 		try
 		{
@@ -17962,7 +17622,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		{
 			EndListViewUpdateAndRefreshAccessibility();
 		}
-        ApplyListViewContext(viewSource, accessibleName, "列表", announceHeader: true);
+        ApplyListViewContext(viewSource, accessibleName, L.T("List"), announceHeader: true);
 	}
 
 
@@ -17970,7 +17630,6 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 	{
 		MarkListViewLayoutDataChanged();
 		DisableVirtualSongList();
-		_listLoadingPlaceholderActive = false;
 		resultListView.BeginUpdate();
 		try
 		{
@@ -17995,7 +17654,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		{
 			EndListViewUpdateAndRefreshAccessibility();
 		}
-		ApplyListViewContext(viewSource, accessibleName, "列表", announceHeader: true);
+		ApplyListViewContext(viewSource, accessibleName, L.T("List"), announceHeader: true);
 		ApplyStandardListViewSelection(0, allowSelection: true, suppressFocus: false);
 	}
 
@@ -18003,7 +17662,6 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 	{
 		MarkListViewLayoutDataChanged();
 		DisableVirtualSongList();
-		_listLoadingPlaceholderActive = false;
 		resultListView.BeginUpdate();
 		try
 		{
@@ -18232,7 +17890,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 	{
 		if (request == null)
 		{
-			return "列表";
+			return L.T("List");
 		}
 		if (!string.IsNullOrWhiteSpace(request.AccessibleName))
 		{
@@ -18241,9 +17899,9 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		string viewSource = request.ViewSource ?? string.Empty;
 		if (viewSource.StartsWith("search:", StringComparison.OrdinalIgnoreCase))
 		{
-			return "搜索结果";
+			return L.T("Search results");
 		}
-		return "列表";
+		return L.T("List");
 	}
 
 	private async Task PromoteLoadingPlaceholderToRetryOnFailureAsync(ViewLoadRequest request)
@@ -18348,6 +18006,9 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		if (disposing)
 		{
 			DisposePersonalFmRequests();
+			_focusedResultTimer?.Dispose();
+			_desktopLyrics?.Dispose();
+			_lyricsDisplayManager?.Dispose();
 			progressTrackBar?.EndGesture(true);
 			volumeTrackBar?.EndGesture(true);
 			_volumeSaveScheduler?.Dispose();
@@ -18395,7 +18056,6 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.prevMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 		this.nextMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 		this.jumpToPositionMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-		this.autoReadLyricsMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 		this.focusFollowPlaybackMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 		this.preventSleepDuringPlaybackMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 		this.hideSequenceMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -18411,9 +18071,9 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.shortcutsMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 		this.aboutMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 		this.searchPanel = new System.Windows.Forms.Panel();
-		this.searchTypeComboBox = new System.Windows.Forms.ComboBox();
+		this.searchTypeComboBox = new YTPlayer.Forms.SearchTypeComboBox();
 		this.searchTypeLabel = new System.Windows.Forms.Label();
-		this.searchButton = new System.Windows.Forms.Button();
+		this.searchButton = new YTPlayer.Forms.SearchButton();
                 this.backButton = new System.Windows.Forms.Button();
           this.searchTextBox = new SafeTextBox();
 		this.searchTextContextMenu = new System.Windows.Forms.ContextMenuStrip();
@@ -18541,58 +18201,50 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.hideMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 		this.hideMenuItem.Name = "hideMenuItem";
 		this.hideMenuItem.Size = new System.Drawing.Size(178, 26);
-		this.hideMenuItem.Text = "隐藏";
 		this.hideMenuItem.ShortcutKeyDisplayString = "Shift+Esc";
 		this.hideMenuItem.Click += new System.EventHandler(hideMenuItem_Click);
-		this.fileMenuItem.DropDownItems.AddRange(this.homeMenuItem, this.loginMenuItem, this.currentPlayingMenuItem, this.toolStripSeparatorDownload1, this.openDownloadDirMenuItem, this.changeDownloadDirMenuItem, this.downloadManagerMenuItem, this.refreshMenuItem, this.toolStripSeparatorDownload2, this.hideMenuItem, this.exitMenuItem);
 		this.fileMenuItem.Name = "fileMenuItem";
 		this.fileMenuItem.Size = new System.Drawing.Size(98, 24);
-		this.fileMenuItem.Text = "文件/操作(&F)";
-		this.fileMenuItem.DropDownItems.AddRange(this.homeMenuItem, this.loginMenuItem, this.currentPlayingMenuItem, this.toolStripSeparatorDownload1, this.openDownloadDirMenuItem, this.changeDownloadDirMenuItem, this.downloadManagerMenuItem, this.refreshMenuItem, this.toolStripSeparatorDownload2, this.hideMenuItem, this.exitMenuItem);
+		_downloadNameMenuItem = new ToolStripMenuItem(null, null, OpenDownloadNameDialog)
+		{
+			Name = "downloadNameMenuItem"
+		};
+		this.fileMenuItem.DropDownItems.AddRange(this.homeMenuItem, this.loginMenuItem, this.currentPlayingMenuItem, this.toolStripSeparatorDownload1, this.openDownloadDirMenuItem, this.changeDownloadDirMenuItem, _downloadNameMenuItem, this.downloadManagerMenuItem, this.refreshMenuItem, _languageMenu, this.toolStripSeparatorDownload2, this.hideMenuItem, this.exitMenuItem);
 		this.fileMenuItem.DropDownOpening += new System.EventHandler(fileMenuItem_DropDownOpening);
 		this.homeMenuItem.Name = "homeMenuItem";
 		this.homeMenuItem.ShortcutKeys = System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Shift | System.Windows.Forms.Keys.H;
 		this.homeMenuItem.Size = new System.Drawing.Size(178, 26);
-		this.homeMenuItem.Text = "主页(&H)";
 		this.homeMenuItem.Click += new System.EventHandler(homeMenuItem_Click);
 		this.loginMenuItem.Name = "loginMenuItem";
 		this.loginMenuItem.Size = new System.Drawing.Size(178, 26);
-		this.loginMenuItem.Text = "登录";
 		this.loginMenuItem.Click += new System.EventHandler(loginMenuItem_Click);
 		this.currentPlayingMenuItem.Name = "currentPlayingMenuItem";
 		this.currentPlayingMenuItem.Size = new System.Drawing.Size(200, 26);
-		this.currentPlayingMenuItem.Text = "当前播放";
 		this.currentPlayingMenuItem.Visible = false;
 		this.currentPlayingMenuItem.DropDownOpening += new System.EventHandler(currentPlayingMenuItem_DropDownOpening);
 		this.refreshMenuItem.Name = "refreshMenuItem";
 		this.refreshMenuItem.ShortcutKeys = System.Windows.Forms.Keys.F5;
 		this.refreshMenuItem.Size = new System.Drawing.Size(200, 26);
-		this.refreshMenuItem.Text = "刷新(&F5)";
 		this.refreshMenuItem.Click += new System.EventHandler(refreshMenuItem_Click);
 		this.openDownloadDirMenuItem.Name = "openDownloadDirMenuItem";
 		this.openDownloadDirMenuItem.Size = new System.Drawing.Size(200, 26);
-		this.openDownloadDirMenuItem.Text = "打开下载目录(&O)";
 		this.openDownloadDirMenuItem.Click += new System.EventHandler(OpenDownloadDirectory_Click);
 		this.changeDownloadDirMenuItem.Name = "changeDownloadDirMenuItem";
 		this.changeDownloadDirMenuItem.Size = new System.Drawing.Size(200, 26);
-		this.changeDownloadDirMenuItem.Text = "更改下载目录(&C)";
 		this.changeDownloadDirMenuItem.Click += new System.EventHandler(ChangeDownloadDirectory_Click);
 		this.downloadManagerMenuItem.Name = "downloadManagerMenuItem";
 		this.downloadManagerMenuItem.Size = new System.Drawing.Size(200, 26);
-		this.downloadManagerMenuItem.Text = "传输管理(&D)";
 		this.downloadManagerMenuItem.Click += new System.EventHandler(OpenDownloadManager_Click);
 		this.exitMenuItem.Name = "exitMenuItem";
 		this.exitMenuItem.ShortcutKeys = System.Windows.Forms.Keys.F4 | System.Windows.Forms.Keys.Alt;
 		this.exitMenuItem.Size = new System.Drawing.Size(178, 26);
-		this.exitMenuItem.Text = "退出";
 		this.exitMenuItem.Click += new System.EventHandler(exitMenuItem_Click);
-		this.playControlMenuItem.DropDownItems.AddRange(this.playPauseMenuItem, this.toolStripSeparator1, this.playbackMenuItem, this.qualityMenuItem, this.outputDeviceMenuItem, this.prevMenuItem, this.nextMenuItem, this.jumpToPositionMenuItem, this.autoReadLyricsMenuItem, this.focusFollowPlaybackMenuItem, this.preventSleepDuringPlaybackMenuItem, this.hideSequenceMenuItem, this.hideControlBarMenuItem, this.themeMenuItem);
+		this.playControlMenuItem.DropDownItems.AddRange(this.playPauseMenuItem, this.toolStripSeparator1, this.playbackMenuItem, this.qualityMenuItem, this.outputDeviceMenuItem, this.prevMenuItem, this.nextMenuItem, this.jumpToPositionMenuItem, _lyricOutputMenu, this.focusFollowPlaybackMenuItem, this.preventSleepDuringPlaybackMenuItem, this.hideSequenceMenuItem, this.hideControlBarMenuItem, this.themeMenuItem);
 		this.playControlMenuItem.Name = "playControlMenuItem";
+		InitializeLyricOutputMenu();
 		this.playControlMenuItem.Size = new System.Drawing.Size(98, 24);
-		this.playControlMenuItem.Text = "播放/控制(&M)";
 		this.playPauseMenuItem.Name = "playPauseMenuItem";
 		this.playPauseMenuItem.Size = new System.Drawing.Size(180, 26);
-		this.playPauseMenuItem.Text = "播放/暂停\tSpace";
 		this.playPauseMenuItem.Click += new System.EventHandler(playPauseMenuItem_Click);
 		this.toolStripSeparator1.Name = "toolStripSeparator1";
 		this.toolStripSeparator1.Size = new System.Drawing.Size(177, 6);
@@ -18600,152 +18252,122 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.playbackMenuItem.Name = "playbackMenuItem";
 		this.playbackMenuItem.Size = new System.Drawing.Size(180, 26);
 		this.playbackMenuItem.ShortcutKeyDisplayString = "Ctrl+R";
-		this.playbackMenuItem.Text = "播放次序";
 		this.sequentialMenuItem.CheckOnClick = true;
 		this.sequentialMenuItem.Name = "sequentialMenuItem";
 		this.sequentialMenuItem.Size = new System.Drawing.Size(152, 26);
-		this.sequentialMenuItem.Text = "顺序播放";
 		this.sequentialMenuItem.Click += new System.EventHandler(sequentialMenuItem_Click);
 		this.loopMenuItem.CheckOnClick = true;
 		this.loopMenuItem.Name = "loopMenuItem";
 		this.loopMenuItem.Size = new System.Drawing.Size(152, 26);
-		this.loopMenuItem.Text = "列表循环";
 		this.loopMenuItem.Click += new System.EventHandler(loopMenuItem_Click);
 		this.loopOneMenuItem.CheckOnClick = true;
 		this.loopOneMenuItem.Name = "loopOneMenuItem";
 		this.loopOneMenuItem.Size = new System.Drawing.Size(152, 26);
-		this.loopOneMenuItem.Text = "单曲循环";
 		this.loopOneMenuItem.Click += new System.EventHandler(loopOneMenuItem_Click);
 		this.randomMenuItem.CheckOnClick = true;
 		this.randomMenuItem.Name = "randomMenuItem";
 		this.randomMenuItem.Size = new System.Drawing.Size(152, 26);
-		this.randomMenuItem.Text = "随机播放";
 		this.randomMenuItem.Click += new System.EventHandler(randomMenuItem_Click);
 		this.qualityMenuItem.DropDownItems.AddRange(this.standardQualityMenuItem, this.highQualityMenuItem, this.losslessQualityMenuItem, this.hiresQualityMenuItem, this.surroundHDQualityMenuItem, this.dolbyQualityMenuItem, this.masterQualityMenuItem);
 		this.qualityMenuItem.Name = "qualityMenuItem";
 		this.qualityMenuItem.Size = new System.Drawing.Size(180, 26);
-		this.qualityMenuItem.Text = "音质";
 		this.outputDeviceMenuItem.Name = "outputDeviceMenuItem";
 		this.outputDeviceMenuItem.Size = new System.Drawing.Size(180, 26);
-		this.outputDeviceMenuItem.Text = "输出设备...\tF9";
 		this.outputDeviceMenuItem.Click += new System.EventHandler(outputDeviceMenuItem_Click);
 		this.standardQualityMenuItem.Name = "standardQualityMenuItem";
           this.standardQualityMenuItem.Size = new System.Drawing.Size(180, 26);
-          this.standardQualityMenuItem.Text = "标准音质";
+          this.standardQualityMenuItem.Tag = NeteaseApiClient.QualityOrder[0];
           this.standardQualityMenuItem.CheckOnClick = true;
           this.standardQualityMenuItem.Click += new System.EventHandler(qualityMenuItem_Click);
           this.highQualityMenuItem.Name = "highQualityMenuItem";
           this.highQualityMenuItem.Size = new System.Drawing.Size(180, 26);
-          this.highQualityMenuItem.Text = "极高音质";
+          this.highQualityMenuItem.Tag = NeteaseApiClient.QualityOrder[1];
           this.highQualityMenuItem.CheckOnClick = true;
           this.highQualityMenuItem.Click += new System.EventHandler(qualityMenuItem_Click);
           this.losslessQualityMenuItem.Name = "losslessQualityMenuItem";
           this.losslessQualityMenuItem.Size = new System.Drawing.Size(180, 26);
-          this.losslessQualityMenuItem.Text = "无损音质";
+          this.losslessQualityMenuItem.Tag = NeteaseApiClient.QualityOrder[2];
           this.losslessQualityMenuItem.CheckOnClick = true;
           this.losslessQualityMenuItem.Click += new System.EventHandler(qualityMenuItem_Click);
           this.hiresQualityMenuItem.Name = "hiresQualityMenuItem";
           this.hiresQualityMenuItem.Size = new System.Drawing.Size(180, 26);
-          this.hiresQualityMenuItem.Text = "Hi-Res音质";
+          this.hiresQualityMenuItem.Tag = NeteaseApiClient.QualityOrder[3];
           this.hiresQualityMenuItem.CheckOnClick = true;
           this.hiresQualityMenuItem.Click += new System.EventHandler(qualityMenuItem_Click);
           this.surroundHDQualityMenuItem.Name = "surroundHDQualityMenuItem";
           this.surroundHDQualityMenuItem.Size = new System.Drawing.Size(180, 26);
-          this.surroundHDQualityMenuItem.Text = "高清环绕声";
+          this.surroundHDQualityMenuItem.Tag = NeteaseApiClient.QualityOrder[4];
           this.surroundHDQualityMenuItem.CheckOnClick = true;
           this.surroundHDQualityMenuItem.Click += new System.EventHandler(qualityMenuItem_Click);
           this.dolbyQualityMenuItem.Name = "dolbyQualityMenuItem";
           this.dolbyQualityMenuItem.Size = new System.Drawing.Size(180, 26);
-          this.dolbyQualityMenuItem.Text = "沉浸环绕声";
+          this.dolbyQualityMenuItem.Tag = NeteaseApiClient.QualityOrder[5];
           this.dolbyQualityMenuItem.CheckOnClick = true;
           this.dolbyQualityMenuItem.Click += new System.EventHandler(qualityMenuItem_Click);
           this.masterQualityMenuItem.Name = "masterQualityMenuItem";
           this.masterQualityMenuItem.Size = new System.Drawing.Size(180, 26);
-          this.masterQualityMenuItem.Text = "超清母带";
+          this.masterQualityMenuItem.Tag = NeteaseApiClient.QualityOrder[6];
           this.masterQualityMenuItem.CheckOnClick = true;
           this.masterQualityMenuItem.Click += new System.EventHandler(qualityMenuItem_Click);
 		this.prevMenuItem.Name = "prevMenuItem";
 		this.prevMenuItem.ShortcutKeys = System.Windows.Forms.Keys.F3;
 		this.prevMenuItem.Size = new System.Drawing.Size(180, 26);
-		this.prevMenuItem.Text = "上一曲";
 		this.prevMenuItem.Click += new System.EventHandler(prevMenuItem_Click);
 		this.nextMenuItem.Name = "nextMenuItem";
 		this.nextMenuItem.ShortcutKeys = System.Windows.Forms.Keys.F4;
 		this.nextMenuItem.Size = new System.Drawing.Size(180, 26);
-		this.nextMenuItem.Text = "下一曲";
 		this.nextMenuItem.Click += new System.EventHandler(nextMenuItem_Click);
 		this.jumpToPositionMenuItem.Name = "jumpToPositionMenuItem";
 		this.jumpToPositionMenuItem.ShortcutKeys = System.Windows.Forms.Keys.F12;
 		this.jumpToPositionMenuItem.Size = new System.Drawing.Size(180, 26);
-		this.jumpToPositionMenuItem.Text = "跳转到位置(&J)...";
 		this.jumpToPositionMenuItem.Click += new System.EventHandler(jumpToPositionMenuItem_Click);
-		this.autoReadLyricsMenuItem.Name = "autoReadLyricsMenuItem";
-		this.autoReadLyricsMenuItem.ShortcutKeys = System.Windows.Forms.Keys.F11;
-          this.autoReadLyricsMenuItem.Size = new System.Drawing.Size(180, 26);
-          this.autoReadLyricsMenuItem.Text = "打开歌词朗读\tF11";
-          this.autoReadLyricsMenuItem.CheckOnClick = true;
-          this.autoReadLyricsMenuItem.Click += new System.EventHandler(autoReadLyricsMenuItem_Click);
 		this.focusFollowPlaybackMenuItem.Name = "focusFollowPlaybackMenuItem";
 		this.focusFollowPlaybackMenuItem.Size = new System.Drawing.Size(180, 26);
-		this.focusFollowPlaybackMenuItem.Text = "\u7126\u70B9\u8DDF\u968F\u64AD\u653E";
-		this.focusFollowPlaybackMenuItem.CheckOnClick = true;
+		this.focusFollowPlaybackMenuItem.CheckOnClick = false;
 		this.focusFollowPlaybackMenuItem.Click += new System.EventHandler(focusFollowPlaybackMenuItem_Click);
 		this.preventSleepDuringPlaybackMenuItem.Name = "preventSleepDuringPlaybackMenuItem";
 		this.preventSleepDuringPlaybackMenuItem.Size = new System.Drawing.Size(180, 26);
-		this.preventSleepDuringPlaybackMenuItem.Text = "禁止播放时睡眠/息屏";
-		this.preventSleepDuringPlaybackMenuItem.CheckOnClick = true;
+		this.preventSleepDuringPlaybackMenuItem.CheckOnClick = false;
 		this.preventSleepDuringPlaybackMenuItem.Click += new System.EventHandler(preventSleepDuringPlaybackMenuItem_Click);
           this.hideSequenceMenuItem.Name = "hideSequenceMenuItem";
           this.hideSequenceMenuItem.ShortcutKeys = System.Windows.Forms.Keys.F8;
           this.hideSequenceMenuItem.Size = new System.Drawing.Size(180, 26);
-          this.hideSequenceMenuItem.Text = "隐藏序号\tF8";
           this.hideSequenceMenuItem.CheckOnClick = false;
           this.hideSequenceMenuItem.Click += new System.EventHandler(hideSequenceMenuItem_Click);
           this.hideControlBarMenuItem.Name = "hideControlBarMenuItem";
           this.hideControlBarMenuItem.ShortcutKeys = System.Windows.Forms.Keys.F7;
           this.hideControlBarMenuItem.Size = new System.Drawing.Size(180, 26);
-          this.hideControlBarMenuItem.Text = "隐藏控制栏\tF7";
           this.hideControlBarMenuItem.CheckOnClick = false;
           this.hideControlBarMenuItem.Click += new System.EventHandler(hideControlBarMenuItem_Click);
 		this.themeMenuItem.DropDownItems.AddRange(this.themeGrassFreshMenuItem, this.themeGrassSoftMenuItem, this.themeGrassWarmMenuItem, this.themeGrassMutedMenuItem);
 		this.themeMenuItem.Name = "themeMenuItem";
 		this.themeMenuItem.Size = new System.Drawing.Size(180, 26);
-		this.themeMenuItem.Text = "配色方案";
 		this.themeGrassFreshMenuItem.Name = "themeGrassFreshMenuItem";
 		this.themeGrassFreshMenuItem.Size = new System.Drawing.Size(180, 26);
-		this.themeGrassFreshMenuItem.Text = "草绿清新";
 		this.themeGrassFreshMenuItem.Click += new System.EventHandler(themeGrassFreshMenuItem_Click);
 		this.themeGrassSoftMenuItem.Name = "themeGrassSoftMenuItem";
 		this.themeGrassSoftMenuItem.Size = new System.Drawing.Size(180, 26);
-		this.themeGrassSoftMenuItem.Text = "草绿柔和";
 		this.themeGrassSoftMenuItem.Click += new System.EventHandler(themeGrassSoftMenuItem_Click);
 		this.themeGrassWarmMenuItem.Name = "themeGrassWarmMenuItem";
 		this.themeGrassWarmMenuItem.Size = new System.Drawing.Size(180, 26);
-		this.themeGrassWarmMenuItem.Text = "草绿暖意";
 		this.themeGrassWarmMenuItem.Click += new System.EventHandler(themeGrassWarmMenuItem_Click);
 		this.themeGrassMutedMenuItem.Name = "themeGrassMutedMenuItem";
 		this.themeGrassMutedMenuItem.Size = new System.Drawing.Size(180, 26);
-		this.themeGrassMutedMenuItem.Text = "草绿静雅";
 		this.themeGrassMutedMenuItem.Click += new System.EventHandler(themeGrassMutedMenuItem_Click);
 		this.helpMenuItem.DropDownItems.AddRange(this.checkUpdateMenuItem, this.donateMenuItem, this.shortcutsMenuItem, this.aboutMenuItem);
 		this.helpMenuItem.Name = "helpMenuItem";
 		this.helpMenuItem.Size = new System.Drawing.Size(73, 24);
-		this.helpMenuItem.Text = "帮助(&H)";
 		this.checkUpdateMenuItem.Name = "checkUpdateMenuItem";
 		this.checkUpdateMenuItem.Size = new System.Drawing.Size(224, 26);
-		this.checkUpdateMenuItem.Text = "检查更新(&U)...";
 		this.checkUpdateMenuItem.Click += new System.EventHandler(checkUpdateMenuItem_Click);
 		this.donateMenuItem.Name = "donateMenuItem";
 		this.donateMenuItem.Size = new System.Drawing.Size(224, 26);
-		this.donateMenuItem.Text = "捐赠(&D)...";
 		this.donateMenuItem.Click += new System.EventHandler(donateMenuItem_Click);
 		this.shortcutsMenuItem.Name = "shortcutsMenuItem";
 		this.shortcutsMenuItem.Size = new System.Drawing.Size(224, 26);
-		this.shortcutsMenuItem.Text = "快捷键(&K)...";
 		this.shortcutsMenuItem.Click += new System.EventHandler(shortcutsMenuItem_Click);
 		this.aboutMenuItem.Name = "aboutMenuItem";
 		this.aboutMenuItem.Size = new System.Drawing.Size(224, 26);
-		this.aboutMenuItem.Text = "关于(&A)...";
 		this.aboutMenuItem.Click += new System.EventHandler(aboutMenuItem_Click);
 		this.searchPanel.Controls.Add(this.searchTypeComboBox);
 		this.searchPanel.Controls.Add(this.searchTypeLabel);
@@ -18775,14 +18397,12 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.searchTypeLabel.Name = "searchTypeLabel";
 		this.searchTypeLabel.Size = new System.Drawing.Size(84, 20);
 		this.searchTypeLabel.TabIndex = 0;
-		this.searchTypeLabel.Text = "类型:";
 		this.searchButton.Font = new System.Drawing.Font("Microsoft YaHei UI", 12f, System.Drawing.FontStyle.Bold);
         this.searchButton.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
 		this.searchButton.Location = new System.Drawing.Point(1080, 22);
 		this.searchButton.Name = "searchButton";
 		this.searchButton.Size = new System.Drawing.Size(104, 40);
 		this.searchButton.TabIndex = 3;
-		this.searchButton.Text = "搜索";
 		this.searchButton.UseVisualStyleBackColor = false;
 		this.searchButton.Tag = "Primary";
                 this.searchButton.Click += new System.EventHandler(searchButton_Click);
@@ -18802,27 +18422,22 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.searchTextContextMenu.Opening += new System.ComponentModel.CancelEventHandler(searchTextContextMenu_Opening);
 		this.searchCopyMenuItem.Name = "searchCopyMenuItem";
 		this.searchCopyMenuItem.Size = new System.Drawing.Size(168, 24);
-		this.searchCopyMenuItem.Text = "复制";
 		this.searchCopyMenuItem.Click += new System.EventHandler(searchCopyMenuItem_Click);
 		this.searchCutMenuItem.Name = "searchCutMenuItem";
 		this.searchCutMenuItem.Size = new System.Drawing.Size(168, 24);
-		this.searchCutMenuItem.Text = "剪切";
 		this.searchCutMenuItem.Click += new System.EventHandler(searchCutMenuItem_Click);
 		this.searchPasteMenuItem.Name = "searchPasteMenuItem";
 		this.searchPasteMenuItem.Size = new System.Drawing.Size(168, 24);
-		this.searchPasteMenuItem.Text = "粘贴";
 		this.searchPasteMenuItem.Click += new System.EventHandler(searchPasteMenuItem_Click);
 		this.searchHistorySeparator.Name = "searchHistorySeparator";
 		this.searchHistorySeparator.Size = new System.Drawing.Size(165, 6);
 		this.searchClearHistoryMenuItem.Name = "searchClearHistoryMenuItem";
 		this.searchClearHistoryMenuItem.Size = new System.Drawing.Size(168, 24);
-		this.searchClearHistoryMenuItem.Text = "清空历史";
 		this.searchClearHistoryMenuItem.Click += new System.EventHandler(searchClearHistoryMenuItem_Click);
 		this.searchTextBox.Font = new System.Drawing.Font("Microsoft YaHei UI", 12f);
         this.searchTextBox.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
 		this.searchTextBox.Location = new System.Drawing.Point(136, 22);
           this.searchTextBox.Name = "searchTextBox";
-          this.searchTextBox.AccessibleDescription = "搜索或粘贴网易云网页 URL ，多 URL 以分号分隔";
           this.searchTextBox.Size = new System.Drawing.Size(736, 40);
           this.searchTextBox.TabIndex = 1;
           this.searchTextBox.ContextMenuStrip = this.searchTextContextMenu;
@@ -18835,7 +18450,6 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
                 this.searchLabel.Name = "searchLabel";
                 this.searchLabel.Size = new System.Drawing.Size(111, 27);
                 this.searchLabel.TabIndex = 0;
-                this.searchLabel.Text = "搜索";
                 this.resultListPanel.Dock = System.Windows.Forms.DockStyle.Fill;
                 this.resultListPanel.Location = new System.Drawing.Point(0, 112);
                 this.resultListPanel.Margin = new System.Windows.Forms.Padding(0);
@@ -18864,6 +18478,8 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.resultListView.ItemActivate += new System.EventHandler(resultListView_ItemActivate);
 		this.resultListView.Enter += new System.EventHandler(resultListView_Enter);
 		this.resultListView.GotFocus += new System.EventHandler(resultListView_GotFocus);
+		this.resultListView.LostFocus += (_, _) => CancelFocusedResultAnnouncement();
+		this.resultListView.HandleDestroyed += (_, _) => { _annotatedRows.Clear(); CancelFocusedResultAnnouncement(); };
 		this.resultListView.MouseUp += new System.Windows.Forms.MouseEventHandler(resultListView_MouseUp);
 		this.resultListView.MouseDown += new System.Windows.Forms.MouseEventHandler(resultListView_MouseDown);
 		this.resultListView.MouseMove += new System.Windows.Forms.MouseEventHandler(resultListView_MouseMove);
@@ -18920,7 +18536,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.lyricsLabel.Padding = new System.Windows.Forms.Padding(10, 8, 10, 8);
 		this.lyricsLabel.Size = new System.Drawing.Size(1176, 44);
                 this.lyricsLabel.TabIndex = 7;
-                this.lyricsLabel.Text = "暂无歌词";
+                this.lyricsLabel.Text = L.T("No lyrics available");
 		this.lyricsLabel.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
 		this.lyricsLabel.AccessibleRole = System.Windows.Forms.AccessibleRole.Text;
 		this.volumeLabel.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
@@ -18940,7 +18556,6 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
         this.volumeTrackBar.TickFrequency = 10;
         this.volumeTrackBar.TickStyle = System.Windows.Forms.TickStyle.None;
         this.volumeTrackBar.Value = 100;
-        this.volumeTrackBar.AccessibleName = "音量";
         this.volumeTrackBar.KeyDown += new System.Windows.Forms.KeyEventHandler(volumeTrackBar_KeyDown);
         this.volumeTrackBar.Scroll += new System.EventHandler(volumeTrackBar_Scroll);
                 this.timeLabel.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
@@ -18968,7 +18583,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.playPauseButton.Name = "playPauseButton";
 		this.playPauseButton.Size = new System.Drawing.Size(100, 60);
 		this.playPauseButton.TabIndex = 1;
-		this.playPauseButton.Text = "播放";
+		this.playPauseButton.Text = L.T("Play");
 		this.playPauseButton.UseVisualStyleBackColor = true;
 		this.playPauseButton.Tag = "Primary";
           this.playPauseButton.Click += new System.EventHandler(playPauseButton_Click);
@@ -18978,11 +18593,10 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.currentSongLabel.Name = "currentSongLabel";
 		this.currentSongLabel.Size = new System.Drawing.Size(1176, 23);
 		this.currentSongLabel.TabIndex = 0;
-		this.currentSongLabel.Text = "未播放";
+		this.currentSongLabel.Text = L.T("Nothing playing");
 		this.currentSongLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
         this.statusStrip1.ImageScalingSize = new System.Drawing.Size(20, 20);
         this.statusStrip1.AccessibleRole = System.Windows.Forms.AccessibleRole.StatusBar;
-        this.statusStrip1.AccessibleName = "状态栏";
         this.statusStrip1.Items.AddRange(this.toolStripStatusLabel1);
         this.statusStrip1.Location = new System.Drawing.Point(0, 650);
         this.statusStrip1.Name = "statusStrip1";
@@ -18991,11 +18605,11 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
         this.statusStrip1.Text = "";
         this.toolStripStatusLabel1.Name = "toolStripStatusLabel1";
         this.toolStripStatusLabel1.Size = new System.Drawing.Size(39, 20);
-        this.toolStripStatusLabel1.Text = "就绪";
+        this.toolStripStatusLabel1.Text = L.T("Ready");
         this.toolStripStatusLabel1.AccessibleRole = System.Windows.Forms.AccessibleRole.StaticText;
         this.toolStripStatusLabel1.AccessibleName = "";
 		this.songContextMenu.ImageScalingSize = new System.Drawing.Size(20, 20);
-		this.songContextMenu.Items.AddRange(this.viewSourceMenuItem, this.insertPlayMenuItem, this.likeSongMenuItem, this.unlikeSongMenuItem, this.dislikeSongMenuItem, this.deleteRecentPlayMenuItem, this.addToPlaylistMenuItem, this.removeFromPlaylistMenuItem, this.cloudMenuSeparator, this.uploadToCloudMenuItem, this.deleteFromCloudMenuItem, this.toolStripSeparatorCollection, this.subscribePlaylistMenuItem, this.unsubscribePlaylistMenuItem, this.deletePlaylistMenuItem, this.createPlaylistMenuItem, this.subscribeAlbumMenuItem, this.unsubscribeAlbumMenuItem, this.subscribePodcastMenuItem, this.unsubscribePodcastMenuItem, this.toolStripSeparatorView, this.viewSongArtistMenuItem, this.viewSongAlbumMenuItem, this.subscribeSongArtistMenuItem, this.subscribeSongAlbumMenuItem, this.viewPodcastMenuItem, this.shareSongMenuItem, this.sharePlaylistMenuItem, this.shareAlbumMenuItem, this.sharePodcastMenuItem, this.sharePodcastEpisodeMenuItem, this.artistSongsSortMenuItem, this.artistAlbumsSortMenuItem, this.podcastSortMenuItem, this.commentMenuSeparator, this.commentMenuItem, this.toolStripSeparatorArtist, this.shareArtistMenuItem, this.subscribeArtistMenuItem, this.unsubscribeArtistMenuItem, this.toolStripSeparatorDownload3, this.downloadSongMenuItem, this.downloadLyricsMenuItem, this.lyricsLanguageMenuItem, this.downloadPlaylistMenuItem, this.downloadAlbumMenuItem, this.downloadPodcastMenuItem, this.batchDownloadMenuItem, this.downloadCategoryMenuItem, this.batchDownloadPlaylistsMenuItem);
+		this.songContextMenu.Items.AddRange(this.viewSourceMenuItem, this.insertPlayMenuItem, this.likeSongMenuItem, this.unlikeSongMenuItem, this.dislikeSongMenuItem, this.deleteRecentPlayMenuItem, this.addToPlaylistMenuItem, this.removeFromPlaylistMenuItem, this.cloudMenuSeparator, this.uploadToCloudMenuItem, this.deleteFromCloudMenuItem, this.toolStripSeparatorCollection, this.subscribePlaylistMenuItem, this.unsubscribePlaylistMenuItem, this.deletePlaylistMenuItem, this.createPlaylistMenuItem, this.subscribeAlbumMenuItem, this.unsubscribeAlbumMenuItem, this.subscribePodcastMenuItem, this.unsubscribePodcastMenuItem, this.toolStripSeparatorView, this.viewSongArtistMenuItem, this.viewSongAlbumMenuItem, this.similarMenuItem, this.subscribeSongArtistMenuItem, this.subscribeSongAlbumMenuItem, this.viewPodcastMenuItem, this.shareSongMenuItem, this.sharePlaylistMenuItem, this.shareAlbumMenuItem, this.sharePodcastMenuItem, this.sharePodcastEpisodeMenuItem, this.artistSongsSortMenuItem, this.artistAlbumsSortMenuItem, this.podcastSortMenuItem, this.commentMenuSeparator, this.commentMenuItem, this.toolStripSeparatorArtist, this.shareArtistMenuItem, this.subscribeArtistMenuItem, this.unsubscribeArtistMenuItem, this.toolStripSeparatorDownload3, this.downloadSongMenuItem, this.downloadLyricsMenuItem, this.lyricsLanguageMenuItem, this.downloadPlaylistMenuItem, this.downloadAlbumMenuItem, this.downloadPodcastMenuItem, this.batchDownloadMenuItem, this.downloadCategoryMenuItem, this.batchDownloadPlaylistsMenuItem);
 		this.songContextMenu.Name = "songContextMenu";
 		this.songContextMenu.Size = new System.Drawing.Size(211, 320);
 		this.songContextMenu.Opening += new System.ComponentModel.CancelEventHandler(songContextMenu_Opening);
@@ -19003,44 +18617,36 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.currentPlayingMenuItem.DropDown = this.songContextMenu;
 		this.viewSourceMenuItem.Name = "viewSourceMenuItem";
 		this.viewSourceMenuItem.Size = new System.Drawing.Size(210, 24);
-		this.viewSourceMenuItem.Text = "查看来源";
 		this.viewSourceMenuItem.Visible = false;
 		this.viewSourceMenuItem.Click += new System.EventHandler(viewSourceMenuItem_Click);
 		this.insertPlayMenuItem.Name = "insertPlayMenuItem";
 		this.insertPlayMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.insertPlayMenuItem.ShortcutKeyDisplayString = "Ctrl+I";
-		this.insertPlayMenuItem.Text = "插播(&I)";
 		this.insertPlayMenuItem.Click += new System.EventHandler(insertPlayMenuItem_Click);
 		this.likeSongMenuItem.Name = "likeSongMenuItem";
 		this.likeSongMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.likeSongMenuItem.ShortcutKeyDisplayString = "Ctrl+L";
-		this.likeSongMenuItem.Text = "收藏歌曲(&L)";
 		this.likeSongMenuItem.Click += new System.EventHandler(likeSongMenuItem_Click);
 		this.unlikeSongMenuItem.Name = "unlikeSongMenuItem";
 		this.unlikeSongMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.unlikeSongMenuItem.ShortcutKeyDisplayString = "Ctrl+U";
-		this.unlikeSongMenuItem.Text = "取消收藏歌曲(&U)";
 		this.unlikeSongMenuItem.Click += new System.EventHandler(unlikeSongMenuItem_Click);
 		this.dislikeSongMenuItem.Name = "dislikeSongMenuItem";
 		this.dislikeSongMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.dislikeSongMenuItem.ShortcutKeyDisplayString = "Ctrl+D";
-		this.dislikeSongMenuItem.Text = "不感兴趣(&D)";
 		this.dislikeSongMenuItem.Visible = false;
 		this.dislikeSongMenuItem.Click += new System.EventHandler(dislikeSongMenuItem_Click);
 		this.deleteRecentPlayMenuItem.Name = "deleteRecentPlayMenuItem";
 		this.deleteRecentPlayMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.deleteRecentPlayMenuItem.ShortcutKeyDisplayString = "Delete";
-		this.deleteRecentPlayMenuItem.Text = "从最近播放中删除(&R)";
 		this.deleteRecentPlayMenuItem.Visible = false;
 		this.deleteRecentPlayMenuItem.Click += new System.EventHandler(deleteRecentPlayMenuItem_Click);
 		this.addToPlaylistMenuItem.Name = "addToPlaylistMenuItem";
 		this.addToPlaylistMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.addToPlaylistMenuItem.ShortcutKeyDisplayString = "Ctrl+A";
-		this.addToPlaylistMenuItem.Text = "添加到歌单(&A)...";
 		this.addToPlaylistMenuItem.Click += new System.EventHandler(addToPlaylistMenuItem_Click);
 		this.removeFromPlaylistMenuItem.Name = "removeFromPlaylistMenuItem";
 		this.removeFromPlaylistMenuItem.Size = new System.Drawing.Size(210, 24);
-		this.removeFromPlaylistMenuItem.Text = "从歌单中移除(&R)";
 		this.removeFromPlaylistMenuItem.ShortcutKeyDisplayString = "Delete";
 		this.removeFromPlaylistMenuItem.Click += new System.EventHandler(removeFromPlaylistMenuItem_Click);
 		this.cloudMenuSeparator.Name = "cloudMenuSeparator";
@@ -19048,12 +18654,10 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.cloudMenuSeparator.Visible = false;
 		this.uploadToCloudMenuItem.Name = "uploadToCloudMenuItem";
 		this.uploadToCloudMenuItem.Size = new System.Drawing.Size(210, 24);
-		this.uploadToCloudMenuItem.Text = "上传到云盘(&U)...";
 		this.uploadToCloudMenuItem.Visible = false;
 		this.uploadToCloudMenuItem.Click += new System.EventHandler(uploadToCloudMenuItem_Click);
 		this.deleteFromCloudMenuItem.Name = "deleteFromCloudMenuItem";
 		this.deleteFromCloudMenuItem.Size = new System.Drawing.Size(210, 24);
-		this.deleteFromCloudMenuItem.Text = "从云盘删除(&R)";
 		this.deleteFromCloudMenuItem.ShortcutKeyDisplayString = "Delete";
 		this.deleteFromCloudMenuItem.Visible = false;
 		this.deleteFromCloudMenuItem.Click += new System.EventHandler(deleteFromCloudMenuItem_Click);
@@ -19062,67 +18666,55 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.subscribePlaylistMenuItem.Name = "subscribePlaylistMenuItem";
 		this.subscribePlaylistMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.subscribePlaylistMenuItem.ShortcutKeyDisplayString = "Ctrl+L";
-		this.subscribePlaylistMenuItem.Text = "收藏歌单(&S)";
 		this.subscribePlaylistMenuItem.Click += new System.EventHandler(subscribePlaylistMenuItem_Click);
 		this.unsubscribePlaylistMenuItem.Name = "unsubscribePlaylistMenuItem";
 		this.unsubscribePlaylistMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.unsubscribePlaylistMenuItem.ShortcutKeyDisplayString = "Ctrl+U";
-		this.unsubscribePlaylistMenuItem.Text = "取消收藏歌单(&U)";
 		this.unsubscribePlaylistMenuItem.Click += new System.EventHandler(unsubscribePlaylistMenuItem_Click);
 		this.deletePlaylistMenuItem.Name = "deletePlaylistMenuItem";
 		this.deletePlaylistMenuItem.Size = new System.Drawing.Size(210, 24);
-		this.deletePlaylistMenuItem.Text = "删除歌单(&R)";
 		this.deletePlaylistMenuItem.ShortcutKeyDisplayString = "Delete";
 		this.deletePlaylistMenuItem.Click += new System.EventHandler(deletePlaylistMenuItem_Click);
 		this.createPlaylistMenuItem.Name = "createPlaylistMenuItem";
 		this.createPlaylistMenuItem.Size = new System.Drawing.Size(210, 24);
-		this.createPlaylistMenuItem.Text = "新建歌单(&N)...";
 		this.createPlaylistMenuItem.Visible = false;
 		this.createPlaylistMenuItem.Click += new System.EventHandler(createPlaylistMenuItem_Click);
 		this.subscribeSongAlbumMenuItem.Name = "subscribeSongAlbumMenuItem";
 		this.subscribeSongAlbumMenuItem.Size = new System.Drawing.Size(210, 24);
-		this.subscribeSongAlbumMenuItem.Text = "\u6536\u85CF\u4E13\u8F91(&J)";
 		this.subscribeSongAlbumMenuItem.Visible = false;
 		this.subscribeSongAlbumMenuItem.Click += new System.EventHandler(subscribeSongAlbumMenuItem_Click);
 		this.subscribeAlbumMenuItem.Name = "subscribeAlbumMenuItem";
 		this.subscribeAlbumMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.subscribeAlbumMenuItem.ShortcutKeyDisplayString = "Ctrl+L";
-		this.subscribeAlbumMenuItem.Text = "收藏专辑(&A)";
 		this.subscribeAlbumMenuItem.Click += new System.EventHandler(subscribeAlbumMenuItem_Click);
 		this.unsubscribeAlbumMenuItem.Name = "unsubscribeAlbumMenuItem";
 		this.unsubscribeAlbumMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.unsubscribeAlbumMenuItem.ShortcutKeyDisplayString = "Ctrl+U";
-		this.unsubscribeAlbumMenuItem.Text = "取消收藏专辑(&R)";
 		this.unsubscribeAlbumMenuItem.Click += new System.EventHandler(unsubscribeAlbumMenuItem_Click);
 		this.subscribePodcastMenuItem.Name = "subscribePodcastMenuItem";
 		this.subscribePodcastMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.subscribePodcastMenuItem.ShortcutKeyDisplayString = "Ctrl+L";
-		this.subscribePodcastMenuItem.Text = "收藏播客(&O)";
 		this.subscribePodcastMenuItem.Click += new System.EventHandler(subscribePodcastMenuItem_Click);
 		this.unsubscribePodcastMenuItem.Name = "unsubscribePodcastMenuItem";
 		this.unsubscribePodcastMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.unsubscribePodcastMenuItem.ShortcutKeyDisplayString = "Ctrl+U";
-		this.unsubscribePodcastMenuItem.Text = "取消收藏播客(&C)";
 		this.unsubscribePodcastMenuItem.Click += new System.EventHandler(unsubscribePodcastMenuItem_Click);
 		this.toolStripSeparatorView.Name = "toolStripSeparatorView";
 		this.toolStripSeparatorView.Size = new System.Drawing.Size(207, 6);
 		this.toolStripSeparatorView.Visible = false;
 		this.viewSongArtistMenuItem.Name = "viewSongArtistMenuItem";
 		this.viewSongArtistMenuItem.Size = new System.Drawing.Size(210, 24);
-		this.viewSongArtistMenuItem.Text = "歌手(&A)";
 		this.viewSongArtistMenuItem.Visible = false;
+		this.similarMenuItem.Click += SimilarMenuItem_Click;
 		this.viewSongAlbumMenuItem.Name = "viewSongAlbumMenuItem";
 		this.viewSongAlbumMenuItem.Size = new System.Drawing.Size(210, 24);
-		this.viewSongAlbumMenuItem.Text = "专辑(&B)";
 		this.viewSongAlbumMenuItem.Visible = false;
 		this.subscribeSongArtistMenuItem.Name = "subscribeSongArtistMenuItem";
 		this.subscribeSongArtistMenuItem.Size = new System.Drawing.Size(210, 24);
-		this.subscribeSongArtistMenuItem.Text = "\u6536\u85CF\u6B4C\u624B(&F)";
 		this.subscribeSongArtistMenuItem.Visible = false;
 		this.subscribeSongArtistMenuItem.Click += new System.EventHandler(subscribeSongArtistMenuItem_Click);
 		this.viewPodcastMenuItem.Name = "viewPodcastMenuItem";
 		this.viewPodcastMenuItem.Size = new System.Drawing.Size(210, 24);
-		this.viewPodcastMenuItem.Text = "查看播客(&P)";
 		this.viewPodcastMenuItem.Visible = false;
 		this.viewPodcastMenuItem.Click += new System.EventHandler(viewPodcastMenuItem_Click);
 		this.toolStripSeparatorArtist.Name = "toolStripSeparatorArtist";
@@ -19132,123 +18724,97 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.shareSongMenuItem.Name = "shareSongMenuItem";
 		this.shareSongMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.shareSongMenuItem.ShortcutKeyDisplayString = "Ctrl+S";
-		this.shareSongMenuItem.Text = "分享歌曲(&S)";
 		this.shareSongMenuItem.Visible = false;
 		this.shareSongWebMenuItem.Name = "shareSongWebMenuItem";
 		this.shareSongWebMenuItem.Size = new System.Drawing.Size(210, 26);
-		this.shareSongWebMenuItem.Text = "复制歌曲网页链接(&W)";
 		this.shareSongWebMenuItem.Click += new System.EventHandler(shareSongWebMenuItem_Click);
 		this.shareSongDirectMenuItem.Name = "shareSongDirectMenuItem";
 		this.shareSongDirectMenuItem.Size = new System.Drawing.Size(210, 26);
-		this.shareSongDirectMenuItem.Text = "复制歌曲直链(&D)";
 		this.shareSongDirectMenuItem.Click += new System.EventHandler(shareSongDirectMenuItem_Click);
 		this.shareSongOpenWebMenuItem.Name = "shareSongOpenWebMenuItem";
 		this.shareSongOpenWebMenuItem.Size = new System.Drawing.Size(210, 26);
-		this.shareSongOpenWebMenuItem.Text = "用默认浏览器打开(&O)";
 		this.shareSongOpenWebMenuItem.Click += new System.EventHandler(shareSongOpenWebMenuItem_Click);
 		this.sharePlaylistMenuItem.DropDownItems.AddRange(this.sharePlaylistCopyWebMenuItem, this.sharePlaylistOpenWebMenuItem);
 		this.sharePlaylistMenuItem.Name = "sharePlaylistMenuItem";
 		this.sharePlaylistMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.sharePlaylistMenuItem.ShortcutKeyDisplayString = "Ctrl+S";
-		this.sharePlaylistMenuItem.Text = "分享歌单(&S)";
 		this.sharePlaylistMenuItem.Visible = false;
 		this.sharePlaylistCopyWebMenuItem.Name = "sharePlaylistCopyWebMenuItem";
 		this.sharePlaylistCopyWebMenuItem.Size = new System.Drawing.Size(210, 26);
-		this.sharePlaylistCopyWebMenuItem.Text = "复制歌单网页链接(&W)";
 		this.sharePlaylistCopyWebMenuItem.Click += new System.EventHandler(sharePlaylistMenuItem_Click);
 		this.sharePlaylistOpenWebMenuItem.Name = "sharePlaylistOpenWebMenuItem";
 		this.sharePlaylistOpenWebMenuItem.Size = new System.Drawing.Size(210, 26);
-		this.sharePlaylistOpenWebMenuItem.Text = "用默认浏览器打开(&O)";
 		this.sharePlaylistOpenWebMenuItem.Click += new System.EventHandler(sharePlaylistOpenWebMenuItem_Click);
 		this.shareAlbumMenuItem.DropDownItems.AddRange(this.shareAlbumCopyWebMenuItem, this.shareAlbumOpenWebMenuItem);
 		this.shareAlbumMenuItem.Name = "shareAlbumMenuItem";
 		this.shareAlbumMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.shareAlbumMenuItem.ShortcutKeyDisplayString = "Ctrl+S";
-		this.shareAlbumMenuItem.Text = "分享专辑(&S)";
 		this.shareAlbumMenuItem.Visible = false;
 		this.shareAlbumCopyWebMenuItem.Name = "shareAlbumCopyWebMenuItem";
 		this.shareAlbumCopyWebMenuItem.Size = new System.Drawing.Size(210, 26);
-		this.shareAlbumCopyWebMenuItem.Text = "复制专辑网页链接(&W)";
 		this.shareAlbumCopyWebMenuItem.Click += new System.EventHandler(shareAlbumMenuItem_Click);
 		this.shareAlbumOpenWebMenuItem.Name = "shareAlbumOpenWebMenuItem";
 		this.shareAlbumOpenWebMenuItem.Size = new System.Drawing.Size(210, 26);
-		this.shareAlbumOpenWebMenuItem.Text = "用默认浏览器打开(&O)";
 		this.shareAlbumOpenWebMenuItem.Click += new System.EventHandler(shareAlbumOpenWebMenuItem_Click);
 		this.sharePodcastMenuItem.DropDownItems.AddRange(this.sharePodcastCopyWebMenuItem, this.sharePodcastOpenWebMenuItem);
 		this.sharePodcastMenuItem.Name = "sharePodcastMenuItem";
 		this.sharePodcastMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.sharePodcastMenuItem.ShortcutKeyDisplayString = "Ctrl+S";
-		this.sharePodcastMenuItem.Text = "分享播客(&S)";
 		this.sharePodcastMenuItem.Visible = false;
 		this.sharePodcastCopyWebMenuItem.Name = "sharePodcastCopyWebMenuItem";
 		this.sharePodcastCopyWebMenuItem.Size = new System.Drawing.Size(210, 26);
-		this.sharePodcastCopyWebMenuItem.Text = "复制播客网页链接(&W)";
 		this.sharePodcastCopyWebMenuItem.Click += new System.EventHandler(sharePodcastMenuItem_Click);
 		this.sharePodcastOpenWebMenuItem.Name = "sharePodcastOpenWebMenuItem";
 		this.sharePodcastOpenWebMenuItem.Size = new System.Drawing.Size(210, 26);
-		this.sharePodcastOpenWebMenuItem.Text = "用默认浏览器打开(&O)";
 		this.sharePodcastOpenWebMenuItem.Click += new System.EventHandler(sharePodcastOpenWebMenuItem_Click);
 		this.sharePodcastEpisodeMenuItem.DropDownItems.AddRange(this.sharePodcastEpisodeWebMenuItem, this.sharePodcastEpisodeDirectMenuItem, this.sharePodcastEpisodeOpenWebMenuItem);
 		this.sharePodcastEpisodeMenuItem.Name = "sharePodcastEpisodeMenuItem";
 		this.sharePodcastEpisodeMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.sharePodcastEpisodeMenuItem.ShortcutKeyDisplayString = "Ctrl+S";
-		this.sharePodcastEpisodeMenuItem.Text = "分享节目(&S)";
 		this.sharePodcastEpisodeMenuItem.Visible = false;
 		this.sharePodcastEpisodeWebMenuItem.Name = "sharePodcastEpisodeWebMenuItem";
 		this.sharePodcastEpisodeWebMenuItem.Size = new System.Drawing.Size(210, 26);
-		this.sharePodcastEpisodeWebMenuItem.Text = "复制节目网页链接(&W)";
 		this.sharePodcastEpisodeWebMenuItem.Click += new System.EventHandler(sharePodcastEpisodeWebMenuItem_Click);
 		this.sharePodcastEpisodeDirectMenuItem.Name = "sharePodcastEpisodeDirectMenuItem";
 		this.sharePodcastEpisodeDirectMenuItem.Size = new System.Drawing.Size(210, 26);
-		this.sharePodcastEpisodeDirectMenuItem.Text = "复制节目直链(&D)";
 		this.sharePodcastEpisodeDirectMenuItem.Click += new System.EventHandler(sharePodcastEpisodeDirectMenuItem_Click);
 		this.sharePodcastEpisodeOpenWebMenuItem.Name = "sharePodcastEpisodeOpenWebMenuItem";
 		this.sharePodcastEpisodeOpenWebMenuItem.Size = new System.Drawing.Size(210, 26);
-		this.sharePodcastEpisodeOpenWebMenuItem.Text = "用默认浏览器打开(&O)";
 		this.sharePodcastEpisodeOpenWebMenuItem.Click += new System.EventHandler(sharePodcastEpisodeOpenWebMenuItem_Click);
 		this.artistSongsSortMenuItem.DropDownItems.AddRange(this.artistSongsSortHotMenuItem, this.artistSongsSortTimeMenuItem);
 		this.artistSongsSortMenuItem.Name = "artistSongsSortMenuItem";
 		this.artistSongsSortMenuItem.Size = new System.Drawing.Size(210, 24);
-		this.artistSongsSortMenuItem.Text = "排序(&S)";
 		this.artistSongsSortMenuItem.Visible = false;
 		this.artistSongsSortHotMenuItem.Name = "artistSongsSortHotMenuItem";
 		this.artistSongsSortHotMenuItem.Size = new System.Drawing.Size(250, 26);
-		this.artistSongsSortHotMenuItem.Text = "按热度(&H)";
 		this.artistSongsSortHotMenuItem.CheckOnClick = true;
 		this.artistSongsSortHotMenuItem.Click += new System.EventHandler(artistSongsSortHotMenuItem_Click);
 		this.artistSongsSortTimeMenuItem.Name = "artistSongsSortTimeMenuItem";
 		this.artistSongsSortTimeMenuItem.Size = new System.Drawing.Size(250, 26);
-		this.artistSongsSortTimeMenuItem.Text = "按发布时间(&T)";
 		this.artistSongsSortTimeMenuItem.CheckOnClick = true;
 		this.artistSongsSortTimeMenuItem.Click += new System.EventHandler(artistSongsSortTimeMenuItem_Click);
 		this.artistAlbumsSortMenuItem.DropDownItems.AddRange(this.artistAlbumsSortLatestMenuItem, this.artistAlbumsSortOldestMenuItem);
 		this.artistAlbumsSortMenuItem.Name = "artistAlbumsSortMenuItem";
 		this.artistAlbumsSortMenuItem.Size = new System.Drawing.Size(210, 24);
-		this.artistAlbumsSortMenuItem.Text = "排序(&B)";
 		this.artistAlbumsSortMenuItem.Visible = false;
 		this.artistAlbumsSortLatestMenuItem.Name = "artistAlbumsSortLatestMenuItem";
 		this.artistAlbumsSortLatestMenuItem.Size = new System.Drawing.Size(240, 26);
-		this.artistAlbumsSortLatestMenuItem.Text = "按最新发布排序(&N)";
 		this.artistAlbumsSortLatestMenuItem.CheckOnClick = true;
 		this.artistAlbumsSortLatestMenuItem.Click += new System.EventHandler(artistAlbumsSortLatestMenuItem_Click);
 		this.artistAlbumsSortOldestMenuItem.Name = "artistAlbumsSortOldestMenuItem";
 		this.artistAlbumsSortOldestMenuItem.Size = new System.Drawing.Size(240, 26);
-		this.artistAlbumsSortOldestMenuItem.Text = "按最早发布排序(&O)";
 		this.artistAlbumsSortOldestMenuItem.CheckOnClick = true;
 		this.artistAlbumsSortOldestMenuItem.Click += new System.EventHandler(artistAlbumsSortOldestMenuItem_Click);
 		this.podcastSortMenuItem.DropDownItems.AddRange(this.podcastSortLatestMenuItem, this.podcastSortSerialMenuItem);
 		this.podcastSortMenuItem.Name = "podcastSortMenuItem";
 		this.podcastSortMenuItem.Size = new System.Drawing.Size(210, 24);
-		this.podcastSortMenuItem.Text = "排序(&T)";
 		this.podcastSortMenuItem.Visible = false;
 		this.podcastSortLatestMenuItem.Name = "podcastSortLatestMenuItem";
 		this.podcastSortLatestMenuItem.Size = new System.Drawing.Size(210, 26);
-		this.podcastSortLatestMenuItem.Text = "按最新(&N)";
 		this.podcastSortLatestMenuItem.CheckOnClick = true;
 		this.podcastSortLatestMenuItem.Click += new System.EventHandler(podcastSortLatestMenuItem_Click);
 		this.podcastSortSerialMenuItem.Name = "podcastSortSerialMenuItem";
 		this.podcastSortSerialMenuItem.Size = new System.Drawing.Size(210, 26);
-		this.podcastSortSerialMenuItem.Text = "按节目顺序(&S)";
 		this.podcastSortSerialMenuItem.CheckOnClick = true;
 		this.podcastSortSerialMenuItem.Click += new System.EventHandler(podcastSortSerialMenuItem_Click);
 		this.commentMenuSeparator.Name = "commentMenuSeparator";
@@ -19257,33 +18823,27 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.commentMenuItem.Name = "commentMenuItem";
 		this.commentMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.commentMenuItem.ShortcutKeyDisplayString = "Ctrl+C";
-		this.commentMenuItem.Text = "评论(&C)";
 		this.commentMenuItem.Visible = false;
 		this.commentMenuItem.Click += new System.EventHandler(commentMenuItem_Click);
 		this.shareArtistMenuItem.DropDownItems.AddRange(this.shareArtistCopyWebMenuItem, this.shareArtistOpenWebMenuItem);
 		this.shareArtistMenuItem.Name = "shareArtistMenuItem";
 		this.shareArtistMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.shareArtistMenuItem.ShortcutKeyDisplayString = "Ctrl+S";
-		this.shareArtistMenuItem.Text = "分享歌手(&S)";
 		this.shareArtistMenuItem.Visible = false;
 		this.shareArtistCopyWebMenuItem.Name = "shareArtistCopyWebMenuItem";
 		this.shareArtistCopyWebMenuItem.Size = new System.Drawing.Size(210, 26);
-		this.shareArtistCopyWebMenuItem.Text = "复制歌手网页链接(&W)";
 		this.shareArtistCopyWebMenuItem.Click += new System.EventHandler(shareArtistMenuItem_Click);
 		this.shareArtistOpenWebMenuItem.Name = "shareArtistOpenWebMenuItem";
 		this.shareArtistOpenWebMenuItem.Size = new System.Drawing.Size(210, 26);
-		this.shareArtistOpenWebMenuItem.Text = "用默认浏览器打开(&O)";
 		this.shareArtistOpenWebMenuItem.Click += new System.EventHandler(shareArtistOpenWebMenuItem_Click);
 		this.subscribeArtistMenuItem.Name = "subscribeArtistMenuItem";
 		this.subscribeArtistMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.subscribeArtistMenuItem.ShortcutKeyDisplayString = "Ctrl+L";
-		this.subscribeArtistMenuItem.Text = "收藏歌手(&C)";
 		this.subscribeArtistMenuItem.Visible = false;
 		this.subscribeArtistMenuItem.Click += new System.EventHandler(subscribeArtistMenuItem_Click);
 		this.unsubscribeArtistMenuItem.Name = "unsubscribeArtistMenuItem";
 		this.unsubscribeArtistMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.unsubscribeArtistMenuItem.ShortcutKeyDisplayString = "Ctrl+U";
-		this.unsubscribeArtistMenuItem.Text = "取消收藏歌手(&Z)";
 		this.unsubscribeArtistMenuItem.Visible = false;
 		this.unsubscribeArtistMenuItem.Click += new System.EventHandler(unsubscribeArtistMenuItem_Click);
 		this.toolStripSeparatorDownload3.Name = "toolStripSeparatorDownload3";
@@ -19291,43 +18851,34 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.downloadSongMenuItem.Name = "downloadSongMenuItem";
 		this.downloadSongMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.downloadSongMenuItem.ShortcutKeys = System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Return;
-		this.downloadSongMenuItem.Text = "下载歌曲(&D)";
 		this.downloadSongMenuItem.Click += new System.EventHandler(DownloadSong_Click);
 		this.downloadLyricsMenuItem.Name = "downloadLyricsMenuItem";
 		this.downloadLyricsMenuItem.Size = new System.Drawing.Size(210, 24);
-		this.downloadLyricsMenuItem.Text = "下载歌词(&D)";
 		this.downloadLyricsMenuItem.Click += new System.EventHandler(DownloadLyrics_Click);
 		this.lyricsLanguageMenuItem.Name = "lyricsLanguageMenuItem";
 		this.lyricsLanguageMenuItem.Size = new System.Drawing.Size(210, 24);
-		this.lyricsLanguageMenuItem.Text = "歌词翻译";
 		this.lyricsLanguageMenuItem.Visible = false;
 		this.downloadPlaylistMenuItem.Name = "downloadPlaylistMenuItem";
 		this.downloadPlaylistMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.downloadPlaylistMenuItem.ShortcutKeys = System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Return;
-		this.downloadPlaylistMenuItem.Text = "下载歌单(&D)";
 		this.downloadPlaylistMenuItem.Click += new System.EventHandler(DownloadPlaylist_Click);
 		this.downloadAlbumMenuItem.Name = "downloadAlbumMenuItem";
 		this.downloadAlbumMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.downloadAlbumMenuItem.ShortcutKeys = System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Return;
-		this.downloadAlbumMenuItem.Text = "下载专辑(&D)";
 		this.downloadAlbumMenuItem.Click += new System.EventHandler(DownloadAlbum_Click);
 		this.downloadPodcastMenuItem.Name = "downloadPodcastMenuItem";
 		this.downloadPodcastMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.downloadPodcastMenuItem.ShortcutKeys = System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Return;
-		this.downloadPodcastMenuItem.Text = "下载播客全部节目(&D)...";
 		this.downloadPodcastMenuItem.Click += new System.EventHandler(DownloadPodcast_Click);
 		this.batchDownloadMenuItem.Name = "batchDownloadMenuItem";
 		this.batchDownloadMenuItem.Size = new System.Drawing.Size(210, 24);
-		this.batchDownloadMenuItem.Text = "批量下载(&B)...";
 		this.batchDownloadMenuItem.Click += new System.EventHandler(BatchDownloadSongs_Click);
 		this.downloadCategoryMenuItem.Name = "downloadCategoryMenuItem";
 		this.downloadCategoryMenuItem.Size = new System.Drawing.Size(210, 24);
 		this.downloadCategoryMenuItem.ShortcutKeys = System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Return;
-		this.downloadCategoryMenuItem.Text = "下载分类(&D)...";
 		this.downloadCategoryMenuItem.Click += new System.EventHandler(DownloadCategory_Click);
 		this.batchDownloadPlaylistsMenuItem.Name = "batchDownloadPlaylistsMenuItem";
 		this.batchDownloadPlaylistsMenuItem.Size = new System.Drawing.Size(210, 24);
-		this.batchDownloadPlaylistsMenuItem.Text = "批量下载(&B)...";
 		this.batchDownloadPlaylistsMenuItem.Click += new System.EventHandler(BatchDownloadPlaylistsOrAlbums_Click);
 		this.trayContextMenu.ImageScalingSize = new System.Drawing.Size(20, 20);
 		this.trayContextMenu.Items.AddRange(this.trayShowMenuItem, this.trayPlayPauseMenuItem, this.trayPrevMenuItem, this.trayNextMenuItem, this.trayMenuSeparator, this.trayExitMenuItem);
@@ -19335,25 +18886,20 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.trayContextMenu.Size = new System.Drawing.Size(161, 136);
 		this.trayShowMenuItem.Name = "trayShowMenuItem";
 		this.trayShowMenuItem.Size = new System.Drawing.Size(160, 24);
-		this.trayShowMenuItem.Text = "显示易听(&S)";
 		this.trayShowMenuItem.Click += new System.EventHandler(trayShowMenuItem_Click);
 		this.trayPlayPauseMenuItem.Name = "trayPlayPauseMenuItem";
 		this.trayPlayPauseMenuItem.Size = new System.Drawing.Size(160, 24);
-		this.trayPlayPauseMenuItem.Text = "播放/暂停(&P)";
 		this.trayPlayPauseMenuItem.Click += new System.EventHandler(trayPlayPauseMenuItem_Click);
 		this.trayPrevMenuItem.Name = "trayPrevMenuItem";
 		this.trayPrevMenuItem.Size = new System.Drawing.Size(160, 24);
-		this.trayPrevMenuItem.Text = "上一首(&R)";
 		this.trayPrevMenuItem.Click += new System.EventHandler(trayPrevMenuItem_Click);
 		this.trayNextMenuItem.Name = "trayNextMenuItem";
 		this.trayNextMenuItem.Size = new System.Drawing.Size(160, 24);
-		this.trayNextMenuItem.Text = "下一首(&N)";
 		this.trayNextMenuItem.Click += new System.EventHandler(trayNextMenuItem_Click);
 		this.trayMenuSeparator.Name = "trayMenuSeparator";
 		this.trayMenuSeparator.Size = new System.Drawing.Size(157, 6);
 		this.trayExitMenuItem.Name = "trayExitMenuItem";
 		this.trayExitMenuItem.Size = new System.Drawing.Size(160, 24);
-		this.trayExitMenuItem.Text = "退出(&X)";
 		this.trayExitMenuItem.Click += new System.EventHandler(trayExitMenuItem_Click);
 		base.AutoScaleDimensions = new System.Drawing.SizeF(120f, 120f);
 		base.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
@@ -19368,7 +18914,8 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.MinimumSize = new System.Drawing.Size(1000, 700);
 		base.Name = "MainForm";
 		base.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-		this.Text = "易听";
+		this.Text = L.T("YTPlayer");
+		ApplyMainWindowLanguage();
 		this.menuStrip1.ResumeLayout(false);
 		this.menuStrip1.PerformLayout();
 		this.searchPanel.ResumeLayout(false);

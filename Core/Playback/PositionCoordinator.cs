@@ -31,11 +31,7 @@ namespace YTPlayer.Core.Playback
         {
             lock (_lock)
             {
-                if (!string.IsNullOrWhiteSpace(_trackId) && string.Equals(_trackId, trackId, StringComparison.Ordinal))
-                {
-                    return;
-                }
-
+                // Replaying the same ID creates a new decoder clock too.
                 _trackId = trackId;
                 _lastRequestedTarget = -1;
                 _lastRequestAtUtc = DateTime.MinValue;
@@ -68,6 +64,7 @@ namespace YTPlayer.Core.Playback
             lock (_lock)
             {
                 _trackId = trackId;
+                _lastRequestVersion = _lastExecuteVersion = 0;
                 _lastRequestedTarget = _lastExecutedTarget = -1;
                 _lastRequestAtUtc = _lastExecuteAtUtc = DateTime.MinValue;
                 _lastExecuteSuccess = false;
@@ -80,6 +77,9 @@ namespace YTPlayer.Core.Playback
         {
             lock (_lock)
             {
+                if (version != _lastRequestVersion) return;
+                _lastRequestedTarget = -1;
+                _lastRequestVersion = 0;
                 _lastExecuteSuccess = success;
                 _lastExecutePreview = isPreview;
                 _lastExecuteVersion = version;

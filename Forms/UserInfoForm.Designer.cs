@@ -45,7 +45,7 @@ namespace YTPlayer.Forms
             this.loadingLabel.Name = "loadingLabel";
             this.loadingLabel.Size = new System.Drawing.Size(484, 361);
             this.loadingLabel.TabIndex = 0;
-            this.loadingLabel.Text = "正在加载用户信息...";
+            this.loadingLabel.Text = L.T("Loading account details…");
             this.loadingLabel.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             //
             // infoView
@@ -76,7 +76,7 @@ namespace YTPlayer.Forms
             this.logoutButton.Name = "logoutButton";
             this.logoutButton.Size = new System.Drawing.Size(120, 36);
             this.logoutButton.TabIndex = 1;
-            this.logoutButton.Text = "退出登录(&L)";
+            this.logoutButton.Text = L.T("Sign out (&L)");
             this.logoutButton.UseVisualStyleBackColor = true;
             this.logoutButton.Click += new System.EventHandler(this.logoutButton_Click);
             //
@@ -87,7 +87,7 @@ namespace YTPlayer.Forms
             this.closeButton.Name = "closeButton";
             this.closeButton.Size = new System.Drawing.Size(120, 36);
             this.closeButton.TabIndex = 2;
-            this.closeButton.Text = "关闭(&C)";
+            this.closeButton.Text = L.T("&Close");
             this.closeButton.UseVisualStyleBackColor = true;
             this.closeButton.Click += new System.EventHandler(this.closeButton_Click);
             //
@@ -101,7 +101,7 @@ namespace YTPlayer.Forms
             this.Controls.Add(this.loadingLabel);
             this.Font = new System.Drawing.Font("Microsoft YaHei UI", 10F);
             this.Name = "UserInfoForm";
-            this.Text = "用户信息";
+            this.Text = L.T("Account information");
             this.buttonPanel.ResumeLayout(false);
             this.ResumeLayout(false);
             this.PerformLayout();

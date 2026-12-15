@@ -65,10 +65,10 @@ namespace YTPlayer.Core
             string message = innerException.Message;
             if (!string.IsNullOrWhiteSpace(rollbackError))
             {
-                message += Environment.NewLine + "回滚失败: " + rollbackError;
+                message += L.F($"{Environment.NewLine}Could not restore the original settings. {rollbackError}");
             }
 
-            return "步骤“" + stepName + "”失败: " + message;
+            return L.F($"Step “{stepName}” failed. {message}");
         }
     }
 
@@ -181,8 +181,7 @@ namespace YTPlayer.Core
                     UserDataDirectory = directory
                 };
 
-                string json = JsonConvert.SerializeObject(pointer, Formatting.Indented);
-                File.WriteAllText(modeFilePath, json);
+                StorageTransaction.WriteJson(modeFilePath, JObject.FromObject(pointer));
             }
         }
 
@@ -196,6 +195,12 @@ namespace YTPlayer.Core
                     : PortableDataDirectory;
                 _initialized = true;
             }
+        }
+
+        internal static void RefreshMode()
+        {
+            _initialized = false;
+            EnsureInitializedCore();
         }
 
         private static void EnsureInitializedCore()
@@ -213,8 +218,7 @@ namespace YTPlayer.Core
                 string modeFilePath = ModeFilePath;
                 if (File.Exists(modeFilePath))
                 {
-                    string json = File.ReadAllText(modeFilePath);
-                    var pointer = JsonConvert.DeserializeObject<StoragePointer>(json);
+                    var pointer = StorageTransaction.ReadObject(modeFilePath).ToObject<StoragePointer>();
                     if (pointer != null &&
                         string.Equals(pointer.Mode, "CurrentUser", StringComparison.OrdinalIgnoreCase))
                     {
@@ -225,7 +229,7 @@ namespace YTPlayer.Core
                     }
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is JsonException or ArgumentException)
             {
                 System.Diagnostics.Debug.WriteLine("[ApplicationStorage] 读取存储位置失败，回退便携目录: " + ex.Message);
                 _currentMode = ApplicationStorageMode.Portable;
@@ -256,6 +260,7 @@ namespace YTPlayer.Core
         {
             lock (ApplicationStorage.SyncRoot)
             {
+                using var transaction = StorageTransaction.Enter(migrating: true);
                 ApplicationStorageMode originalMode = ApplicationStorage.CurrentMode;
                 string originalDirectory = ApplicationStorage.CurrentDataDirectory;
                 string targetDirectory = targetMode == ApplicationStorageMode.CurrentUser
@@ -269,35 +274,36 @@ namespace YTPlayer.Core
                     return BuildResult(targetMode, originalDirectory, targetDirectory);
                 }
 
-                string stepName = "准备迁移";
+                string stepName = L.T("Prepare migration");
                 List<FileSnapshot> snapshots = CaptureSnapshots(originalDirectory, targetDirectory);
                 try
                 {
-                    stepName = "准备源配置文件";
+                    stepName = L.T("Prepare source settings files");
                     EnsureSourceFiles(originalDirectory);
                     ReportProgress(progress, ApplicationStorageMigrationStage.SourceFilesPrepared);
 
-                    stepName = "释放配置文件使用状态";
+                    stepName = L.T("Release open settings files");
                     ConfirmManagedFilesReleased(originalDirectory);
                     ReportProgress(progress, ApplicationStorageMigrationStage.SourceFilesReleased);
 
-                    stepName = "创建目标目录";
+                    stepName = L.T("Create destination folder");
                     Directory.CreateDirectory(targetDirectory);
                     ReportProgress(progress, ApplicationStorageMigrationStage.TargetDirectoryCreated);
 
-                    stepName = "更新配置引用位置";
+                    // Publish the pointer only after the new directory is complete.
+                    stepName = L.T("Move settings files");
+                    CopyManagedFiles(originalDirectory, targetDirectory);
+                    ReportProgress(progress, ApplicationStorageMigrationStage.FilesMigrated);
+
+                    stepName = L.T("Update settings location");
                     ApplicationStorage.WriteModePointer(targetMode, targetDirectory);
                     ApplicationStorage.SetRuntimeMode(targetMode, targetDirectory);
                     ReportProgress(progress, ApplicationStorageMigrationStage.ReferencesUpdated);
 
-                    stepName = "迁移配置文件";
-                    CopyManagedFiles(originalDirectory, targetDirectory);
-                    ReportProgress(progress, ApplicationStorageMigrationStage.FilesMigrated);
-
-                    stepName = "删除旧配置文件";
+                    stepName = L.T("Remove old settings files");
                     DeleteManagedFiles(originalDirectory, targetDirectory);
 
-                    stepName = "校验迁移结果";
+                    stepName = L.T("Verify migration");
                     ValidateTargetState(targetMode, targetDirectory);
                     ReportProgress(progress, ApplicationStorageMigrationStage.Validated);
 
@@ -316,8 +322,7 @@ namespace YTPlayer.Core
                         rollbackError = rollbackEx.Message;
                     }
 
-                    CleanupTemporaryFiles(originalDirectory, targetDirectory);
-                    throw new ApplicationStorageMigrationException(stepName, ex, rollbackError);
+                        throw new ApplicationStorageMigrationException(stepName, ex, rollbackError);
                 }
             }
         }
@@ -379,10 +384,7 @@ namespace YTPlayer.Core
                     continue;
                 }
 
-                string tempPath = targetPath + ".migration.tmp";
-                File.Copy(sourcePath, tempPath, true);
-                File.Copy(tempPath, targetPath, true);
-                File.Delete(tempPath);
+                StorageTransaction.WriteBytes(targetPath, File.ReadAllBytes(sourcePath));
             }
         }
 
@@ -408,12 +410,12 @@ namespace YTPlayer.Core
         {
             if (ApplicationStorage.CurrentMode != expectedMode)
             {
-                throw new InvalidOperationException("配置引用位置未切换到目标模式。");
+                throw new InvalidOperationException(L.T("Settings did not switch to the requested storage mode."));
             }
 
             if (!PathsEqual(ApplicationStorage.CurrentDataDirectory, targetDirectory))
             {
-                throw new InvalidOperationException("配置引用位置未切换到目标目录。");
+                throw new InvalidOperationException(L.T("Settings did not switch to the destination folder."));
             }
 
             string accountPath = Path.Combine(targetDirectory, ApplicationStorage.AccountFileName);
@@ -430,7 +432,7 @@ namespace YTPlayer.Core
         {
             if (!File.Exists(path))
             {
-                throw new FileNotFoundException("目标文件不存在: " + displayName, path);
+                throw new FileNotFoundException(L.F($"Destination file not found: {displayName}"), path);
             }
 
             string json = File.ReadAllText(path);
@@ -445,12 +447,7 @@ namespace YTPlayer.Core
                 Directory.CreateDirectory(directory);
             }
 
-            var settings = new JsonSerializerSettings
-            {
-                Formatting = Formatting.Indented,
-                NullValueHandling = NullValueHandling.Include
-            };
-            File.WriteAllText(path, JsonConvert.SerializeObject(value, settings));
+            StorageTransaction.WriteJson(path, JObject.FromObject(value!));
         }
 
         private static List<FileSnapshot> CaptureSnapshots(string sourceDirectory, string targetDirectory)
@@ -487,31 +484,6 @@ namespace YTPlayer.Core
             foreach (FileSnapshot snapshot in snapshots)
             {
                 snapshot.Restore();
-            }
-        }
-
-        private static void CleanupTemporaryFiles(string sourceDirectory, string targetDirectory)
-        {
-            foreach (string directory in new[] { sourceDirectory, targetDirectory })
-            {
-                foreach (string fileName in ManagedFileNames)
-                {
-                    TryDelete(Path.Combine(directory, fileName + ".migration.tmp"));
-                }
-            }
-        }
-
-        private static void TryDelete(string path)
-        {
-            try
-            {
-                if (File.Exists(path))
-                {
-                    File.Delete(path);
-                }
-            }
-            catch
-            {
             }
         }
 
@@ -578,7 +550,7 @@ namespace YTPlayer.Core
                     Directory.CreateDirectory(directory);
                 }
 
-                File.WriteAllBytes(Path, Content ?? Array.Empty<byte>());
+                StorageTransaction.WriteBytes(Path, Content ?? Array.Empty<byte>());
             }
         }
     }

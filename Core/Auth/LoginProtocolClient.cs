@@ -47,7 +47,7 @@ namespace YTPlayer.Core.Auth
             if (!Regex.IsMatch(countryCode ?? "", @"^[1-9][0-9]{0,3}$") ||
                 !Regex.IsMatch(phone ?? "", @"^[0-9]{5,15}$") ||
                 (countryCode == "86" && !Regex.IsMatch(phone ?? "", @"^1[3-9][0-9]{9}$")))
-                throw new ArgumentException("请输入有效的手机号和国家区号（区号不含加号）。");
+                throw new ArgumentException(L.T("Enter a valid phone number and country code. Omit the plus sign."));
         }
 
         internal static Dictionary<string, object> CaptchaPayload(string phone, string countryCode)
@@ -59,7 +59,7 @@ namespace YTPlayer.Core.Auth
         internal static Dictionary<string, object> PhonePayload(string phone, string captcha, string countryCode)
         {
             ValidatePhone(phone, countryCode);
-            if (!Regex.IsMatch(captcha ?? "", @"^[0-9]{4,8}$")) throw new ArgumentException("请输入4至8位短信验证码。");
+            if (!Regex.IsMatch(captcha ?? "", @"^[0-9]{4,8}$")) throw new ArgumentException(L.T("Enter the SMS code (4–8 digits)."));
             return new Dictionary<string, object> { ["phone"] = phone, ["countrycode"] = countryCode,
                 ["captcha"] = captcha!, ["rememberLogin"] = true };
         }
@@ -84,7 +84,7 @@ namespace YTPlayer.Core.Auth
             var prepared = await _security.PrepareAsync(_cookies, requireToken, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             if (requireToken && string.IsNullOrWhiteSpace(prepared.CheckToken))
-                throw new InvalidOperationException("官网安全组件未生成登录令牌，请重新打开登录窗口。");
+                throw new InvalidOperationException(L.T("The official sign-in component did not generate a token. Reopen the sign-in window."));
             if (!string.IsNullOrWhiteSpace(prepared.UserAgent))
             {
                 _http.DefaultRequestHeaders.Remove("User-Agent");
@@ -111,22 +111,22 @@ namespace YTPlayer.Core.Auth
             try { result = JObject.Parse(text); } catch (JsonException) { }
             LoginDiagnostics.Write(_flow, "response", uri, (int)response.StatusCode, response: result, body: text, cookies: _cookies);
             token.ThrowIfCancellationRequested();
-            if (string.IsNullOrWhiteSpace(text)) throw new HttpRequestException("登录服务器返回空响应，请稍后重试。");
-            if (result == null) throw new HttpRequestException("登录服务器返回非 JSON 数据（HTTP " + (int)response.StatusCode + "）。");
+            if (string.IsNullOrWhiteSpace(text)) throw new HttpRequestException(L.T("The sign-in server returned an empty response. Try again later."));
+            if (result == null) throw new HttpRequestException(L.F($"The sign-in server returned a non-JSON response (HTTP {(int)response.StatusCode})."));
             if (!response.IsSuccessStatusCode && result.Value<int?>("code") == 200)
-                throw new HttpRequestException("登录请求 HTTP 状态异常（" + (int)response.StatusCode + "）。");
+                throw new HttpRequestException(L.F($"Unexpected HTTP status for sign-in ({(int)response.StatusCode})."));
             return result;
         }
 
         internal async Task<JObject> VerifyAccountAsync(CancellationToken token)
         {
             if (string.IsNullOrWhiteSpace(_cookies.GetCookies(Music)["MUSIC_U"]?.Value))
-                throw new InvalidOperationException("服务器未建立登录会话；尚未完成登录。可在网页登录中重试，脱敏诊断已记录。");
+                throw new InvalidOperationException(L.T("The server did not create a session. Try web sign-in. Redacted diagnostics were recorded."));
             var result = await PostAsync("/w/nuser/account/get", new Dictionary<string, object>(), token).ConfigureAwait(false);
             var data = result["data"] as JObject ?? result;
             if ((data.Value<int?>("code") ?? result.Value<int?>("code")) != 200 ||
                 ((data["account"]?["id"]?.Value<long>() ?? 0) <= 0 && (data["profile"]?["userId"]?.Value<long>() ?? 0) <= 0))
-                throw new InvalidOperationException("登录凭据尚未通过账号接口验证，请重试登录。");
+                throw new InvalidOperationException(L.T("The account service could not verify your credentials. Try signing in again."));
             LoginDiagnostics.Write(_flow, "account-verified", cookies: _cookies, success: true);
             return data;
         }
@@ -144,7 +144,7 @@ namespace YTPlayer.Core.Auth
             response.EnsureSuccessStatusCode();
             Uri? authorizeUri = response.RequestMessage?.RequestUri;
             if (authorizeUri?.Scheme != "https" || authorizeUri.Host != "open.weixin.qq.com" || authorizeUri.AbsolutePath != "/connect/qrconnect")
-                throw new InvalidOperationException("网易云未返回有效的微信授权页面。");
+                throw new InvalidOperationException(L.T("NetEase Cloud Music did not return a valid WeChat authorization page."));
             string html = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
             return ParseWeChatPage(html, authorizeUri);
         }
@@ -156,7 +156,7 @@ namespace YTPlayer.Core.Auth
             var state = Regex.Match(html, @"[""']&state=([A-Za-z0-9_-]+)[""']");
             var callback = Regex.Match(html, @"https://music\.163\.com/back/weichat(?=[""'])");
             if (!uuid.Success || !state.Success || !callback.Success)
-                throw new InvalidOperationException("微信授权页面格式已变化，请使用网页登录并反馈此问题。");
+                throw new InvalidOperationException(L.T("The WeChat authorization page has changed. Use web sign-in and report the issue."));
             return new WeChatLoginSession(uuid.Groups[1].Value, state.Groups[1].Value, authorizeUri,
                 html.Contains("var usenewdomain = '1'", StringComparison.Ordinal) ? "lp.open.weixin.qq.com" : "long.open.weixin.qq.com");
         }
@@ -166,7 +166,7 @@ namespace YTPlayer.Core.Auth
             using var response = await _http.GetAsync("https://open.weixin.qq.com/connect/qrcode/" + session.Uuid, token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             if (response.Content.Headers.ContentType?.MediaType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) != true)
-                throw new InvalidOperationException("微信未返回二维码图片。");
+                throw new InvalidOperationException(L.T("WeChat did not return a QR code image."));
             return await response.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false);
         }
 
@@ -188,9 +188,9 @@ namespace YTPlayer.Core.Auth
         internal static WeChatLoginPollResult ParseWeChatPoll(string script)
         {
             var match = Regex.Match(script, @"\bwx_errcode\s*=\s*(\d+)\s*;");
-            if (!match.Success) throw new InvalidOperationException("微信轮询响应格式无效，请刷新二维码。");
+            if (!match.Success) throw new InvalidOperationException(L.T("Invalid WeChat status response. Refresh the QR code."));
             if (!int.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int code))
-                throw new InvalidOperationException("微信轮询状态码无效，请刷新二维码。");
+                throw new InvalidOperationException(L.T("Invalid WeChat status code. Refresh the QR code."));
             var result = new WeChatLoginPollResult { Code = code, Status = code switch
             {
                 408 => WeChatLoginStatus.WaitingForScan, 404 => WeChatLoginStatus.AwaitingConfirmation,
@@ -200,7 +200,7 @@ namespace YTPlayer.Core.Auth
             if (code == 405)
             {
                 var authCode = Regex.Match(script, @"\bwx_code\s*=\s*[""']([A-Za-z0-9_-]+)[""']\s*;");
-                if (!authCode.Success) throw new InvalidOperationException("微信授权响应缺少授权码。");
+                if (!authCode.Success) throw new InvalidOperationException(L.T("The WeChat response did not include an authorization code."));
                 result.AuthorizationCode = authCode.Groups[1].Value;
             }
             return result;
@@ -209,7 +209,7 @@ namespace YTPlayer.Core.Auth
         internal async Task CompleteWeChatAsync(WeChatLoginSession session, string code, CancellationToken token)
         {
             if (Interlocked.Exchange(ref session.CodeRedeemed, 1) != 0)
-                throw new InvalidOperationException("此微信授权已处理，请刷新二维码。");
+                throw new InvalidOperationException(L.T("This WeChat authorization has already been used. Refresh the QR code."));
             // The official callback performs the OAuth exchange; no app secret is shipped in the player.
             using var response = await _http.GetAsync("https://music.163.com/back/weichat?code=" +
                 Uri.EscapeDataString(code) + "&state=" + Uri.EscapeDataString(session.State), token).ConfigureAwait(false);
@@ -222,12 +222,11 @@ namespace YTPlayer.Core.Auth
             token.ThrowIfCancellationRequested();
             if (result?.Value<int?>("code") is int businessCode && businessCode != 200)
             {
-                string message = result.Value<string>("message") ?? result.Value<string>("msg") ?? "微信授权回调未通过，请刷新二维码后重新确认";
-                throw new InvalidOperationException(message + "（" + businessCode + "）。");
+                string message = result.Value<string>("message") ?? result.Value<string>("msg") ?? L.T("WeChat authorization failed. Refresh the QR code and try again.");
+                throw new InvalidOperationException(L.F($"{message} (error code {businessCode})"));
             }
             if (string.IsNullOrWhiteSpace(_cookies.GetCookies(Music)["MUSIC_U"]?.Value))
-                throw new InvalidOperationException("微信授权回调未建立登录会话（HTTP " + (int)response.StatusCode +
-                    "，" + (result != null ? "JSON 响应" : "页面响应") + "）。请使用网页登录继续，脱敏诊断已记录。");
+                throw new InvalidOperationException(L.F($"WeChat authorization did not create a sign-in session (HTTP {(int)response.StatusCode}, {(result != null ? L.T("JSON response") : L.T("page response"))}). Continue with web sign-in. Redacted diagnostics were recorded."));
         }
 
         public void Dispose() { _http.Dispose(); _security.Dispose(); }

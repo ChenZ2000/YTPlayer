@@ -54,9 +54,9 @@ namespace YTPlayer.Forms
             try
             {
                 e.Handled = true;
-                popup = new Form { Text = "网易云官方登录确认", Width = 720, Height = 700,
+                popup = new Form { Text = L.T("Confirm NetEase Cloud Music sign-in"), Width = 720, Height = 700,
                     StartPosition = FormStartPosition.CenterParent, ShowInTaskbar = false };
-                var view = new WebView2 { Dock = DockStyle.Fill, AccessibleName = "网易云官方授权页面" };
+                var view = new WebView2 { Dock = DockStyle.Fill, AccessibleName = L.T("NetEase Cloud Music authorization page") };
                 popup.Controls.Add(view);
                 _officialLoginPopups.Add(popup);
                 popup.FormClosed += (_, _) => { _officialLoginPopups.Remove(popup); popup.Dispose(); };
@@ -77,7 +77,7 @@ namespace YTPlayer.Forms
             catch (Exception)
             {
                 popup?.Close();
-                if (!IsDisposed && !Disposing) UpdateWebStatus("无法打开官方授权窗口，请刷新网页登录后重试。", System.Drawing.Color.Red);
+                if (!IsDisposed && !Disposing) UpdateWebStatus(L.T("Could not open the authorization window. Refresh web sign-in and try again."), System.Drawing.Color.Red);
             }
             finally { deferral.Complete(); }
         }

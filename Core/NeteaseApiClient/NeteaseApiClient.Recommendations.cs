@@ -55,7 +55,7 @@ namespace YTPlayer.Core
                 int code = response["code"]?.Value<int>() ?? -1;
                 if (code != 200)
                 {
-                    string message = response["message"]?.Value<string>() ?? "未知错误";
+                    string message = response["message"]?.Value<string>() ?? L.T("Unknown error");
                     System.Diagnostics.Debug.WriteLine($"[GetUserAccountAsync] 获取用户信息失败: code={code}, message={message}");
                     return new UserAccountInfo();
                 }
@@ -197,7 +197,7 @@ namespace YTPlayer.Core
                                         {
                                             if (tags != null && tags.Count > 0)
                                             {
-                                                authList.Add($"{desc}（{string.Join("、", tags.Select(t => t.Value<string>()))}）");
+                                                authList.Add(L.F($"{desc} ({string.Join(L.T(", ", "list separator"), tags.Select(t => t.Value<string>()))})"));
                                             }
                                             else
                                             {
@@ -207,7 +207,7 @@ namespace YTPlayer.Core
                                     }
                                     if (authList.Count > 0)
                                     {
-                                        authTypeDesc = string.Join("；", authList);
+                                        authTypeDesc = string.Join(L.T("; "), authList);
                                     }
                                 }
                                 catch
@@ -407,9 +407,9 @@ namespace YTPlayer.Core
                 cancellationToken: cancellationToken, cookieHeaderOverride: cookieHeader).ConfigureAwait(false);
             int code = response?["code"]?.Value<int>() ?? -1;
             if (code != 200)
-                throw new InvalidOperationException($"{response?["message"] ?? response?["msg"] ?? "私人 FM 请求未成功"}（{code}）");
+                throw new InvalidOperationException(L.F($"{response?["message"] ?? response?["msg"] ?? L.T("Personal FM request failed")} ({code})"));
             if (!(response?["data"] is JArray data))
-                throw new InvalidOperationException("私人 FM 返回的歌曲列表格式不正确");
+                throw new InvalidOperationException(L.T("Personal FM returned an invalid song list"));
             return ParseSongList(data);
         }
 
@@ -540,7 +540,7 @@ namespace YTPlayer.Core
             if (response["code"]?.Value<int>() != 200)
             {
                 int code = response["code"]?.Value<int>() ?? -1;
-                string message = response["message"]?.Value<string>() ?? response["msg"]?.Value<string>() ?? "未知错误";
+                string message = response["message"]?.Value<string>() ?? response["msg"]?.Value<string>() ?? L.T("Unknown error");
                 System.Diagnostics.Debug.WriteLine($"[API] 获取喜欢的歌曲失败: code={code}, message={message}");
                 System.Diagnostics.Debug.WriteLine($"[API] 完整响应: {response.ToString()}");
                 return new List<string>();
@@ -585,7 +585,7 @@ namespace YTPlayer.Core
                 if (response["code"]?.Value<int>() != 200)
                 {
                     int code = response["code"]?.Value<int>() ?? -1;
-                    string message = response["message"]?.Value<string>() ?? response["msg"]?.Value<string>() ?? "未知错误";
+                    string message = response["message"]?.Value<string>() ?? response["msg"]?.Value<string>() ?? L.T("Unknown error");
                     System.Diagnostics.Debug.WriteLine($"[API] 获取最近播放歌曲失败: code={code}, message={message}");
                     return new List<SongInfo>();
                 }
@@ -621,11 +621,11 @@ namespace YTPlayer.Core
                     var song = new SongInfo
                     {
                         Id = songData["id"]?.Value<string>() ?? songData["id"]?.Value<long>().ToString(),
-                        Name = songData["name"]?.Value<string>() ?? "未知歌曲",
+                        Name = songData["name"]?.Value<string>() ?? L.T("Unknown song"),
                         Artist = string.Join("/",
                             (songData["artists"] ?? songData["ar"])?.Select(a => a["name"]?.Value<string>()).Where(n => !string.IsNullOrWhiteSpace(n))
-                            ?? new[] { "未知艺术家" }),
-                        Album = (songData["album"] ?? songData["al"])?["name"]?.Value<string>() ?? "未知专辑",
+                            ?? new[] { L.T("Unknown artist", "metadata") }),
+                        Album = (songData["album"] ?? songData["al"])?["name"]?.Value<string>() ?? L.T("Unknown album"),
                         AlbumId = (songData["album"] ?? songData["al"])?["id"]?.Value<string>()
                             ?? (songData["album"] ?? songData["al"])?["id"]?.Value<long>().ToString(),
                         Duration = SanitizeDurationSeconds(songData["duration"]?.Value<long>() ?? songData["dt"]?.Value<long>()),
@@ -731,23 +731,23 @@ namespace YTPlayer.Core
             var listResponse = await PostEApiAsync<JObject>($"/api/play-record/{listType}/list", listPayload,
                 useIosHeaders: false, retryCount: MAX_RETRY_COUNT, skipErrorHandling: true,
                 cancellationToken: cancellationToken, cookieHeaderOverride: cookieHeader).ConfigureAwait(false);
-            EnsureRecentPlayRequestSucceeded(listResponse, "读取最近播放记录");
+            EnsureRecentPlayRequestSucceeded(listResponse, L.T("Read recently played items"));
             var records = listResponse?["data"]?["list"] as JArray;
-            if (records == null) throw new InvalidOperationException("最近播放记录格式无效，请刷新列表后重试。");
+            if (records == null) throw new InvalidOperationException(L.T("Invalid listening history data. Refresh the list and try again."));
             if (records.Count == 0) return true;
 
             var lastRecord = records.Last;
             if (!long.TryParse(lastRecord?["resourceId"]?.Value<string>(), NumberStyles.None, CultureInfo.InvariantCulture, out long lastResourceId) || lastResourceId <= 0 ||
                 !long.TryParse(lastRecord?["playTime"]?.Value<string>(), NumberStyles.None, CultureInfo.InvariantCulture, out long lastPlayTime) || lastPlayTime <= 0)
             {
-                throw new InvalidOperationException("最近播放记录缺少删除所需的同步信息，请刷新列表后重试。");
+                throw new InvalidOperationException(L.T("The sync data needed for deletion is missing. Refresh the list and try again."));
             }
 
             cancellationToken.ThrowIfCancellationRequested();
             lock (_cookieLock)
             {
                 if (!string.Equals(_musicU ?? string.Empty, sessionMusicU, StringComparison.Ordinal))
-                    throw new InvalidOperationException("登录账号已变更，请刷新当前账号的最近播放记录后重试。");
+                    throw new InvalidOperationException(L.T("Account changed. Refresh your listening history and try again."));
             }
             var payload = new Dictionary<string, object>
             {
@@ -761,7 +761,7 @@ namespace YTPlayer.Core
             var response = await PostEApiAsync<JObject>("/api/play-record/batch/delete", payload,
                 useIosHeaders: false, retryCount: MAX_RETRY_COUNT, skipErrorHandling: true,
                 cancellationToken: cancellationToken, cookieHeaderOverride: cookieHeader).ConfigureAwait(false);
-            EnsureRecentPlayRequestSucceeded(response, "删除最近播放记录");
+            EnsureRecentPlayRequestSucceeded(response, L.T("Remove from Recently played"));
             return true;
         }
 
@@ -769,8 +769,8 @@ namespace YTPlayer.Core
         {
             int code = response?["code"]?.Value<int>() ?? -1;
             if (code == 200) return;
-            string message = response?["message"]?.Value<string>() ?? response?["msg"]?.Value<string>() ?? "服务器未确认操作成功";
-            throw new InvalidOperationException($"{operation}失败：{message}（{code}）");
+            string message = response?["message"]?.Value<string>() ?? response?["msg"]?.Value<string>() ?? L.T("The server did not confirm that the operation succeeded.");
+            throw new InvalidOperationException(L.F($"{operation} failed. {message} ({code})"));
         }
 
         private static bool IsRecentSongEntryPodcastOrVoice(JToken? entry)
@@ -1011,8 +1011,8 @@ namespace YTPlayer.Core
         {
             int code = response?["code"]?.Value<int>() ?? -1;
             if (code == 200) return true;
-            string message = response?["message"]?.Value<string>() ?? response?["msg"]?.Value<string>() ?? "服务器未确认操作成功";
-            throw new InvalidOperationException($"{message}（{code}）");
+            string message = response?["message"]?.Value<string>() ?? response?["msg"]?.Value<string>() ?? L.T("The server did not confirm that the operation succeeded.");
+            throw new InvalidOperationException(L.F($"{message} ({code})"));
         }
 
         /// <summary>
@@ -1062,7 +1062,7 @@ namespace YTPlayer.Core
                 var album = new AlbumInfo
                 {
                     Id = albumToken["id"]?.Value<string>() ?? albumToken["id"]?.Value<long>().ToString(),
-                    Name = albumToken["name"]?.Value<string>() ?? "未知专辑",
+                    Name = albumToken["name"]?.Value<string>() ?? L.T("Unknown album"),
                     Artist = ResolveAlbumArtistName(albumToken),
                     PicUrl = albumToken["picUrl"]?.Value<string>() ?? string.Empty,
                     PublishTime = FormatAlbumPublishDate(publishTimeToken),
@@ -1377,7 +1377,7 @@ namespace YTPlayer.Core
 
                     if (string.IsNullOrEmpty(song.Name))
                     {
-                        song.Name = song.CloudFileName ?? $"云盘歌曲 {song.CloudSongId}";
+                        song.Name = song.CloudFileName ?? L.F($"Cloud song {song.CloudSongId}");
                     }
 
                     if (string.IsNullOrEmpty(song.Artist))
@@ -1392,12 +1392,12 @@ namespace YTPlayer.Core
 
                     if (song.IsCloudSong)
                     {
-                        if (string.Equals(song.Artist, "未知艺术家", StringComparison.OrdinalIgnoreCase))
+                        if (string.Equals(song.Artist, L.T("Unknown artist", "metadata"), StringComparison.OrdinalIgnoreCase))
                         {
                             song.Artist = string.Empty;
                         }
 
-                        if (string.Equals(song.Album, "未知专辑", StringComparison.OrdinalIgnoreCase))
+                        if (string.Equals(song.Album, L.T("Unknown album"), StringComparison.OrdinalIgnoreCase))
                         {
                             song.Album = string.Empty;
                         }
@@ -1475,12 +1475,12 @@ namespace YTPlayer.Core
 
                 if (string.IsNullOrWhiteSpace(filePath))
                 {
-                    throw new ArgumentException("文件路径不能为空", nameof(filePath));
+                    throw new ArgumentException(L.T("The file path cannot be empty"), nameof(filePath));
                 }
 
                 if (!System.IO.File.Exists(filePath))
                 {
-                    throw new FileNotFoundException("找不到指定的文件", filePath);
+                    throw new FileNotFoundException(L.T("The specified file was not found."), filePath);
                 }
 
                 string originalFileName = System.IO.Path.GetFileName(filePath);
@@ -1494,11 +1494,11 @@ namespace YTPlayer.Core
                 long fileSize = new System.IO.FileInfo(filePath).Length;
                 const int bitrate = 999000;
 
-                ReportUploadProgress(progress, filePath, fileIndex, totalFiles, 5, "计算文件校验", 0, fileSize);
+                ReportUploadProgress(progress, filePath, fileIndex, totalFiles, 5, L.T("Calculating file checksum"), 0, fileSize);
                 string md5 = await ComputeFileMd5Async(filePath, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
 
-                ReportUploadProgress(progress, filePath, fileIndex, totalFiles, 15, "检查云盘状态", 0, fileSize);
+                ReportUploadProgress(progress, filePath, fileIndex, totalFiles, 15, L.T("Checking cloud drive status"), 0, fileSize);
                 var checkPayload = new Dictionary<string, object>
                 {
                     { "bitrate", bitrate.ToString() },
@@ -1514,12 +1514,12 @@ namespace YTPlayer.Core
                     checkPayload,
                     cancellationToken: cancellationToken);
 
-                ValidateCloudResponse(checkResp, "检查云盘状态");
+                ValidateCloudResponse(checkResp, L.T("Checking cloud drive status"));
 
                 bool needUpload = checkResp?["needUpload"]?.Value<bool>() ?? true;
                 string checkSongId = checkResp?["songId"]?.Value<string>() ?? "0";
 
-                ReportUploadProgress(progress, filePath, fileIndex, totalFiles, 30, "请求上传令牌", 0, fileSize);
+                ReportUploadProgress(progress, filePath, fileIndex, totalFiles, 30, L.T("Requesting upload token"), 0, fileSize);
 
                 const string bucket = "jd-musicrep-privatecloud-audio-public";
                 var tokenPayload = new Dictionary<string, object>
@@ -1538,7 +1538,7 @@ namespace YTPlayer.Core
                     tokenPayload,
                     cancellationToken: cancellationToken);
 
-                ValidateCloudResponse(tokenResp, "获取上传令牌");
+                ValidateCloudResponse(tokenResp, L.T("Retrieving upload token"));
 
                 var tokenResult = tokenResp?["result"] as JObject;
                 string resourceId = tokenResult?["resourceId"]?.Value<string>() ?? string.Empty;
@@ -1549,17 +1549,17 @@ namespace YTPlayer.Core
                     string.IsNullOrWhiteSpace(objectKey) ||
                     string.IsNullOrWhiteSpace(token))
                 {
-                    throw new Exception("上传令牌响应缺少必要字段");
+                    throw new Exception(L.T("Required fields are missing from the upload token response."));
                 }
 
                 if (string.IsNullOrEmpty(objectKey) || string.IsNullOrEmpty(token))
                 {
-                    throw new Exception("获取上传令牌失败");
+                    throw new Exception(L.T("Could not get upload token"));
                 }
 
                 if (needUpload)
                 {
-                    ReportUploadProgress(progress, filePath, fileIndex, totalFiles, 45, "上传音频文件", 0, fileSize);
+                    ReportUploadProgress(progress, filePath, fileIndex, totalFiles, 45, L.T("Uploading audio file"), 0, fileSize);
                     await UploadToNosAsync(
                         filePath,
                         bucket,
@@ -1575,17 +1575,17 @@ namespace YTPlayer.Core
                 }
                 else
                 {
-                    ReportUploadProgress(progress, filePath, fileIndex, totalFiles, 55, "文件已存在，跳过上传", fileSize, fileSize);
+                    ReportUploadProgress(progress, filePath, fileIndex, totalFiles, 55, L.T("File already exists. Upload skipped."), fileSize, fileSize);
                 }
 
                 var metadata = ExtractAudioMetadata(filePath);
                 string songName = string.IsNullOrWhiteSpace(metadata.Song)
                     ? System.IO.Path.GetFileNameWithoutExtension(originalFileName)
                     : metadata.Song;
-                string artist = string.IsNullOrWhiteSpace(metadata.Artist) ? "未知艺术家" : metadata.Artist;
-                string album = string.IsNullOrWhiteSpace(metadata.Album) ? "未知专辑" : metadata.Album;
+                string artist = string.IsNullOrWhiteSpace(metadata.Artist) ? L.T("Unknown artist", "metadata") : metadata.Artist;
+                string album = string.IsNullOrWhiteSpace(metadata.Album) ? L.T("Unknown album") : metadata.Album;
 
-                ReportUploadProgress(progress, filePath, fileIndex, totalFiles, 70, "提交云盘信息", fileSize, fileSize);
+                ReportUploadProgress(progress, filePath, fileIndex, totalFiles, 70, L.T("Submitting cloud drive details"), fileSize, fileSize);
                 var infoPayload = new Dictionary<string, object>
                 {
                     { "md5", md5 },
@@ -1603,11 +1603,11 @@ namespace YTPlayer.Core
                     infoPayload,
                     cancellationToken: cancellationToken);
 
-                ValidateCloudResponse(infoResp, "提交云盘信息");
+                ValidateCloudResponse(infoResp, L.T("Submitting cloud drive details"));
 
                 string cloudSongId = infoResp?["songId"]?.Value<string>() ?? infoResp?["id"]?.Value<string>() ?? checkSongId;
 
-                ReportUploadProgress(progress, filePath, fileIndex, totalFiles, 85, "发布到云盘", fileSize, fileSize);
+                ReportUploadProgress(progress, filePath, fileIndex, totalFiles, 85, L.T("Publishing to cloud drive"), fileSize, fileSize);
                 var publishPayload = new Dictionary<string, object>
                 {
                     { "songid", cloudSongId }
@@ -1622,19 +1622,19 @@ namespace YTPlayer.Core
                 if (publishCode != 200)
                 {
                     string publishMsg = publishResp?["message"]?.Value<string>() ?? publishResp?["msg"]?.Value<string>() ?? $"code={publishCode}";
-                    throw new Exception($"发布云盘歌曲失败: {publishMsg}");
+                    throw new Exception(L.F($"Could not publish the cloud song. {publishMsg}"));
                 }
 
                 result.Success = true;
                 result.CloudSongId = cloudSongId ?? string.Empty;
                 result.MatchedSongId = checkSongId ?? string.Empty;
 
-                ReportUploadProgress(progress, filePath, fileIndex, totalFiles, 100, "上传完成", fileSize, fileSize);
+                ReportUploadProgress(progress, filePath, fileIndex, totalFiles, 100, L.T("Upload complete"), fileSize, fileSize);
             }
             catch (OperationCanceledException)
             {
                 result.Success = false;
-                result.ErrorMessage = "上传已取消";
+                result.ErrorMessage = L.T("Upload canceled");
                 throw;
             }
             catch (Exception ex)
@@ -1783,7 +1783,7 @@ namespace YTPlayer.Core
                         fileIndex,
                         totalFiles,
                         percent,
-                        "上传音频文件",
+                        L.T("Uploading audio file"),
                         uploadedBytes,
                         fileSize,
                         speed);
@@ -1805,7 +1805,7 @@ namespace YTPlayer.Core
             }
             catch (HttpRequestException ex)
             {
-                throw new Exception($"NOS上传请求失败（{uploadUri.Host}）：{ex.Message}", ex);
+                throw new Exception(L.F($"NOS upload request failed ({uploadUri.Host}). {ex.Message}"), ex);
             }
 
             using (response)
@@ -1813,7 +1813,7 @@ namespace YTPlayer.Core
                 if (!response.IsSuccessStatusCode)
                 {
                     string error = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                    throw new Exception($"NOS上传失败: {response.StatusCode} {error}");
+                    throw new Exception(L.F($"NOS upload failed. {response.StatusCode} {error}"));
                 }
             }
 
@@ -1830,7 +1830,7 @@ namespace YTPlayer.Core
                 fileIndex,
                 totalFiles,
                 60,
-                "文件上传完成",
+                L.T("File upload complete"),
                 fileSize,
                 fileSize,
                 lastSpeed);
@@ -1946,14 +1946,14 @@ namespace YTPlayer.Core
                 current = current.InnerException;
             }
 
-            return ordered.Count > 0 ? string.Join(" -> ", ordered) : "未知错误";
+            return ordered.Count > 0 ? string.Join(" -> ", ordered) : L.T("Unknown error");
         }
 
         private static void ValidateCloudResponse(JObject? response, string stage)
         {
             if (response == null)
             {
-                throw new Exception($"{stage}：服务器未返回数据");
+                throw new Exception(L.F($"{stage}. The server returned no data."));
             }
 
             int code = response["code"]?.Value<int>() ?? 200;
@@ -1962,7 +1962,7 @@ namespace YTPlayer.Core
                 string message = response["message"]?.Value<string>() ??
                                  response["msg"]?.Value<string>() ??
                                  $"code={code}";
-                throw new Exception($"{stage}失败：{message}");
+                throw new Exception(L.F($"{stage} failed. {message}"));
             }
         }
 
@@ -2043,7 +2043,7 @@ namespace YTPlayer.Core
             var song = new SongInfo
             {
                 Id = cloudId,
-                Name = entry["songName"]?.Value<string>() ?? entry["fileName"]?.Value<string>() ?? $"云盘歌曲 {cloudId}",
+                Name = entry["songName"]?.Value<string>() ?? entry["fileName"]?.Value<string>() ?? L.F($"Cloud song {cloudId}"),
                 Artist = entry["artist"]?.Value<string>() ?? string.Empty,
                 Album = entry["album"]?.Value<string>() ?? string.Empty,
                 CloudSongId = cloudId,
@@ -2130,7 +2130,7 @@ namespace YTPlayer.Core
                 if (response["code"]?.Value<int>() != 200)
                 {
                     int code = response["code"]?.Value<int>() ?? -1;
-                    string message = response["message"]?.Value<string>() ?? response["msg"]?.Value<string>() ?? "未知错误";
+                    string message = response["message"]?.Value<string>() ?? response["msg"]?.Value<string>() ?? L.T("Unknown error");
                     System.Diagnostics.Debug.WriteLine($"[API] 获取用户听歌排行失败: code={code}, message={message}");
                     return new List<(SongInfo, int)>();
                 }
@@ -2155,11 +2155,11 @@ namespace YTPlayer.Core
                     var song = new SongInfo
                     {
                         Id = songData["id"]?.Value<string>() ?? songData["id"]?.Value<long>().ToString(),
-                        Name = songData["name"]?.Value<string>() ?? "未知歌曲",
+                        Name = songData["name"]?.Value<string>() ?? L.T("Unknown song"),
                         Artist = string.Join("/",
                             (songData["ar"] ?? songData["artists"])?.Select(a => a["name"]?.Value<string>()).Where(n => !string.IsNullOrWhiteSpace(n))
-                            ?? new[] { "未知艺术家" }),
-                        Album = (songData["al"] ?? songData["album"])?["name"]?.Value<string>() ?? "未知专辑",
+                            ?? new[] { L.T("Unknown artist", "metadata") }),
+                        Album = (songData["al"] ?? songData["album"])?["name"]?.Value<string>() ?? L.T("Unknown album"),
                         AlbumId = (songData["al"] ?? songData["album"])?["id"]?.Value<string>()
                             ?? (songData["al"] ?? songData["album"])?["id"]?.Value<long>().ToString(),
                         Duration = SanitizeDurationSeconds(songData["dt"]?.Value<long>() ?? songData["duration"]?.Value<long>()),
@@ -2365,8 +2365,8 @@ namespace YTPlayer.Core
                     var playlist = new PlaylistInfo
                     {
                         Id = playlistData["id"]?.Value<string>() ?? playlistData["id"]?.Value<long>().ToString(),
-                        Name = playlistData["name"]?.Value<string>() ?? "未知歌单",
-                        Creator = playlistData["creator"]?["nickname"]?.Value<string>() ?? "未知",
+                        Name = playlistData["name"]?.Value<string>() ?? L.T("Unknown playlist"),
+                        Creator = playlistData["creator"]?["nickname"]?.Value<string>() ?? L.T("Unknown"),
                         CreatorId = playlistData["creator"]?["userId"]?.Value<long>() ?? 0,
                         TrackCount = playlistData["trackCount"]?.Value<int>() ?? 0,
                         CoverUrl = playlistData["coverImgUrl"]?.Value<string>() ?? "",
@@ -2428,7 +2428,7 @@ namespace YTPlayer.Core
                     var album = new AlbumInfo
                     {
                         Id = albumData["id"]?.Value<string>() ?? albumData["id"]?.Value<long>().ToString(),
-                        Name = albumData["name"]?.Value<string>() ?? "未知专辑",
+                        Name = albumData["name"]?.Value<string>() ?? L.T("Unknown album"),
                         Artist = ResolveAlbumArtistName(albumData),
                         PicUrl = albumData["picUrl"]?.Value<string>() ?? "",
                         PublishTime = FormatAlbumPublishDate(albumData["publishTime"]),
@@ -2828,7 +2828,7 @@ namespace YTPlayer.Core
                     var albumInfo = new AlbumInfo
                     {
                         Id = album["id"]?.Value<string>() ?? album["id"]?.Value<long>().ToString(),
-                        Name = album["name"]?.Value<string>() ?? "未知专辑",
+                        Name = album["name"]?.Value<string>() ?? L.T("Unknown album"),
                         Artist = ResolveAlbumArtistName(album),
                         PicUrl = album["picUrl"]?.Value<string>() ?? "",
                         PublishTime = FormatAlbumPublishDate(album["publishTime"]),

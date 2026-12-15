@@ -1,5 +1,5 @@
 using System;
-using System.Drawing;
+using System.Drawing;
 using System.Windows.Forms;
 using YTPlayer.Utils;
 
@@ -32,12 +32,12 @@ namespace YTPlayer.Forms
             ShowIcon = false;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
-            Text = "新建歌单";
+            Text = L.T("New playlist");
 
             _promptLabel = new Label
             {
                 AutoSize = true,
-                Text = "请输入新歌单的名称：",
+                Text = L.T("Enter a name for the new playlist:"),
                 Location = new Point(15, 20)
             };
 
@@ -51,7 +51,7 @@ namespace YTPlayer.Forms
 
             _confirmButton = new Button
             {
-                Text = "确认",
+                Text = L.T("Confirm"),
                 TabIndex = 0,
                 DialogResult = DialogResult.OK,
                 Location = new Point(236, 96),
@@ -61,7 +61,7 @@ namespace YTPlayer.Forms
 
             _cancelButton = new Button
             {
-                Text = "取消",
+                Text = L.T("Cancel"),
                 TabIndex = 1,
                 DialogResult = DialogResult.Cancel,
                 Location = new Point(322, 96),

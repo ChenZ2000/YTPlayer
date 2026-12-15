@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Linq;
+using System.Linq;
 using System.Windows.Forms;
 using YTPlayer.Utils;
 using YTPlayer.Models;
@@ -26,7 +26,7 @@ namespace YTPlayer.Forms
             _devices = devices.Where(d => d != null).ToList();
             if (_devices.Count == 0)
             {
-                throw new ArgumentException("设备列表不能为空", nameof(devices));
+                throw new ArgumentException(L.T("The device list cannot be empty."), nameof(devices));
             }
 
             _activeDeviceId = string.IsNullOrWhiteSpace(activeDeviceId)
@@ -43,7 +43,7 @@ namespace YTPlayer.Forms
         private void InitializeComponent()
         {
             SuspendLayout();
-            Text = "输出设备";
+            Text = L.T("Output device");
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -57,7 +57,7 @@ namespace YTPlayer.Forms
 
             var instructionLabel = new Label
             {
-                Text = "选择要使用的声音输出设备：",
+                Text = L.T("Select an audio output device:"),
                 AutoSize = true,
                 Location = new Point(15, 15)
             };
@@ -74,7 +74,7 @@ namespace YTPlayer.Forms
 
             _confirmButton = new Button
             {
-                Text = "确认(&O)",
+                Text = L.T("&OK"),
                 TabIndex = 0,
                 DialogResult = DialogResult.OK,
                 Location = new Point(230, 95),
@@ -84,7 +84,7 @@ namespace YTPlayer.Forms
 
             _cancelButton = new Button
             {
-                Text = "取消(&C)",
+                Text = L.T("&Cancel"),
                 TabIndex = 1,
                 DialogResult = DialogResult.Cancel,
                 Location = new Point(320, 95),

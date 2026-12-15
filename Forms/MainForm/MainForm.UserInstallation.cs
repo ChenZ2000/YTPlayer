@@ -8,8 +8,8 @@ namespace YTPlayer
 {
     public partial class MainForm
     {
-        private const string InstallToCurrentUserMenuText = "安装到当前 Windows 用户";
-        private const string PackagePortableMenuText = "打包为便携版";
+        private static string InstallToCurrentUserMenuText => L.T("Install for the current Windows user");
+        private static string PackagePortableMenuText => L.T("Switch to portable mode");
 
         private ToolStripMenuItem? _userInstallationMenuItem;
         private bool _storageMigrationInProgress;
@@ -88,8 +88,8 @@ namespace YTPlayer
 
             bool installToCurrentUser = !ApplicationStorage.IsCurrentUserInstalled;
             string prompt = installToCurrentUser
-                ? @"本操作会将账户和应用配置迁移到 %userprofile%\Documents\YTPlayer 下，是否继续？"
-                : "本操作会将账户和应用配置迁移回应用启动器所在目录，是否继续？";
+                ? L.T("This moves your account and settings to %userprofile%\\Documents\\YTPlayer. Continue?")
+                : L.T("This moves your account and settings back to the launcher folder. Continue?");
             string title = installToCurrentUser ? InstallToCurrentUserMenuText : PackagePortableMenuText;
 
             DialogResult confirm = MessageBox.ShowContinueCancel(
@@ -114,11 +114,11 @@ namespace YTPlayer
         private async Task RunStorageMigrationAsync(ApplicationStorageMode targetMode)
         {
             bool installing = targetMode == ApplicationStorageMode.CurrentUser;
-            string inProgressText = installing ? "正在安装..." : "正在打包便携版...";
-            string successText = installing ? "安装完成" : "打包便携版完成";
-            string failureTitle = installing ? "安装失败" : "打包便携版失败";
+            string inProgressText = installing ? L.T("Installing…") : L.T("Preparing portable version…");
+            string successText = installing ? L.T("Installation complete") : L.T("Portable version ready");
+            string failureTitle = installing ? L.T("Installation failed") : L.T("Could not prepare the portable version");
             StorageMigrationActivitySnapshot? snapshot = null;
-            string currentStep = "准备执行";
+            string currentStep = L.T("Preparing");
 
             _storageMigrationInProgress = true;
             UpdateUserInstallationMenuEntry();
@@ -126,12 +126,12 @@ namespace YTPlayer
 
             try
             {
-                currentStep = "暂停应用活动";
+                currentStep = L.T("Pausing app activity");
                 snapshot = PauseActivityForStorageMigration();
-                currentStep = "刷新当前配置文件";
+                currentStep = L.T("Refreshing current settings");
                 FlushStorageFilesBeforeMigration();
 
-                currentStep = "执行迁移";
+                currentStep = L.T("Moving data");
                 await Task.Run(() =>
                 {
                     ApplicationStorageMigrator.MigrateTo(
@@ -171,7 +171,7 @@ namespace YTPlayer
                 AnnounceStatusBarMessage(failureTitle);
                 MessageBox.Show(
                     this,
-                    failureTitle + "。\r\n失败步骤：" + currentStep + "\r\n错误信息：" + ex.Message,
+                    L.F($"{failureTitle}.\r\nFailed step: {currentStep}\r\nError: {ex.Message}"),
                     failureTitle,
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
@@ -218,7 +218,7 @@ namespace YTPlayer
             catch (Exception ex)
             {
                 Debug.WriteLine("[StorageMigration] 刷新配置文件失败: " + ex.Message);
-                throw new InvalidOperationException("刷新当前配置文件失败: " + ex.Message, ex);
+                throw new InvalidOperationException(L.F($"Could not refresh the current settings. {ex.Message}"), ex);
             }
         }
 
@@ -287,14 +287,14 @@ namespace YTPlayer
             ApplicationStorageMigrationException ex)
         {
             string detail = ex.InnerException?.Message ?? ex.Message;
-            string message = failureTitle + "。\r\n失败步骤：" + ex.StepName + "\r\n错误信息：" + detail;
+            string message = L.F($"{failureTitle}.\r\nFailed step: {ex.StepName}\r\nError: {detail}");
             if (string.IsNullOrWhiteSpace(ex.RollbackError))
             {
-                message += "\r\n已恢复原状。";
+                message += L.T("\r\nOriginal settings restored.");
             }
             else
             {
-                message += "\r\n回滚失败：" + ex.RollbackError;
+                message += L.F($"\r\nCould not restore original settings. {ex.RollbackError}");
             }
 
             return message;

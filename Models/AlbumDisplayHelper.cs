@@ -13,7 +13,7 @@ namespace YTPlayer.Models
                 return string.Empty;
             }
 
-            string trackLabel = album.TrackCount > 0 ? $"{album.TrackCount} 首" : string.Empty;
+            string trackLabel = album.TrackCount > 0 ? L.F($"Songs: {album.TrackCount}") : string.Empty;
             string yearLabel = GetReleaseYearLabel(album);
 
             if (!string.IsNullOrEmpty(trackLabel) && !string.IsNullOrEmpty(yearLabel))

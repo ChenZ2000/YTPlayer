@@ -1,8 +1,18 @@
 using System;
 using System.Collections.Generic;
+using Newtonsoft.Json;
+using YTPlayer.Models.Download;
 
 namespace YTPlayer.Models
 {
+    [JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+    public enum LyricOutputMode
+    {
+        InApp,
+        Desktop,
+        Off
+    }
+
     /// <summary>
     /// 配置模型（参考 Python 版本 Netease-music.py:2505-2525）
     /// 支持便携式存储，所有配置保存在程序目录的 config.json
@@ -57,9 +67,14 @@ namespace YTPlayer.Models
         /// </summary>
         public string DownloadDirectory { get; set; } = string.Empty;
 
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        public List<DownloadNamePart> DownloadNameParts { get; set; } = DownloadNamePart.Defaults();
+
         #endregion
 
         #region UI 和交互设置
+
+        public string UiLanguage { get; set; } = L.DefaultLanguage;
 
         /// <summary>
         /// 光标跟随播放
@@ -142,10 +157,12 @@ namespace YTPlayer.Models
         /// </summary>
         public int LyricsFontSize { get; set; } = 12;
 
-        /// <summary>
-        /// 歌词朗读开关状态（默认关闭）
-        /// </summary>
-        public bool LyricsReadingEnabled { get; set; } = false;
+        /// <summary>One persisted output mode controls both the visible lyric surface and speech.</summary>
+        public LyricOutputMode LyricOutputMode { get; set; } = LyricOutputMode.InApp;
+        public bool DesktopLyricsTopMost { get; set; } = true;
+        public int? DesktopLyricsBoundsX { get; set; }
+        public int? DesktopLyricsBoundsY { get; set; }
+        public int? DesktopLyricsBoundsWidth { get; set; }
 
         /// <summary>
         /// 是否隐藏列表序号（默认显示）

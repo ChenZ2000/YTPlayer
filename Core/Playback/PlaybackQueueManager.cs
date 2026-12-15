@@ -316,7 +316,7 @@ namespace YTPlayer.Core.Playback
                 {
                     var placeholder = new SongInfo
                     {
-                        Name = "正在加载 ...",
+                        Name = L.T("Loading…", "list placeholder"),
                         ViewSource = expectedQueueSource
                     };
                     _queue.Add(placeholder);

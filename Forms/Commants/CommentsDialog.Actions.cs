@@ -111,8 +111,8 @@ namespace YTPlayer.Forms
                     if (!TryShowRiskDialog(result))
                     {
                         MessageBox.Show(this,
-                            string.IsNullOrWhiteSpace(result.Message) ? "删除评论失败，请稍后重试。" : result.Message,
-                            "提示",
+                            string.IsNullOrWhiteSpace(result.Message) ? L.T("Could not delete the comment. Try again later.") : result.Message,
+                            L.T("Information"),
                             MessageBoxButtons.OK,
                             MessageBoxIcon.Warning);
                     }
@@ -124,14 +124,14 @@ namespace YTPlayer.Forms
             catch (OperationCanceledException) { }
             catch (Exception ex)
             {
-                if (!IsDisposed) MessageBox.Show(this, "删除评论失败：" + ex.Message, "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (!IsDisposed) MessageBox.Show(this, L.F($"Could not delete the comment. {ex.Message}"), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             finally { _pendingCommentDeletes.Remove(tag.Comment.CommentId); }
         }
 
         private bool ConfirmDeleteComment()
         {
-            return MessageBox.Show(this, "确定要删除这条评论吗？", "删除评论", MessageBoxButtons.YesNo,
+            return MessageBox.Show(this, L.T("Delete this comment?"), L.T("Delete comment"), MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
         }
 
@@ -147,13 +147,13 @@ namespace YTPlayer.Forms
                 return false;
             }
 
-            string title = string.IsNullOrWhiteSpace(result.RiskTitle) ? "风险提示" : result.RiskTitle;
+            string title = string.IsNullOrWhiteSpace(result.RiskTitle) ? L.T("Risk warning") : result.RiskTitle;
             string message = string.IsNullOrWhiteSpace(result.RiskSubtitle)
-                ? (string.IsNullOrWhiteSpace(result.Message) ? "抱歉，系统检测异常，暂时无法进行此操作。" : result.Message)
+                ? (string.IsNullOrWhiteSpace(result.Message) ? L.T("The service detected an issue. This action is temporarily unavailable.") : result.Message)
                 : result.RiskSubtitle;
             if (result.Code > 0)
             {
-                message = $"{message}\r\n错误码: {result.Code}";
+                message = L.F($"{message}\r\nError code: {result.Code}");
             }
             string? url = string.IsNullOrWhiteSpace(result.RiskUrl) ? null : result.RiskUrl;
 
@@ -161,7 +161,7 @@ namespace YTPlayer.Forms
             {
                 MessageBox.Show(this, message, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
-            else if (MessageBox.ShowActionCancel(this, message, title, "查看详情", "关闭", MessageBoxIcon.Warning) == DialogResult.OK)
+            else if (MessageBox.ShowActionCancel(this, message, title, L.T("View details"), L.T("Close"), MessageBoxIcon.Warning) == DialogResult.OK)
             {
                 try
                 {
@@ -178,7 +178,7 @@ namespace YTPlayer.Forms
         {
             if (!_isLoggedIn)
             {
-                MessageBox.Show(this, "请先登录后再发送评论。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, L.T("Sign in to post a comment."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -218,8 +218,8 @@ namespace YTPlayer.Forms
                     if (!TryShowRiskDialog(result))
                     {
                         MessageBox.Show(this,
-                            string.IsNullOrWhiteSpace(result.Message) ? "发送评论失败。" : result.Message,
-                            "提示",
+                            string.IsNullOrWhiteSpace(result.Message) ? L.T("Could not post the comment.") : result.Message,
+                            L.T("Information"),
                             MessageBoxButtons.OK,
                             MessageBoxIcon.Warning);
                     }
@@ -284,15 +284,15 @@ namespace YTPlayer.Forms
             }
 
             UpdateAllNodeTexts();
-            RaiseAccessibilityAnnouncement(_hideSequenceNumbers ? "已隐藏序号" : "已显示序号");
+            RaiseAccessibilityAnnouncement(_hideSequenceNumbers ? L.T("Row numbers hidden") : L.T("Row numbers shown"));
         }
 
         private string? ShowReplyDialog(string? userName)
         {
-            string name = string.IsNullOrWhiteSpace(userName) ? "用户" : userName!;
+            string name = string.IsNullOrWhiteSpace(userName) ? L.T("User") : userName!;
             using var dialog = new Form
             {
-                Text = "回复评论",
+                Text = L.T("Reply to comment"),
                 StartPosition = FormStartPosition.CenterParent,
                 FormBorderStyle = FormBorderStyle.FixedDialog,
                 MinimizeBox = false,
@@ -305,7 +305,7 @@ namespace YTPlayer.Forms
             var hintLabel = new Label
             {
                 AutoSize = true,
-                Text = $"回复 {name}",
+                Text = L.F($"Reply to {name}"),
                 Location = new Point(16, 14)
             };
 
@@ -316,13 +316,13 @@ namespace YTPlayer.Forms
                 ScrollBars = ScrollBars.Vertical,
                 Size = new Size(328, 90),
                 Location = new Point(16, 40),
-                AccessibleName = $"回复 {name}",
-                AccessibleDescription = "输入评论内容，Enter 换行，Shift+Enter 发送。"
+                AccessibleName = L.F($"Reply to {name}"),
+                AccessibleDescription = L.T("Type a comment. Press Enter for a new line or Shift+Enter to send.")
             };
 
             var sendButton = new Button
             {
-                Text = "发送",
+                Text = L.T("Send"),
                 DialogResult = DialogResult.OK,
                 Size = new Size(88, 30),
                 Location = new Point(168, 148)
@@ -330,7 +330,7 @@ namespace YTPlayer.Forms
 
             var cancelButton = new Button
             {
-                Text = "取消",
+                Text = L.T("Cancel"),
                 DialogResult = DialogResult.Cancel,
                 Size = new Size(88, 30),
                 Location = new Point(256, 148)
@@ -340,7 +340,7 @@ namespace YTPlayer.Forms
             {
                 if (string.IsNullOrWhiteSpace(inputBox.Text))
                 {
-                    MessageBox.Show(dialog, "请输入回复内容。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(dialog, L.T("Enter a reply."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                     dialog.DialogResult = DialogResult.None;
                 }
             };
@@ -352,7 +352,7 @@ namespace YTPlayer.Forms
                     e.SuppressKeyPress = true;
                     if (string.IsNullOrWhiteSpace(inputBox.Text))
                     {
-                        MessageBox.Show(dialog, "请输入回复内容。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        MessageBox.Show(dialog, L.T("Enter a reply."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                         return;
                     }
 
@@ -375,7 +375,7 @@ namespace YTPlayer.Forms
         {
             if (!_isLoggedIn)
             {
-                MessageBox.Show(this, "请先登录后再发送评论。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, L.T("Sign in to post a comment."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -400,8 +400,8 @@ namespace YTPlayer.Forms
                 string fallbackContent = content;
                 if (!fallbackContent.TrimStart().StartsWith("回复", StringComparison.Ordinal))
                 {
-                    string name = string.IsNullOrWhiteSpace(tag.Comment.UserName) ? "用户" : tag.Comment.UserName;
-                    fallbackContent = $"回复 {name}：{content}";
+                    string name = string.IsNullOrWhiteSpace(tag.Comment.UserName) ? L.T("User") : tag.Comment.UserName;
+                    fallbackContent = L.F($"Reply to {name}: {content}");
                 }
 
                 result = await _apiClient.ReplyCommentAsync(
@@ -417,8 +417,8 @@ namespace YTPlayer.Forms
                 if (!TryShowRiskDialog(result))
                 {
                     MessageBox.Show(this,
-                        string.IsNullOrWhiteSpace(result.Message) ? "发送评论失败。" : result.Message,
-                        "提示",
+                        string.IsNullOrWhiteSpace(result.Message) ? L.T("Could not post the comment.") : result.Message,
+                        L.T("Information"),
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
                 }
@@ -540,8 +540,8 @@ namespace YTPlayer.Forms
             }
             else
             {
-                string name = string.IsNullOrWhiteSpace(_replyTarget.UserName) ? "用户" : _replyTarget.UserName;
-                _replyHintLabel.Text = $"正在回复 @{name}";
+                string name = string.IsNullOrWhiteSpace(_replyTarget.UserName) ? L.T("User") : _replyTarget.UserName;
+                _replyHintLabel.Text = L.F($"Replying to @{name}");
                 _replyHintLabel.Visible = true;
             }
         }

@@ -14,7 +14,7 @@ namespace YTPlayer.Core
         private Task<JObject> SendListenTogetherAsync(string path, JObject payload, CancellationToken token)
         {
             if (string.IsNullOrWhiteSpace(_musicU))
-                throw new ListenTogetherApiException(301, "请先登录网易云音乐");
+                throw new ListenTogetherApiException(301, L.T("Sign in to NetEase Cloud Music first"));
 
             // The live desktop-session probe requires the complete session cookie map.
             // Do not replace it with only MUSIC_U / csrf, or percent-encode saved cookies twice.

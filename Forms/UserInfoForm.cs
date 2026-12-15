@@ -1,7 +1,7 @@
 using System;
 using System.Drawing;
 using System.Collections.Generic;
-using System.Threading.Tasks;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using YTPlayer.Utils;
 using MessageBox = YTPlayer.MessageBox;
@@ -34,7 +34,7 @@ namespace YTPlayer.Forms
             this.MaximizeBox = false;
             this.MinimizeBox = false;
             this.ShowIcon = false;
-            this.Text = "用户信息";
+            this.Text = L.T("Account information");
             this.KeyPreview = true;
             this.KeyDown += UserInfoForm_KeyDown;
 
@@ -80,7 +80,7 @@ namespace YTPlayer.Forms
                 }
                 else
                 {
-                    MessageBox.Show("无法获取用户信息，请稍后重试。", "提示",
+                    MessageBox.Show(L.T("Could not load account details. Try again later."), L.T("Information"),
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                     this.Close();
                 }
@@ -89,7 +89,7 @@ namespace YTPlayer.Forms
             {
                 if (IsDisposed || Disposing) return;
                 System.Diagnostics.Debug.WriteLine($"[UserInfoForm] 异常: {ex.Message}");
-                MessageBox.Show($"加载用户信息失败: {ex.Message}", "错误",
+                MessageBox.Show(L.F($"Could not load account details. {ex.Message}"), L.T("Error"),
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 this.Close();
             }
@@ -97,34 +97,34 @@ namespace YTPlayer.Forms
 
         internal static SemanticDocument BuildUserDocument(UserAccountInfo info)
         {
-            var basic = new List<string> { $"昵称：{info.Nickname ?? "未知用户"}", $"用户 ID：{info.UserId}" };
+            var basic = new List<string> { L.F($"Nickname: {info.Nickname ?? L.T("Unknown user")}"), L.F($"User ID: {info.UserId}") };
             if (!string.IsNullOrEmpty(info.ArtistName))
             {
-                basic.Add($"艺人名：{info.ArtistName}");
-                if (info.ArtistId.HasValue) basic.Add($"艺人 ID：{info.ArtistId.Value}");
+                basic.Add(L.F($"Artist name: {info.ArtistName}"));
+                if (info.ArtistId.HasValue) basic.Add(L.F($"Artist ID: {info.ArtistId.Value}"));
             }
-            basic.Add($"性别：{info.GenderName}");
-            var identity = new List<string> { $"用户类型：{info.UserTypeName}" };
-            if (!string.IsNullOrEmpty(info.AuthTypeDesc)) identity.Add($"认证信息：{info.AuthTypeDesc}");
-            identity.Add($"会员状态：{info.VipTypeName}");
-            identity.Add($"等级：Lv.{info.Level}");
-            var statistics = new List<string> { $"关注：{info.Follows}", $"粉丝：{info.Followers}",
-                $"动态：{info.EventCount}", $"听歌数：{info.ListenSongs}" };
-            if (info.PlaylistCount > 0) statistics.Add($"歌单数：{info.PlaylistCount}");
-            if (info.PlaylistBeSubscribedCount > 0) statistics.Add($"歌单被收藏：{info.PlaylistBeSubscribedCount}");
-            if (info.DjProgramCount > 0) statistics.Add($"DJ 节目：{info.DjProgramCount}");
+            basic.Add(L.F($"Gender: {info.GenderName}"));
+            var identity = new List<string> { L.F($"Account type: {info.UserTypeName}") };
+            if (!string.IsNullOrEmpty(info.AuthTypeDesc)) identity.Add(L.F($"Verification: {info.AuthTypeDesc}"));
+            identity.Add(L.F($"Membership: {info.VipTypeName}"));
+            identity.Add(L.F($"Level: {info.Level}"));
+            var statistics = new List<string> { L.F($"Following: {info.Follows}"), L.F($"Followers: {info.Followers}"),
+                L.F($"Posts: {info.EventCount}"), L.F($"Songs played: {info.ListenSongs}") };
+            if (info.PlaylistCount > 0) statistics.Add(L.F($"Playlists: {info.PlaylistCount}"));
+            if (info.PlaylistBeSubscribedCount > 0) statistics.Add(L.F($"Playlist saves: {info.PlaylistBeSubscribedCount}"));
+            if (info.DjProgramCount > 0) statistics.Add(L.F($"DJ episodes: {info.DjProgramCount}"));
             var dates = new List<string>
             {
-                info.Birthday.HasValue && info.Birthday.Value.Year > 1900 ? $"生日：{info.Birthday.Value:yyyy-MM-dd}" : "生日：未设置",
-                info.CreateTime.HasValue ? $"注册时间：{info.CreateTime.Value:yyyy-MM-dd HH:mm:ss}" : "注册时间：未知"
+                info.Birthday.HasValue && info.Birthday.Value.Year > 1900 ? L.F($"Birthday: {info.Birthday.Value:yyyy-MM-dd}") : L.T("Birthday: Not set"),
+                info.CreateTime.HasValue ? L.F($"Joined: {info.CreateTime.Value:yyyy-MM-dd HH:mm:ss}") : L.T("Joined: Unknown")
             };
-            if (info.CreateDays > 0) dates.Add($"注册天数：{info.CreateDays} 天");
-            return new SemanticDocumentBuilder("用户信息")
-                .Heading("基本资料").List(basic)
-                .Heading("身份与会员").List(identity)
-                .Heading("个性签名").Paragraph(string.IsNullOrWhiteSpace(info.Signature) ? "这个人很懒，什么都没留下..." : info.Signature)
-                .Heading("统计信息").List(statistics)
-                .Heading("时间信息").List(dates).Build();
+            if (info.CreateDays > 0) dates.Add(L.F($"Days since joining: {info.CreateDays}"));
+            return new SemanticDocumentBuilder(L.T("Account information"))
+                .Heading(L.T("Profile")).List(basic)
+                .Heading(L.T("Identity and membership")).List(identity)
+                .Heading(L.T("Bio")).Paragraph(string.IsNullOrWhiteSpace(info.Signature) ? L.T("No bio yet.") : info.Signature)
+                .Heading(L.T("Statistics")).List(statistics)
+                .Heading(L.T("Dates")).List(dates).Build();
         }
 
         /// <summary>
@@ -133,8 +133,8 @@ namespace YTPlayer.Forms
         private async void logoutButton_Click(object sender, EventArgs e)
         {
             var result = ShowConfirmDialog(
-                "确定要退出登录吗？\n\n退出后将清除所有账号信息和Cookie。",
-                "确认退出");
+                L.T("Sign out?\n\nAll account information and cookies will be cleared."),
+                L.T("Confirm sign-out"));
 
             if (result != DialogResult.Yes)
             {
@@ -148,7 +148,7 @@ namespace YTPlayer.Forms
                     await _apiClient.LogoutAsync().ConfigureAwait(true);
                 }
 
-                ShowInfoDialog("已成功退出登录。", "提示");
+                ShowInfoDialog(L.T("Signed out."), L.T("Information"));
 
                 // 调用回调函数通知 MainForm 刷新本地状态
                 _onLogout?.Invoke();
@@ -158,7 +158,7 @@ namespace YTPlayer.Forms
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[UserInfoForm] 退出登录异常: {ex.Message}");
-                MessageBox.Show($"退出登录失败: {ex.Message}", "错误",
+                MessageBox.Show(L.F($"Could not sign out. {ex.Message}"), L.T("Error"),
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }

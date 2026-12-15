@@ -18,32 +18,32 @@ namespace YTPlayer
 {
 public partial class MainForm
 {
-	private static readonly Dictionary<string, string> HomeCategoryUnits = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+	private static readonly Dictionary<string, Func<string>> HomeCategoryUnits = new Dictionary<string, Func<string>>(StringComparer.OrdinalIgnoreCase)
 	{
-		{ "user_liked_songs", "首" },
-		{ "user_playlists", "个" },
-		{ "user_albums", "张" },
-		{ "artist_favorites", "位" },
-		{ "user_podcasts", "个" },
-		{ "user_cloud", "首" },
-		{ "highquality_playlists", "个" },
-		{ "new_songs", "类" },
-		{ "playlist_category", "类" },
-		{ "podcast_categories", "类" },
-		{ "artist_categories", "类" },
-		{ "new_album_categories", "类" },
-		{ "new_albums", "张" },
-		{ "toplist", "个" },
-		{ PersonalFmCategoryId, "首" }
+		{ "user_liked_songs", () => L.T("songs") },
+		{ "user_playlists", () => L.T("items") },
+		{ "user_albums", () => L.T("albums") },
+		{ "artist_favorites", () => L.T("artists") },
+		{ "user_podcasts", () => L.T("items") },
+		{ "user_cloud", () => L.T("songs") },
+		{ "highquality_playlists", () => L.T("items") },
+		{ "new_songs", () => L.T("categories") },
+		{ "playlist_category", () => L.T("categories") },
+		{ "podcast_categories", () => L.T("categories") },
+		{ "artist_categories", () => L.T("categories") },
+		{ "new_album_categories", () => L.T("categories") },
+		{ "new_albums", () => L.T("albums") },
+		{ "toplist", () => L.T("items") },
+		{ PersonalFmCategoryId, () => L.T("songs") }
 	};
 
-	private static readonly Dictionary<string, (int AreaType, string AreaName)> NewSongsAreaMap = new Dictionary<string, (int, string)>(StringComparer.OrdinalIgnoreCase)
+	private static readonly Dictionary<string, (int AreaType, Func<string> AreaName)> NewSongsAreaMap = new Dictionary<string, (int, Func<string>)>(StringComparer.OrdinalIgnoreCase)
 	{
-		{ "new_songs_all", (0, "全部") },
-		{ "new_songs_chinese", (7, "华语") },
-		{ "new_songs_western", (96, "欧美") },
-		{ "new_songs_japan", (8, "日本") },
-		{ "new_songs_korea", (16, "韩国") }
+		{ "new_songs_all", (0, () => L.T("All")) },
+		{ "new_songs_chinese", (7, () => L.T("Chinese", "music category")) },
+		{ "new_songs_western", (96, () => L.T("Western")) },
+		{ "new_songs_japan", (8, () => L.T("Japanese", "music category")) },
+		{ "new_songs_korea", (16, () => L.T("Korean", "music category")) }
 	};
 
 	private static string? ResolveHomeCategoryUnit(string? categoryId)
@@ -52,7 +52,7 @@ public partial class MainForm
 		{
 			return null;
 		}
-		return HomeCategoryUnits.TryGetValue(categoryId, out string unit) ? unit : null;
+		return HomeCategoryUnits.TryGetValue(categoryId, out var unit) ? unit() : null;
 	}
 
 	private void ApplyHomeCategoryCount(ListItemInfo info, int? count)
@@ -94,32 +94,32 @@ public partial class MainForm
 			int? likedCount = _userLikedPlaylist?.TrackCount;
 			string recentDescription = BuildRecentListenedDescription();
 			string dailyDescription = (_homeCachedDailyRecommendSongCount.GetValueOrDefault() > 0 || _homeCachedDailyRecommendPlaylistCount.GetValueOrDefault() > 0)
-				? $"歌曲 {_homeCachedDailyRecommendSongCount.GetValueOrDefault()} 首 / 歌单 {_homeCachedDailyRecommendPlaylistCount.GetValueOrDefault()} 个"
+				? L.F($"Songs: {_homeCachedDailyRecommendSongCount.GetValueOrDefault()} / Playlists: {_homeCachedDailyRecommendPlaylistCount.GetValueOrDefault()}")
 				: null;
 			string personalizedDescription = (_homeCachedPersonalizedPlaylistCount.GetValueOrDefault() > 0 || _homeCachedPersonalizedSongCount.GetValueOrDefault() > 0)
-				? $"歌单 {_homeCachedPersonalizedPlaylistCount.GetValueOrDefault()} 个 / 歌曲 {_homeCachedPersonalizedSongCount.GetValueOrDefault()} 首"
+				? L.F($"Playlists: {_homeCachedPersonalizedPlaylistCount.GetValueOrDefault()} / Songs: {_homeCachedPersonalizedSongCount.GetValueOrDefault()}")
 				: null;
-			string cloudDescription = ((_cloudMaxSize > 0 || _cloudTotalCount > 0) ? ("已用 " + FormatSize(_cloudUsedSize) + " / " + FormatSize(_cloudMaxSize)) : null);
-			list.Add(BuildHomeCategoryItem("user_liked_songs", "喜欢的音乐", likedCount));
-			list.Add(BuildHomeCategoryItem("recent_listened", "最近听过", null, string.IsNullOrWhiteSpace(recentDescription) ? null : recentDescription));
-			list.Add(BuildHomeCategoryItem("user_playlists", "创建和收藏的歌单", _homeCachedUserPlaylistCount));
-			list.Add(BuildHomeCategoryItem("user_albums", "收藏的专辑", _homeCachedUserAlbumCount));
-			list.Add(BuildHomeCategoryItem("artist_favorites", "收藏的歌手", _homeCachedArtistFavoritesCount));
-			list.Add(BuildHomeCategoryItem("user_podcasts", "收藏的播客", _homeCachedPodcastFavoritesCount));
-			list.Add(BuildHomeCategoryItem(PersonalFmCategoryId, PersonalFmAccessibleName, null, "专属于你的连续推荐电台"));
-			list.Add(BuildHomeCategoryItem("user_cloud", "云盘", _cloudTotalCount > 0 ? _cloudTotalCount : (int?)null, cloudDescription));
-			list.Add(BuildHomeCategoryItem("daily_recommend", "每日推荐", null, dailyDescription));
-			list.Add(BuildHomeCategoryItem("personalized", "为您推荐", null, personalizedDescription));
+			string cloudDescription = ((_cloudMaxSize > 0 || _cloudTotalCount > 0) ? (L.F($"Used {FormatSize(_cloudUsedSize)} of {FormatSize(_cloudMaxSize)}")) : null);
+			list.Add(BuildHomeCategoryItem("user_liked_songs", L.T("Liked songs"), likedCount));
+			list.Add(BuildHomeCategoryItem("recent_listened", L.T("Listening history"), null, string.IsNullOrWhiteSpace(recentDescription) ? null : recentDescription));
+			list.Add(BuildHomeCategoryItem("user_playlists", L.T("Created and saved playlists"), _homeCachedUserPlaylistCount));
+			list.Add(BuildHomeCategoryItem("user_albums", L.T("Saved albums"), _homeCachedUserAlbumCount));
+			list.Add(BuildHomeCategoryItem("artist_favorites", L.T("Artists you follow"), _homeCachedArtistFavoritesCount));
+			list.Add(BuildHomeCategoryItem("user_podcasts", L.T("Saved podcasts"), _homeCachedPodcastFavoritesCount));
+			list.Add(BuildHomeCategoryItem(PersonalFmCategoryId, PersonalFmAccessibleName, null, L.T("A continuous stream of songs picked for you")));
+			list.Add(BuildHomeCategoryItem("user_cloud", L.T("Cloud drive"), _cloudTotalCount > 0 ? _cloudTotalCount : (int?)null, cloudDescription));
+			list.Add(BuildHomeCategoryItem("daily_recommend", L.T("Daily recommendations"), null, dailyDescription));
+			list.Add(BuildHomeCategoryItem("personalized", L.T("For you"), null, personalizedDescription));
 		}
-		list.Add(BuildHomeCategoryItem("highquality_playlists", "精品歌单", _homeCachedHighQualityCount));
-		list.Add(BuildHomeCategoryItem("new_songs", "新歌速递", 5));
-		list.Add(BuildHomeCategoryItem("new_albums", "新碟上架", _homeCachedNewAlbumCount));
-		list.Add(BuildHomeCategoryItem("new_album_categories", "新碟分类", albumCategoryTypeCount));
-		list.Add(BuildHomeCategoryItem("playlist_category", "歌单分类", value));
-		list.Add(BuildHomeCategoryItem("podcast_categories", "播客分类", _homeCachedPodcastCategoryCount));
-		list.Add(BuildHomeCategoryItem("artist_categories", "歌手分类", count));
-		list.Add(BuildHomeCategoryItem("toplist", "官方排行榜", _homeCachedToplistCount));
-		string statusText = (flag ? "主页骨架已加载，正在同步数据..." : "欢迎使用，登录后解锁更多入口");
+		list.Add(BuildHomeCategoryItem("highquality_playlists", L.T("Featured playlists"), _homeCachedHighQualityCount));
+		list.Add(BuildHomeCategoryItem("new_songs", L.T("New songs"), 5));
+		list.Add(BuildHomeCategoryItem("new_albums", L.T("New albums"), _homeCachedNewAlbumCount));
+		list.Add(BuildHomeCategoryItem("new_album_categories", L.T("New album categories"), albumCategoryTypeCount));
+		list.Add(BuildHomeCategoryItem("playlist_category", L.T("Playlist categories"), value));
+		list.Add(BuildHomeCategoryItem("podcast_categories", L.T("Podcast categories"), _homeCachedPodcastCategoryCount));
+		list.Add(BuildHomeCategoryItem("artist_categories", L.T("Artist categories"), count));
+		list.Add(BuildHomeCategoryItem("toplist", L.T("Official charts"), _homeCachedToplistCount));
+		string statusText = (flag ? L.T("Home page loaded. Syncing details…") : L.T("Welcome. Sign in for more options."));
 		return new HomePageViewData(list, statusText);
 	}
 
@@ -137,7 +137,7 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (!TryHandleOperationCancelled(ex3, "主页丰富已取消"))
+			if (!TryHandleOperationCancelled(ex3, L.T("Home page update canceled")))
 			{
 				Debug.WriteLine($"[HomePage] 丰富失败: {ex3}");
 			}
@@ -195,9 +195,9 @@ public partial class MainForm
 	{
 		if (used <= 0 || max <= 0)
 		{
-			return "上传和管理您的私人音乐";
+			return L.T("Upload and manage your personal music");
 		}
-		return "已用 " + FormatSize(used) + " / " + FormatSize(max);
+		return L.F($"Used {FormatSize(used)} of {FormatSize(max)}");
 	}
 
 	private async Task RunHomeProvidersAsync(bool isInitialLoad, CancellationToken token)
@@ -422,7 +422,7 @@ public partial class MainForm
 			{
 				if (songCount > 0 || playlistCount > 0)
 				{
-					info.CategoryDescription = $"歌曲 {songCount} 首 / 歌单 {playlistCount} 个";
+					info.CategoryDescription = L.F($"Songs: {songCount} / Playlists: {playlistCount}");
 				}
 				else
 				{
@@ -447,7 +447,7 @@ public partial class MainForm
 			{
 				if (songCount > 0 || playlistCount > 0)
 				{
-					info.CategoryDescription = $"歌曲 {songCount} 首 / 歌单 {playlistCount} 个";
+					info.CategoryDescription = L.F($"Songs: {songCount} / Playlists: {playlistCount}");
 				}
 				else
 				{
@@ -467,7 +467,7 @@ public partial class MainForm
 			if (string.Equals(_currentViewSource, "homepage", StringComparison.OrdinalIgnoreCase))
 			{
 				_isHomePage = true;
-				UpdateStatusBar(isInitialLoad ? "主页加载完成，数据持续同步中" : "主页已更新");
+				UpdateStatusBar(isInitialLoad ? L.T("Home page loaded. Syncing in the background.") : L.T("Home page updated"));
 				if (isInitialLoad && !_initialHomeLoadCompleted)
 				{
 					_initialHomeLoadCompleted = true;
@@ -564,24 +564,10 @@ public partial class MainForm
 				if (index >= 0 && index < resultListView.Items.Count)
 				{
 					ListViewItem item = resultListView.Items[index];
-					bool isFocusedRow = GetFocusedListViewIndex() == index;
-					string beforeSpeech = null;
-					if (isFocusedRow)
-					{
-						EnsureSubItemCount(item, 6);
-						beforeSpeech = BuildListViewItemSpeech(item);
-					}
+					var focusedBefore = CaptureFocusedResult();
 					FillListViewItemFromListItemInfo(item, clone, checked(index + 1), preserveDisplayIndex: true);
 					ScheduleResultListViewLayoutUpdate();
-					if (isFocusedRow)
-					{
-						EnsureSubItemCount(item, 6);
-						string afterSpeech = BuildListViewItemSpeech(item);
-						if (!string.Equals(beforeSpeech, afterSpeech, StringComparison.Ordinal))
-						{
-							QueueFocusedListViewItemRefreshAnnouncement(index);
-						}
-					}
+					FinishFocusedResultUpdate(focusedBefore);
 				}
 			});
 		}
@@ -595,29 +581,29 @@ public partial class MainForm
 			{
 				Type = ListItemType.Category,
 				CategoryId = "recent_play",
-				CategoryName = "最近歌曲",
-				CategoryDescription = (_recentSummaryReady ? $"{_recentPlayCount} 首" : null)
+				CategoryName = L.T("Recent songs"),
+				CategoryDescription = (_recentSummaryReady ? L.F($"Songs: {_recentPlayCount}") : null)
 			},
 			new ListItemInfo
 			{
 				Type = ListItemType.Category,
 				CategoryId = "recent_playlists",
-				CategoryName = "最近歌单",
-				CategoryDescription = (_recentSummaryReady ? $"{_recentPlaylistCount} 个" : null)
+				CategoryName = L.T("Recent playlists"),
+				CategoryDescription = (_recentSummaryReady ? L.F($"Items: {_recentPlaylistCount}") : null)
 			},
 			new ListItemInfo
 			{
 				Type = ListItemType.Category,
 				CategoryId = "recent_albums",
-				CategoryName = "最近专辑",
-				CategoryDescription = (_recentSummaryReady ? $"{_recentAlbumCount} 张" : null)
+				CategoryName = L.T("Recent albums"),
+				CategoryDescription = (_recentSummaryReady ? L.F($"Albums: {_recentAlbumCount}") : null)
 			},
 			new ListItemInfo
 			{
 				Type = ListItemType.Category,
 				CategoryId = "recent_podcasts",
-				CategoryName = "最近播客",
-				CategoryDescription = (_recentSummaryReady ? $"{_recentPodcastCount} 个" : null)
+				CategoryName = L.T("Recent podcasts"),
+				CategoryDescription = (_recentSummaryReady ? L.F($"Items: {_recentPodcastCount}") : null)
 			}
 		};
 	}
@@ -628,16 +614,16 @@ public partial class MainForm
 		{
 			return string.Empty;
 		}
-		return $"歌曲 {_recentPlayCount} 首 | 歌单 {_recentPlaylistCount} 个 | 专辑 {_recentAlbumCount} 张 | 播客 {_recentPodcastCount} 个";
+		return L.F($"Songs: {_recentPlayCount} | Playlists: {_recentPlaylistCount} | Albums: {_recentAlbumCount} | Podcasts: {_recentPodcastCount}");
 	}
 
 	private string BuildRecentListenedStatus()
 	{
 		if (!_recentSummaryReady)
 		{
-			return "最近听过";
+			return L.T("Listening history");
 		}
-		return $"最近听过：歌曲 {_recentPlayCount} 首 / 歌单 {_recentPlaylistCount} 个 / 专辑 {_recentAlbumCount} 张 / 播客 {_recentPodcastCount} 个";
+		return L.F($"Listening history. Songs: {_recentPlayCount} / Playlists: {_recentPlaylistCount} / Albums: {_recentAlbumCount} / Podcasts: {_recentPodcastCount}");
 	}
 
 

@@ -80,7 +80,7 @@ namespace YTPlayer.Core.Playback.Cache
                     byte[] data = await ReadChunkBodyAsync(response.Content, chunkIndex, (int)expectedLength, token).ConfigureAwait(false);
 
                     if (data.Length != expectedLength)
-                        throw new EndOfStreamException($"Chunk {chunkIndex} was truncated ({data.Length}/{expectedLength} bytes)");
+                        throw new EndOfStreamException(L.F($"Chunk {chunkIndex} was truncated ({data.Length}/{expectedLength} bytes)"));
 
                     return data;
                 }
@@ -134,7 +134,7 @@ namespace YTPlayer.Core.Playback.Cache
             }
             catch (OperationCanceledException) when (!token.IsCancellationRequested)
             {
-                throw new TimeoutException($"Chunk body read timeout for chunk {chunkIndex} ({ChunkBodyReadTimeoutMs}ms)");
+                throw new TimeoutException(L.F($"Chunk body read timeout for chunk {chunkIndex} ({ChunkBodyReadTimeoutMs}ms)"));
             }
         }
 
@@ -195,7 +195,7 @@ namespace YTPlayer.Core.Playback.Cache
             catch (OperationCanceledException) when (!token.IsCancellationRequested)
             {
                 // HttpClient.Timeout is not a user cancellation on modern .NET.
-                throw new TimeoutException("Audio response headers timed out");
+                throw new TimeoutException(L.T("Audio response headers timed out"));
             }
         }
 
@@ -243,13 +243,13 @@ namespace YTPlayer.Core.Playback.Cache
                     bool full = response.StatusCode == HttpStatusCode.OK;
                     if (!full && (response.StatusCode != HttpStatusCode.PartialContent || range?.Unit != "bytes" ||
                         range.From != start || range.To != _totalSize - 1 || range.Length != _totalSize))
-                        throw new InvalidDataException("Sequential response does not match the requested file interval");
+                        throw new InvalidDataException(L.T("Sequential response does not match the requested file interval"));
                     long expected = full ? _totalSize : _totalSize - start;
                     if (response.Content.Headers.ContentLength is long length && length != expected)
-                        throw new InvalidDataException("Sequential response length differs from the resolved media size");
+                        throw new InvalidDataException(L.T("Sequential response length differs from the resolved media size"));
                     string? currentTag = response.Headers.ETag?.ToString();
                     if (entityTag != null && currentTag != null && entityTag != currentTag)
-                        throw new InvalidDataException("Media changed during a resumed transfer");
+                        throw new InvalidDataException(L.T("Media changed during a resumed transfer"));
                     entityTag ??= currentTag;
                     await using var stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
                     // If Range was ignored, discard the prefix; never place byte zero at a later block.
@@ -295,12 +295,12 @@ namespace YTPlayer.Core.Playback.Cache
                 while (offset < count)
                 {
                     int read = await stream.ReadAsync(buffer.AsMemory(offset, count - offset), timeout.Token).ConfigureAwait(false);
-                    if (read == 0) throw new EndOfStreamException($"Audio block ended early ({offset}/{count} bytes)");
+                    if (read == 0) throw new EndOfStreamException(L.F($"Audio block ended early ({offset}/{count} bytes)"));
                     offset += read;
                 }
             }
             catch (OperationCanceledException) when (!token.IsCancellationRequested)
-            { throw new TimeoutException("Audio block body timed out"); }
+            { throw new TimeoutException(L.T("Audio block body timed out")); }
         }
 
         public async Task<bool> DownloadAllChunksParallelAsync(

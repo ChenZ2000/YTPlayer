@@ -50,7 +50,7 @@ namespace YTPlayer.Forms
             this.titleLabel.Name = "titleLabel";
             this.titleLabel.Size = new System.Drawing.Size(152, 19);
             this.titleLabel.TabIndex = 0;
-            this.titleLabel.Text = "选择要添加到的歌单（可多选）";
+            this.titleLabel.Text = L.T("Choose one or more playlists");
             //
             // selectionInfoLabel
             //
@@ -59,7 +59,7 @@ namespace YTPlayer.Forms
             this.selectionInfoLabel.Name = "selectionInfoLabel";
             this.selectionInfoLabel.Size = new System.Drawing.Size(88, 19);
             this.selectionInfoLabel.TabIndex = 1;
-            this.selectionInfoLabel.Text = "已选择 0/0 项";
+            this.selectionInfoLabel.Text = L.T("0 of 0 selected");
             //
             // playlistCheckedListBox
             //
@@ -81,7 +81,7 @@ namespace YTPlayer.Forms
             this.btnSelectAll.Name = "btnSelectAll";
             this.btnSelectAll.Size = new System.Drawing.Size(80, 30);
             this.btnSelectAll.TabIndex = 3;
-            this.btnSelectAll.Text = "全选";
+            this.btnSelectAll.Text = L.T("Select all");
             this.btnSelectAll.UseVisualStyleBackColor = true;
             this.btnSelectAll.Click += new System.EventHandler(this.btnSelectAll_Click);
             //
@@ -92,7 +92,7 @@ namespace YTPlayer.Forms
             this.btnUnselectAll.Name = "btnUnselectAll";
             this.btnUnselectAll.Size = new System.Drawing.Size(80, 30);
             this.btnUnselectAll.TabIndex = 4;
-            this.btnUnselectAll.Text = "全不选";
+            this.btnUnselectAll.Text = L.T("Clear selection");
             this.btnUnselectAll.UseVisualStyleBackColor = true;
             this.btnUnselectAll.Click += new System.EventHandler(this.btnUnselectAll_Click);
             //
@@ -103,7 +103,7 @@ namespace YTPlayer.Forms
             this.btnInvertSelection.Name = "btnInvertSelection";
             this.btnInvertSelection.Size = new System.Drawing.Size(80, 30);
             this.btnInvertSelection.TabIndex = 5;
-            this.btnInvertSelection.Text = "反选";
+            this.btnInvertSelection.Text = L.T("Invert selection");
             this.btnInvertSelection.UseVisualStyleBackColor = true;
             this.btnInvertSelection.Click += new System.EventHandler(this.btnInvertSelection_Click);
             //
@@ -115,7 +115,7 @@ namespace YTPlayer.Forms
             this.createPlaylistButton.Name = "createPlaylistButton";
             this.createPlaylistButton.Size = new System.Drawing.Size(120, 32);
             this.createPlaylistButton.TabIndex = 6;
-            this.createPlaylistButton.Text = "新建歌单...";
+            this.createPlaylistButton.Text = L.T("New playlist…");
             this.createPlaylistButton.UseVisualStyleBackColor = true;
             this.createPlaylistButton.Click += new System.EventHandler(this.createPlaylistButton_Click);
             //
@@ -128,7 +128,7 @@ namespace YTPlayer.Forms
             this.confirmButton.Name = "confirmButton";
             this.confirmButton.Size = new System.Drawing.Size(80, 32);
             this.confirmButton.TabIndex = 7;
-            this.confirmButton.Text = "确定";
+            this.confirmButton.Text = L.T("OK");
             this.confirmButton.UseVisualStyleBackColor = true;
             this.confirmButton.Click += new System.EventHandler(this.confirmButton_Click);
             //
@@ -141,7 +141,7 @@ namespace YTPlayer.Forms
             this.cancelButton.Name = "cancelButton";
             this.cancelButton.Size = new System.Drawing.Size(80, 32);
             this.cancelButton.TabIndex = 8;
-            this.cancelButton.Text = "取消";
+            this.cancelButton.Text = L.T("Cancel");
             this.cancelButton.UseVisualStyleBackColor = true;
             this.cancelButton.Click += new System.EventHandler(this.cancelButton_Click);
             //
@@ -154,7 +154,7 @@ namespace YTPlayer.Forms
             this.loadingLabel.Name = "loadingLabel";
             this.loadingLabel.Size = new System.Drawing.Size(101, 17);
             this.loadingLabel.TabIndex = 9;
-            this.loadingLabel.Text = "正在加载歌单...";
+            this.loadingLabel.Text = L.T("Loading playlist…");
             this.loadingLabel.Visible = false;
             //
             // AddToPlaylistDialog
@@ -184,7 +184,7 @@ namespace YTPlayer.Forms
             this.ShowIcon = false;
             this.ShowInTaskbar = false;
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
-            this.Text = "添加到歌单";
+            this.Text = L.T("Add to playlist");
             this.Load += new System.EventHandler(this.AddToPlaylistDialog_Load);
             this.ResumeLayout(false);
             this.PerformLayout();

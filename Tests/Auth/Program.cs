@@ -17,6 +17,7 @@ internal static partial class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        YTPlayer.L.Initialize("zh-CN");
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         string root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "test-data-" + Guid.NewGuid().ToString("N")));
         Directory.CreateDirectory(root); Environment.SetEnvironmentVariable("YTPLAYER_ROOT", root);

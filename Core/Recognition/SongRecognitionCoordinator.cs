@@ -11,7 +11,7 @@ namespace YTPlayer.Core.Recognition
     internal sealed class SongRecognitionException : Exception
     {
         public int Code { get; }
-        public SongRecognitionException(int code, string message) : base($"{message}（错误码 {code}）") { Code = code; }
+        public SongRecognitionException(int code, string message) : base(L.F($"{message} (error code {code})")) { Code = code; }
     }
     internal interface IAudioFingerprintGenerator
     {
@@ -38,7 +38,7 @@ namespace YTPlayer.Core.Recognition
             ArgumentNullException.ThrowIfNull(device);
             if (durationSeconds < 3 || durationSeconds > 30) throw new ArgumentOutOfRangeException(nameof(durationSeconds));
             token.ThrowIfCancellationRequested();
-            if (Interlocked.CompareExchange(ref _running, 1, 0) != 0) throw new InvalidOperationException("正在听歌识曲，请等待完成或先取消。");
+            if (Interlocked.CompareExchange(ref _running, 1, 0) != 0) throw new InvalidOperationException(L.T("Song recognition is already running. Wait for it to finish or cancel it first."));
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
             deadline.CancelAfter(TimeSpan.FromSeconds(50));
             try
@@ -47,7 +47,7 @@ namespace YTPlayer.Core.Recognition
                 int attempt = 0, failures = 0, captured = 0;
                 bool heardSignal = false;
                 Exception? lastFailure = null;
-                progress?.Report(new(device.IsLoopback ? "正在聆听电脑播放的声音…" : "正在聆听麦克风声音…", 0, durationSeconds, 0));
+                progress?.Report(new(device.IsLoopback ? L.T("Listening to system audio…") : L.T("Listening to the microphone…"), 0, durationSeconds, 0));
                 await foreach (byte[] pcm in _capture.CaptureProgressiveAsync(device, durationSeconds, deadline.Token).ConfigureAwait(false))
                 {
                     deadline.Token.ThrowIfCancellationRequested();
@@ -55,11 +55,11 @@ namespace YTPlayer.Core.Recognition
                     byte[] window = SelectFingerprintWindow(pcm);
                     if (!HasSignal(window))
                     {
-                        progress?.Report(new("尚未收到可识别的声音，请检查音源和音量…", captured, durationSeconds, attempt));
+                        progress?.Report(new(L.T("No music detected yet. Check the audio source and volume…"), captured, durationSeconds, attempt));
                         continue;
                     }
                     heardSignal = true;
-                    progress?.Report(new($"已聆听 {captured} 秒，正在识别…", captured, durationSeconds, attempt + 1));
+                    progress?.Report(new(L.F($"Listened for {captured} seconds. Identifying song…"), captured, durationSeconds, attempt + 1));
                     string fp = await _fingerprint.GenerateAsync(window, 8000, 1, deadline.Token).ConfigureAwait(false);
                     deadline.Token.ThrowIfCancellationRequested();
                     List<SongInfo> matches;
@@ -74,20 +74,20 @@ namespace YTPlayer.Core.Recognition
                     {
                         lastFailure = e;
                         if (++failures >= 2) throw;
-                        progress?.Report(new("识曲服务暂时未响应，继续聆听后重试…", captured, durationSeconds, attempt));
+                        progress?.Report(new(L.T("Recognition service not responding. Still listening. Retrying shortly…"), captured, durationSeconds, attempt));
                         continue;
                     }
                     if (matches.Count > 0) return new SongRecognitionResult(sessionId, matches, captured);
-                    progress?.Report(new($"已聆听 {captured} 秒，暂未匹配，继续聆听…", captured, durationSeconds, attempt));
+                    progress?.Report(new(L.F($"No match after {captured} seconds. Still listening…"), captured, durationSeconds, attempt));
                 }
                 deadline.Token.ThrowIfCancellationRequested();
                 if (!heardSignal) throw new InvalidOperationException(device.IsLoopback
-                    ? "没有检测到有效的系统声音，请确认音乐正在所选播放设备上播放。" : "没有检测到有效声音，请检查麦克风权限、静音开关和输入音量。");
+                    ? L.T("No system audio detected. Check that music is playing on the selected device.") : L.T("No microphone audio detected. Check permissions, mute settings and input volume."));
                 if (lastFailure != null) throw lastFailure;
                 return new SongRecognitionResult(sessionId, Array.Empty<SongInfo>(), captured);
             }
             catch (OperationCanceledException) when (!token.IsCancellationRequested && deadline.IsCancellationRequested)
-            { throw new TimeoutException("听歌识曲超时，请检查音频设备或网络后重试。"); }
+            { throw new TimeoutException(L.T("Song recognition timed out. Check the audio device or connection and try again.")); }
             finally { Interlocked.Exchange(ref _running, 0); }
         }
 

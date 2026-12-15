@@ -36,14 +36,14 @@ namespace YTPlayer.Core.ListenTogether
             ThrowIfDisposed();
             if (string.IsNullOrWhiteSpace(inviteUrl))
             {
-                throw new ArgumentException("一起听 URL 不能为空。", nameof(inviteUrl));
+                throw new ArgumentException(L.T("The Listen Together URL cannot be empty."), nameof(inviteUrl));
             }
 
             Disconnect();
             _stateUri = BuildStateUri(inviteUrl);
             _cts = new CancellationTokenSource();
             _pollTask = Task.Run(() => PollLoopAsync(_cts.Token));
-            StatusChanged?.Invoke(this, "正在连接一起听房间...");
+            StatusChanged?.Invoke(this, L.T("Connecting to the Listen Together room…"));
         }
 
         public void Disconnect()
@@ -100,7 +100,7 @@ namespace YTPlayer.Core.ListenTogether
                     {
                         failureCount = 0;
                         SnapshotReceived?.Invoke(this, snapshot);
-                        StatusChanged?.Invoke(this, snapshot.HasSong ? $"已同步：{snapshot.SongName}" : "已连接，等待房主播放");
+                        StatusChanged?.Invoke(this, snapshot.HasSong ? L.F($"Synced: {snapshot.SongName}") : L.T("Connected. Waiting for the host to start playback."));
                     }
                 }
                 catch (OperationCanceledException)
@@ -111,8 +111,8 @@ namespace YTPlayer.Core.ListenTogether
                 {
                     failureCount++;
                     string status = failureCount >= 3
-                        ? "一起听连接异常：" + ex.Message
-                        : "正在等待一起听房主...";
+                        ? L.F($"Listen Together connection error. {ex.Message}")
+                        : L.T("Waiting for the Listen Together host…");
                     StatusChanged?.Invoke(this, status);
                     Debug.WriteLine("[ListenTogether] Poll error: " + ex.Message);
                 }
@@ -152,7 +152,7 @@ namespace YTPlayer.Core.ListenTogether
             builder.Path = path;
             if (string.IsNullOrWhiteSpace(builder.Query))
             {
-                throw new FormatException("一起听 URL 缺少 token 参数。");
+                throw new FormatException(L.T("The Listen Together URL is missing the token parameter."));
             }
 
             return builder.Uri;

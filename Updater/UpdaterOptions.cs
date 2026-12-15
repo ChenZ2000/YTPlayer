@@ -70,12 +70,12 @@ namespace YTPlayer.Updater
 
             if (!map.TryGetValue("plan", out string? planFile) || string.IsNullOrWhiteSpace(planFile))
             {
-                throw new ArgumentException("缺少 plan 参数");
+                throw new ArgumentException(L.T("Missing plan argument"));
             }
 
             if (!File.Exists(planFile))
             {
-                throw new FileNotFoundException("未找到更新计划文件", planFile);
+                throw new FileNotFoundException(L.T("Update plan file not found"), planFile);
             }
 
             map.TryGetValue("main", out string? mainExecutable);

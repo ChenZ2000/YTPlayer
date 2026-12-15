@@ -241,7 +241,7 @@ namespace YTPlayer.Core.Upload
                     task.CancellationTokenSource?.Cancel();
                     task.Status = UploadStatus.Paused;
                     task.CurrentSpeedBytesPerSecond = 0;
-                    task.StageMessage = "已暂停";
+                    task.StageMessage = L.T("Paused");
 
                     DebugLogger.Log(
                         DebugLogger.LogLevel.Info,
@@ -269,7 +269,7 @@ namespace YTPlayer.Core.Upload
                 {
                     _activeQueue.Remove(task);
                     task.Status = UploadStatus.Pending;
-                    task.StageMessage = "等待上传...";
+                    task.StageMessage = L.T("Waiting to upload…");
                     _pendingQueue.Insert(0, task);
 
                     DebugLogger.Log(
@@ -551,7 +551,7 @@ namespace YTPlayer.Core.Upload
                     nextTask = _pendingQueue[0];
                     _pendingQueue.RemoveAt(0);
                     _activeQueue.Add(nextTask);
-                    nextTask.StageMessage = "等待上传...";
+                    nextTask.StageMessage = L.T("Waiting to upload…");
                 }
             }
 
@@ -574,7 +574,7 @@ namespace YTPlayer.Core.Upload
             if (_apiClient == null)
             {
                 task.Status = UploadStatus.Failed;
-                task.ErrorMessage = "上传管理器未初始化";
+                task.ErrorMessage = L.T("The upload manager is not ready.");
                 OnTaskFailed(task);
                 return;
             }
@@ -614,7 +614,7 @@ namespace YTPlayer.Core.Upload
                     task.MatchedSongId = result.MatchedSongId;
                     task.CompletedTime = DateTime.Now;
                     task.ProgressPercentage = 100;
-                    task.StageMessage = "上传完成";
+                    task.StageMessage = L.T("Upload complete");
                     task.UploadedBytes = task.TotalBytes;
                     task.CurrentSpeedBytesPerSecond = 0;
                     OnTaskCompleted(task);
@@ -623,7 +623,7 @@ namespace YTPlayer.Core.Upload
                 {
                     task.Status = UploadStatus.Failed;
                     task.ErrorMessage = result.ErrorMessage;
-                    task.StageMessage = string.IsNullOrEmpty(result.ErrorMessage) ? "上传失败" : result.ErrorMessage;
+                    task.StageMessage = string.IsNullOrEmpty(result.ErrorMessage) ? L.T("Upload failed") : result.ErrorMessage;
                     OnTaskFailed(task);
                 }
             }
@@ -638,14 +638,14 @@ namespace YTPlayer.Core.Upload
                     }
 
                     task.CurrentSpeedBytesPerSecond = 0;
-                    task.StageMessage = task.Status == UploadStatus.Pending ? "等待上传..." : "已暂停";
+                    task.StageMessage = task.Status == UploadStatus.Pending ? L.T("Waiting to upload…") : L.T("Paused");
                     QueueStateChanged?.Invoke();
                     return;
                 }
 
                 task.Status = UploadStatus.Cancelled;
                 task.CurrentSpeedBytesPerSecond = 0;
-                task.StageMessage = "上传已取消";
+                task.StageMessage = L.T("Upload canceled");
                 OnTaskCancelled(task);
             }
             catch (Exception ex)

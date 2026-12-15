@@ -16,7 +16,7 @@ namespace YTPlayer.Core.ListenTogether
         public ListenTogetherInvitation(string roomId, string inviterId, string songId = "")
         {
             if (!Regex.IsMatch(roomId ?? "", @"^[A-Za-z0-9_-]{1,200}$") || !IsSongId(inviterId))
-                throw new FormatException("一起听链接缺少有效的 roomId 或 inviterId。");
+                throw new FormatException(L.T("The invite link needs a valid room ID and inviter ID."));
             RoomId = roomId!;
             InviterId = inviterId;
             SongId = IsSongId(songId) ? songId : "";
@@ -41,12 +41,12 @@ namespace YTPlayer.Core.ListenTogether
                     if (pair.Length != 2) continue;
                     string key = Uri.UnescapeDataString(pair[0]);
                     if (!values.TryAdd(key, Uri.UnescapeDataString(pair[1])))
-                        throw new FormatException("一起听链接含有重复参数，请重新复制完整邀请链接。");
+                        throw new FormatException(L.T("The invite link has duplicate parameters. Copy the full link again."));
                 }
                 return new ListenTogetherInvitation(values.GetValueOrDefault("roomId", ""),
                     values.GetValueOrDefault("inviterId", ""), values.GetValueOrDefault("songId", ""));
             }
-            throw new FormatException("请粘贴网易云一起听完整链接（https://st.music.163.com/listen-together/share/）。短链接请先在浏览器打开，再复制完整地址。");
+            throw new FormatException(L.T("Paste the full NetEase Cloud Music invite link (https://st.music.163.com/listen-together/share/). For a short link, open it in a browser and copy the full URL."));
         }
 
         public static async Task<ListenTogetherInvitation> ResolveAsync(string text, CancellationToken token,
@@ -65,7 +65,7 @@ namespace YTPlayer.Core.ListenTogether
                 for (int hop = 0; hop < 5; hop++)
                 {
                     token.ThrowIfCancellationRequested();
-                    if (!AllowedRedirect(current)) throw new FormatException("一起听短链接跳转到了非网易云地址。");
+                    if (!AllowedRedirect(current)) throw new FormatException(L.T("The short invite link redirected outside NetEase Cloud Music."));
                     current = new UriBuilder(current) { Scheme = "https", Port = -1 }.Uri;
                     try { return Parse(current.AbsoluteUri); }
                     catch (FormatException) { }
@@ -79,7 +79,7 @@ namespace YTPlayer.Core.ListenTogether
                     if (next == null) break;
                     current = next.IsAbsoluteUri ? next : new Uri(current, next);
                 }
-                throw new FormatException("无法展开一起听短链接，请在浏览器打开后复制完整邀请地址。");
+                throw new FormatException(L.T("Could not expand the short invite link. Open it in a browser and copy the full URL."));
             }
             return Parse(text ?? "");
         }

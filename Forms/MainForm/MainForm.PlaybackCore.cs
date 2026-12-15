@@ -97,7 +97,7 @@ public partial class MainForm
 	{
 		double timeoutElapsed = (DateTime.Now - startTime).TotalMilliseconds;
 		Debug.WriteLine($"[MainForm] [SongUrl] timeout after {timeoutElapsed:F0}ms (limit=12000ms)");
-		throw new TimeoutException($"Get song URL timed out ({timeoutElapsed:F0}ms > 12000ms)");
+		throw new TimeoutException(L.F($"Get song URL timed out ({timeoutElapsed:F0}ms > 12000ms)"));
 	}
 }
 
@@ -136,7 +136,7 @@ private async Task<Dictionary<string, SongUrlInfo>> GetSongUrlWithRetryAsync(str
 					}
 					if (!suppressStatusUpdates)
 					{
-						SetPlaybackLoadingState(isLoading: true, $"获取播放链接失败，正在重试（第 {attempt} 次）...");
+						SetPlaybackLoadingState(isLoading: true, L.F($"Could not get the playback link. Retrying (attempt {attempt})…"));
 					}
 					try
 					{
@@ -646,12 +646,12 @@ private void AnnounceSongLoadingForActivation(SongInfo song)
         string statusText;
         if (IsPlaceholderSong(song))
         {
-                statusText = "歌曲正在加载中，请稍候...";
+                statusText = L.T("Loading song…");
         }
         else
         {
-                string name = (string.IsNullOrWhiteSpace(song.Name) ? "歌曲" : song.Name);
-                statusText = "正在获取歌曲数据: " + name;
+                string name = (string.IsNullOrWhiteSpace(song.Name) ? L.T("Song") : song.Name);
+                statusText = L.F($"Getting song details: {name}");
         }
         AnnounceStatusBarMessage(statusText);
 }
@@ -967,7 +967,7 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 		bool loadingStateActive = false;
 		try
 		{
-			UpdateLoadingState(isLoading: true, "正在获取歌曲数据: " + song.Name, playRequestVersion);
+			UpdateLoadingState(isLoading: true, L.F($"Getting song details: {song.Name}"), playRequestVersion);
 			loadingStateActive = true;
 			string defaultQualityName = _config.DefaultQuality ?? "超清母带";
 			QualityLevel selectedQuality = requestedQuality ?? NeteaseApiClient.GetQualityLevelFromName(defaultQualityName);
@@ -979,47 +979,47 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 			case SongResolveStatus.Success:
 				break;
 			case SongResolveStatus.Canceled:
-				UpdateLoadingState(isLoading: false, "播放已取消", playRequestVersion);
+				UpdateLoadingState(isLoading: false, L.T("Playback canceled"), playRequestVersion);
 				loadingStateActive = false;
 				return;
 			case SongResolveStatus.NotAvailable:
-				UpdateLoadingState(isLoading: false, "歌曲不存在，已跳过", playRequestVersion);
+				UpdateLoadingState(isLoading: false, L.T("Song not found. Skipped."), playRequestVersion);
 				loadingStateActive = false;
 				HandleSongResourceNotFoundDuringPlayback(song, isAutoPlayback);
 				return;
 			case SongResolveStatus.PaidAlbumNotPurchased:
-				UpdateLoadingState(isLoading: false, "此歌曲属于付费数字专辑，需购买后才能播放。", playRequestVersion);
+				UpdateLoadingState(isLoading: false, L.T("This song is part of a paid digital album. Purchase the album to play it."), playRequestVersion);
 				loadingStateActive = false;
 				if (!(_accountState?.IsLoggedIn ?? false) || string.IsNullOrWhiteSpace(song.Id))
 				{
 					SafeInvoke(delegate
 					{
-						MessageBox.Show(this, "该歌曲属于付费数字专辑，你需要登录/注册网易云音乐官方客户端购买后，登录本应用重试。", "需要购买", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+						MessageBox.Show(this, L.T("This song is on a paid album. Sign in or register in the NetEase Cloud Music app, buy the album, then sign in here and try again."), L.T("Purchase required"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					});
-					UpdateStatusBar("无法播放：未购买付费专辑");
+					UpdateStatusBar(L.T("Cannot play this song until the album is purchased."));
 				}
 				else if (await ShowPurchaseLinkDialogAsync(song, cancellationToken).ConfigureAwait(continueOnCapturedContext: false))
 				{
-					UpdateStatusBar("已打开官方购买页面，请完成购买后重新播放。");
+					UpdateStatusBar(L.T("The official purchase page is open. Complete your purchase and try playing the song again."));
 				}
 				else
 				{
-					UpdateStatusBar("购买已取消");
+					UpdateStatusBar(L.T("Purchase canceled"));
 				}
 				return;
 			default:
-				UpdateLoadingState(isLoading: false, "获取播放链接失败", playRequestVersion);
+				UpdateLoadingState(isLoading: false, L.T("Could not get playback link"), playRequestVersion);
 				loadingStateActive = false;
 				SafeInvoke(delegate
 				{
-					MessageBox.Show(this, "无法获取播放链接，请尝试播放其他歌曲", "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					MessageBox.Show(this, L.T("Could not get a playback link. Try another song."), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				});
-				UpdateStatusBar("获取播放链接失败");
+				UpdateStatusBar(L.T("Could not get playback link"));
 				return;
 			}
 			if (cancellationToken.IsCancellationRequested)
 			{
-				UpdateLoadingState(isLoading: false, "播放已取消", playRequestVersion);
+				UpdateLoadingState(isLoading: false, L.T("Playback canceled"), playRequestVersion);
 				loadingStateActive = false;
 				Debug.WriteLine("[MainForm] 播放请求已取消（播放前）");
 				return;
@@ -1031,7 +1031,7 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
                         if (!playResult)
                         {
                                 if (cancellationToken.IsCancellationRequested || (playRequestVersion != 0L && !IsCurrentPlayRequest(playRequestVersion))) return;
-                                UpdateLoadingState(isLoading: false, "播放失败", playRequestVersion);
+                                UpdateLoadingState(isLoading: false, L.T("Playback failed"), playRequestVersion);
                                 loadingStateActive = false;
                                 Debug.WriteLine("[MainForm ERROR] 播放失败");
                                 AnnouncePlaybackFailure();
@@ -1039,7 +1039,7 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
                         }
 			_positionCoordinator?.ResetForTrack(song.Id);
 			PreparePlaybackReportingForNextSong(song);
-			ApplyLoadedLyricsContext(null);
+			ResetTrackLyrics();
 			Debug.WriteLine("[MainForm] 新音频流已开始，已切换播放位置、上报上下文和歌词上下文");
 			if (_seekManager != null)
 			{
@@ -1061,18 +1061,18 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 			}
 			if (loadingStateActive)
 			{
-				string statusText = (song.IsTrial ? ("正在播放: " + song.Name + " [试听版]") : ("正在播放: " + song.Name));
+				string statusText = (song.IsTrial ? (L.F($"Now playing: {song.Name} [preview]")) : (L.F($"Now playing: {song.Name}")));
 				UpdateLoadingState(isLoading: false, statusText, playRequestVersion);
 				loadingStateActive = false;
 			}
 			else
 			{
-				string statusText2 = (song.IsTrial ? ("正在播放: " + song.Name + " [试听版]") : ("正在播放: " + song.Name));
+				string statusText2 = (song.IsTrial ? (L.F($"Now playing: {song.Name} [preview]")) : (L.F($"Now playing: {song.Name}")));
 				UpdateStatusBar(statusText2);
 			}
 			SafeInvoke(delegate
 			{
-				string text = (song.IsTrial ? (song.Name + "(试听版)") : song.Name);
+				string text = (song.IsTrial ? (L.F($"{song.Name} (preview)")) : song.Name);
 				currentSongLabel.Text = text + " - " + song.Artist;
 				playPauseButton.Text = BuildPlayPauseButtonText(PlaybackState.Playing, song);
 				Debug.WriteLine("[PlaySongDirect] 播放成功，按钮设置为: " + playPauseButton.Text);
@@ -1099,11 +1099,11 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 			{
 				Task.Run(delegate
 				{
-					bool flag = TtsHelper.SpeakText("[试听片段]", interrupt: true, suppressGlobalInterrupt: true);
+					bool flag = TtsHelper.SpeakText(L.T("[Preview]"), interrupt: true, suppressGlobalInterrupt: true);
 					Debug.WriteLine("[TTS] 试听提示: " + (flag ? "成功" : "失败"));
 				});
 			}
-			LoadLyrics(song.Id, cancellationToken);
+			LoadLyrics(song, cancellationToken);
 			SafeInvoke(delegate
 			{
 				RefreshNextSongPreload();
@@ -1113,7 +1113,7 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 		catch (OperationCanceledException)
 		{
 			Debug.WriteLine("[MainForm] 播放请求被取消");
-			UpdateLoadingState(isLoading: false, "播放已取消", playRequestVersion);
+			UpdateLoadingState(isLoading: false, L.T("Playback canceled"), playRequestVersion);
 		}
 		catch (Exception ex6)
 		{
@@ -1123,8 +1123,8 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 			{
                                 Debug.WriteLine("[MainForm ERROR] PlaySongDirect 异常: " + ex8.Message);
                                 Debug.WriteLine("[MainForm ERROR] 堆栈: " + ex8.StackTrace);
-                                UpdateLoadingState(isLoading: false, "播放失败", playRequestVersion);
-                                MessageBox.Show("播放失败: " + ex8.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+                                UpdateLoadingState(isLoading: false, L.T("Playback failed"), playRequestVersion);
+                                MessageBox.Show(L.F($"Playback failed. {ex8.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
                                 AnnouncePlaybackFailure(ex8.Message);
                         }
                 }
@@ -1168,13 +1168,13 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 		if (result.QueueEmpty)
 		{
 			Debug.WriteLine("[MainForm] 播放队列为空，无法播放上一首");
-			UpdateStatusBar("播放队列为空");
+			UpdateStatusBar(L.T("The playback queue is empty"));
 		}
 		else if (!result.HasSong)
 		{
 			if (isManual && result.ReachedBoundary)
 			{
-				UpdateStatusBar("已经是第一首");
+				UpdateStatusBar(L.T("Already at the first track"));
 			}
 		}
 		else
@@ -1217,8 +1217,8 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 		{
 			Debug.WriteLine("[MainForm] 播放队列为空，无法播放下一首");
 			UpdateTrayIconTooltip(null);
-			UpdateStatusBar("播放队列为空");
-			currentSongLabel.Text = "未播放";
+			UpdateStatusBar(L.T("The playback queue is empty"));
+			currentSongLabel.Text = L.T("Nothing playing");
 			UpdatePlayButtonDescription(null);
 		}
 		else if (!result.HasSong)
@@ -1237,13 +1237,13 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 			}
 			if (isManual && result.ReachedBoundary)
 			{
-				UpdateStatusBar(isPersonalFmSequential ? "私人 FM 正在扩展，请稍后重试" : "已经是最后一首");
+				UpdateStatusBar(isPersonalFmSequential ? L.T("Personal FM is loading more songs. Try again shortly.") : L.T("Already at the last track"));
 			}
 			else if (!isManual && effectivePlayMode == PlayMode.Sequential && result.ReachedBoundary)
 			{
 				if (isPersonalFmSequential)
 				{
-					UpdateStatusBar("私人 FM 下一首加载失败，可手动重试切歌");
+					UpdateStatusBar(L.T("Could not load the next Personal FM song. Try skipping again."));
 				}
 				else
 				{
@@ -1273,14 +1273,14 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 				{
 					UpdateTrayIconTooltip(null);
 				}
-				UpdateStatusBar("播放队列为空");
+				UpdateStatusBar(L.T("The playback queue is empty"));
 				return true;
 			}
 			if (!result.HasSong)
 			{
 				if (result.ReachedBoundary)
 				{
-					UpdateStatusBar(isNext ? "已经是最后一首" : "已经是第一首");
+					UpdateStatusBar(isNext ? L.T("Already at the last track") : L.T("Already at the first track"));
 				}
 				RestoreQueuePosition(currentSong, playMode);
 				return true;
@@ -1298,7 +1298,7 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 			if (!attemptedCandidates.Add(attemptKey))
 			{
 				Debug.WriteLine("[MainForm] Manual navigation loop detected, stop searching: " + attemptKey);
-				UpdateStatusBar("未找到可播放的歌曲");
+				UpdateStatusBar(L.T("No playable songs found"));
 				RestoreQueuePosition(currentSong, playMode);
 				return true;
 			}
@@ -1333,7 +1333,7 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 			string friendlyName = BuildFriendlySongName(candidate);
 			if (availability == ManualNavigationAvailability.Missing)
 			{
-				string message = (string.IsNullOrEmpty(friendlyName) ? "已跳过不可播放的歌曲（官方资源不存在）" : ("已跳过：" + friendlyName + "（官方资源不存在）"));
+				string message = (string.IsNullOrEmpty(friendlyName) ? L.T("Skipped a song missing from the official catalog") : (L.F($"Skipped {friendlyName}. It is missing from the official catalog.")));
 				UpdateStatusBar(message);
 				Debug.WriteLine("[MainForm] Manual " + (isNext ? "next" : "previous") + " skipped missing song: " + candidate?.Id + " - " + friendlyName);
 				RemoveSongFromQueueAndCaches(candidate);
@@ -1342,17 +1342,17 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 			}
 			if (string.IsNullOrEmpty(friendlyName))
 			{
-				UpdateStatusBar("获取播放链接失败");
+				UpdateStatusBar(L.T("Could not get playback link"));
 			}
 			else
 			{
-				UpdateStatusBar("获取播放链接失败：" + friendlyName);
+				UpdateStatusBar(L.F($"Could not get a playback link. {friendlyName}"));
 			}
 			Debug.WriteLine("[MainForm] Manual navigation failed to get playback URL: " + candidate?.Id);
 			RestoreQueuePosition(currentSong, playMode);
 			return true;
 		}
-		UpdateStatusBar("未找到可播放的歌曲");
+		UpdateStatusBar(L.T("No playable songs found"));
 		RestoreQueuePosition(currentSong, playMode);
 		return true;
 	}
@@ -1501,7 +1501,7 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 		case PlaybackRoute.PendingInjection:
 			UpdateFocusForInjection(result.Song, result.InjectionIndex);
 			await PlaySongDirectWithCancellation(result.Song);
-			UpdateStatusBar("插播：" + result.Song.Name + " - " + result.Song.Artist);
+			UpdateStatusBar(L.F($"Playing next: {result.Song.Name} - {result.Song.Artist}"));
 			break;
 		case PlaybackRoute.Injection:
 			UpdateFocusForInjection(result.Song, result.InjectionIndex);
@@ -1523,8 +1523,8 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 	{
 		SafeInvoke(delegate
 		{
-			currentSongLabel.Text = "未播放";
-			UpdateStatusBar("顺序播放已完成");
+			currentSongLabel.Text = L.T("Nothing playing");
+			UpdateStatusBar(L.T("Reached the end of the queue"));
 			UpdatePlayButtonDescription(null);
 			UpdateTrayIconTooltip(null);
 		});
@@ -1564,7 +1564,7 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 			Debug.WriteLine($"[MainForm] RemoveSongById({song.Id}) => {value}");
 			if (isAutoPlayback)
 			{
-				string message = (string.IsNullOrEmpty(text) ? "已跳过无法播放的歌曲（官方资源不存在）" : ("已跳过：" + text + "（官方资源不存在）"));
+				string message = (string.IsNullOrEmpty(text) ? L.T("Skipped an unavailable song missing from the official catalog") : (L.F($"Skipped {text}. It is missing from the official catalog.")));
 				UpdateStatusBar(message);
 				Debug.WriteLine("[MainForm] 跳过缺失歌曲(自动): " + song.Id + " - " + text);
 				bool flag = _playbackQueue.CurrentQueue.Count > 0;
@@ -1576,26 +1576,26 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 				else
 				{
 					_audioEngine?.Stop();
-					playPauseButton.Text = "播放";
+					playPauseButton.Text = L.T("Play");
 					UpdateTrayIconTooltip(null);
 				}
 			}
 			else
 			{
-				string message2 = (string.IsNullOrEmpty(text) ? "该歌曲在官方曲库中不存在或已被移除" : ("无法播放：" + text + "（官方资源不存在）"));
+				string message2 = (string.IsNullOrEmpty(text) ? L.T("This song is missing from the official catalog or has been removed.") : (L.F($"Cannot play {text}. It is missing from the official catalog.")));
 				UpdateStatusBar(message2);
 				Debug.WriteLine("[MainForm] 无法播放缺失歌曲(手动): " + song.Id + " - " + text);
 				if (base.Visible)
 				{
-					string text2 = (string.IsNullOrEmpty(text) ? "该歌曲在网易云官方曲库中不存在或已被移除。" : (text + " 在网易云官方曲库中不存在或已被移除。"));
-					MessageBox.Show(text2 + "\n\n请尝试播放其他歌曲。", "歌曲不可播放", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+					string text2 = (string.IsNullOrEmpty(text) ? L.T("This song is missing from the NetEase catalog or has been removed.") : (L.F($"{text} is missing from the NetEase catalog or has been removed.")));
+					MessageBox.Show(L.F($"{text2}\n\nTry playing a different song."), L.T("Song unavailable"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 				}
 				SyncPlayPauseButtonText();
 				SongInfo songInfo = _audioEngine?.CurrentSong;
 				if (songInfo != null)
 				{
 					UpdateTrayIconTooltip(songInfo);
-					string message3 = (songInfo.IsTrial ? ("正在播放: " + songInfo.Name + " - " + songInfo.Artist + " [试听版]") : ("正在播放: " + songInfo.Name + " - " + songInfo.Artist));
+					string message3 = (songInfo.IsTrial ? (L.F($"Now playing: {songInfo.Name} - {songInfo.Artist} [preview]")) : (L.F($"Now playing: {songInfo.Name} - {songInfo.Artist}")));
 					UpdateStatusBar(message3);
 				}
 				else
@@ -2019,7 +2019,7 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 					success = true;
 				}
 			}, ct).ConfigureAwait(continueOnCapturedContext: false);
-			return success ? CommandResult.Success : CommandResult.Error("下一曲执行失败");
+			return success ? CommandResult.Success : CommandResult.Error(L.T("Could not go to the next track"));
 		}
 		catch (Exception ex)
 		{
@@ -2050,7 +2050,7 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 					success = true;
 				}
 			}, ct).ConfigureAwait(continueOnCapturedContext: false);
-			return success ? CommandResult.Success : CommandResult.Error("上一曲执行失败");
+			return success ? CommandResult.Success : CommandResult.Error(L.T("Could not go to the previous track"));
 		}
 		catch (Exception ex)
 		{
@@ -2074,10 +2074,10 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 				UpdateStatusBarForCommandCompleted(e.Command);
 				break;
 			case CommandState.Cancelled:
-				UpdateStatusBar("操作已取消");
+				UpdateStatusBar(L.T("Operation canceled"));
 				break;
 			case CommandState.Failed:
-				UpdateStatusBar("操作失败: " + (e.Message ?? "未知错误"));
+				UpdateStatusBar(L.F($"Operation failed. {(e.Message ?? L.T("Unknown error"))}"));
 				break;
 			}
 		});
@@ -2118,34 +2118,34 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 		case CommandType.Play:
 			if (command.Payload is SongInfo songInfo)
 			{
-				UpdateStatusBar("正在播放: " + songInfo.Name);
+				UpdateStatusBar(L.F($"Now playing: {songInfo.Name}"));
 			}
 			else
 			{
-				UpdateStatusBar("正在播放...");
+				UpdateStatusBar(L.T("Playing…"));
 			}
 			break;
 		case CommandType.Pause:
-			UpdateStatusBar("暂停中...");
+			UpdateStatusBar(L.T("Pausing…"));
 			break;
 		case CommandType.Resume:
-			UpdateStatusBar("恢复播放...");
+			UpdateStatusBar(L.T("Resuming playback…"));
 			break;
 		case CommandType.Seek:
 			if (command.Payload is double seconds)
 			{
-				UpdateStatusBar("跳转到 " + FormatTimeFromSeconds(seconds));
+				UpdateStatusBar(L.F($"Jump to {FormatTimeFromSeconds(seconds)}"));
 			}
 			else
 			{
-				UpdateStatusBar("跳转中...");
+				UpdateStatusBar(L.T("Jumping…"));
 			}
 			break;
 		case CommandType.Next:
-			UpdateStatusBar("切换下一曲...");
+			UpdateStatusBar(L.T("Switching to the next track…"));
 			break;
 		case CommandType.Previous:
-			UpdateStatusBar("切换上一曲...");
+			UpdateStatusBar(L.T("Switching to the previous track…"));
 			break;
 		case CommandType.Stop:
 			break;
@@ -2159,21 +2159,21 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 		case CommandType.Play:
 			if (command.Payload is SongInfo songInfo)
 			{
-				UpdateStatusBar("正在播放: " + songInfo.Name + " - " + songInfo.Artist);
+				UpdateStatusBar(L.F($"Now playing: {songInfo.Name} - {songInfo.Artist}"));
 			}
 			else
 			{
-				UpdateStatusBar("正在播放");
+				UpdateStatusBar(L.T("Now playing"));
 			}
 			break;
 		case CommandType.Pause:
-			UpdateStatusBar("已暂停");
+			UpdateStatusBar(L.T("Paused"));
 			break;
 		case CommandType.Resume:
-			UpdateStatusBar("正在播放");
+			UpdateStatusBar(L.T("Now playing"));
 			break;
 		case CommandType.Seek:
-			UpdateStatusBar("跳转完成");
+			UpdateStatusBar(L.T("Jump complete"));
 			break;
 		case CommandType.Next:
 		case CommandType.Previous:
@@ -2189,15 +2189,15 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 		switch (state)
 		{
 		case PlaybackState.Idle:
-			playPauseButton.Text = "播放";
+			playPauseButton.Text = L.T("Play");
 			playPauseButton.Enabled = true;
 			break;
 		case PlaybackState.Loading:
-			playPauseButton.Text = AppendTrialMarker("加载中...", currentSong);
+			playPauseButton.Text = AppendTrialMarker(L.T("Loading…", "playback"), currentSong);
 			playPauseButton.Enabled = false;
 			break;
 		case PlaybackState.Buffering:
-			playPauseButton.Text = AppendTrialMarker("缓冲中...", currentSong);
+			playPauseButton.Text = AppendTrialMarker(L.T("Buffering…"), currentSong);
 			playPauseButton.Enabled = true;
 			break;
 		case PlaybackState.Playing:
@@ -2209,7 +2209,7 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 			playPauseButton.Enabled = true;
 			break;
 		case PlaybackState.Stopped:
-			playPauseButton.Text = "播放";
+			playPauseButton.Text = L.T("Play");
 			playPauseButton.Enabled = true;
 			break;
 		}

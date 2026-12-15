@@ -51,9 +51,9 @@ namespace YTPlayer.Forms.Download
         private const int CompletedColumnTime = 7;
         private const int CompletedColumnSize = 8;
 
-        private const string ActivePlaceholderText = "暂无正在下载的任务，按 F5 刷新";
-        private const string UploadPlaceholderText = "暂无正在上传的任务，按 F5 刷新";
-        private const string CompletedPlaceholderText = "暂无已完成的任务，按 F5 刷新";
+        private static string ActivePlaceholderText => L.T("No active downloads. Press F5 to refresh.");
+        private static string UploadPlaceholderText => L.T("No active uploads. Press F5 to refresh.");
+        private static string CompletedPlaceholderText => L.T("No completed transfers. Press F5 to refresh.");
         private static readonly object ActivePlaceholderTag = new object();
         private static readonly object UploadPlaceholderTag = new object();
         private static readonly object CompletedPlaceholderTag = new object();
@@ -180,18 +180,41 @@ namespace YTPlayer.Forms.Download
         /// <summary>
         /// 初始化 ListView
         /// </summary>
-        private void InitializeListViews()
+        private void ApplyTransferCaptions()
         {
-            ConfigureTransferListView(lvActive, "下载任务列表", LvActive_MouseClick);
-            ConfigureTransferListView(lvUpload, "上传任务列表", LvUpload_MouseClick);
-            ConfigureTransferListView(lvCompleted, "已完成任务列表", LvCompleted_MouseClick);
-
-            ConfigureActiveTransferListColumns(lvActive, "来源视图");
-            ConfigureActiveTransferListColumns(lvUpload, "目标视图");
+            tabPageActive.Text = L.T("Downloads");
+            btnCancelAll.Text = L.T("Cancel all");
+            tabPageUpload.Text = L.T("Uploads");
+            btnCancelAllUpload.Text = L.T("Cancel all");
+            tabPageCompleted.Text = L.T("Completed");
+            btnClearAll.Text = L.T("Clear all");
+            Text = L.T("Transfer manager");
+            openDirectory.Text = L.T("&Open download folder");
+            lvActive.AccessibleName = L.T("Download tasks");
+            lvUpload.AccessibleName = L.T("Upload tasks");
+            lvCompleted.AccessibleName = L.T("Completed transfers");
+            ConfigureActiveTransferListColumns(lvActive, L.T("Source view"));
+            ConfigureActiveTransferListColumns(lvUpload, L.T("Destination view"));
             ConfigureCompletedListColumns(lvCompleted);
         }
 
-        private void ConfigureTransferListView(ListView listView, string accessibleName, MouseEventHandler mouseHandler)
+        internal void RefreshLanguage()
+        {
+            ApplyTransferCaptions();
+            FitTransferColumns(lvActive);
+            FitTransferColumns(lvUpload);
+            FitTransferColumns(lvCompleted);
+            RefreshLists();
+        }
+
+        private void InitializeListViews()
+        {
+            ConfigureTransferListView(lvActive, LvActive_MouseClick);
+            ConfigureTransferListView(lvUpload, LvUpload_MouseClick);
+            ConfigureTransferListView(lvCompleted, LvCompleted_MouseClick);
+        }
+
+        private void ConfigureTransferListView(ListView listView, MouseEventHandler mouseHandler)
         {
             listView.View = View.Details;
             listView.FullRowSelect = true;
@@ -199,7 +222,6 @@ namespace YTPlayer.Forms.Download
             listView.MultiSelect = false;
             listView.HideSelection = false;
             listView.LabelWrap = false;
-            listView.AccessibleName = accessibleName;
             listView.AccessibleRole = AccessibleRole.Table;
 
             listView.MouseClick += mouseHandler;
@@ -209,31 +231,63 @@ namespace YTPlayer.Forms.Download
             listView.HandleCreated += TransferListView_HandleCreated;
         }
 
+        private static void ApplyColumnHeaders(ListView list, params (string Label, int Width)[] columns)
+        {
+            for (int i = 0; i < columns.Length; i++)
+            {
+                if (i < list.Columns.Count) list.Columns[i].Text = columns[i].Label;
+                else list.Columns.Add(columns[i].Label, columns[i].Width);
+            }
+        }
+
         private static void ConfigureActiveTransferListColumns(ListView listView, string viewColumnHeader)
         {
-            listView.Columns.Clear();
-            listView.Columns.Add(string.Empty, 0);
-            listView.Columns.Add("序号", SequenceColumnVisibleWidth);
-            listView.Columns.Add("状态", 96);
-            listView.Columns.Add("名称", 280);
-            listView.Columns.Add("时长", 90);
-            listView.Columns.Add(viewColumnHeader, 230);
-            listView.Columns.Add("进度", 120);
-            listView.Columns.Add("速度", 120);
+            ApplyColumnHeaders(listView,
+                (string.Empty, 0),
+                (L.T("No."), SequenceColumnVisibleWidth),
+                (L.T("Status"), 96),
+                (L.T("Name"), 280),
+                (L.T("Duration"), 90),
+                (viewColumnHeader, 230),
+                (L.T("Progress"), 120),
+                (L.T("Speed"), 120));
         }
 
         private static void ConfigureCompletedListColumns(ListView listView)
         {
-            listView.Columns.Clear();
-            listView.Columns.Add(string.Empty, 0);
-            listView.Columns.Add("序号", SequenceColumnVisibleWidth);
-            listView.Columns.Add("名称", 220);
-            listView.Columns.Add("时长", 90);
-            listView.Columns.Add("类型", 90);
-            listView.Columns.Add("来源列表", 170);
-            listView.Columns.Add("状态", 90);
-            listView.Columns.Add("完成时间", 170);
-            listView.Columns.Add("文件大小", 120);
+            ApplyColumnHeaders(listView,
+                (string.Empty, 0),
+                (L.T("No."), SequenceColumnVisibleWidth),
+                (L.T("Name"), 220),
+                (L.T("Duration"), 90),
+                (L.T("Type"), 90),
+                (L.T("Source list"), 170),
+                (L.T("Status"), 90),
+                (L.T("Completed at"), 170),
+                (L.T("File size"), 120));
+        }
+
+        private static int TransferHeaderWidth(ListView list, ColumnHeader column) =>
+            TextRenderer.MeasureText(column.Text, list.Font, Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width
+            + list.LogicalToDeviceUnits(12);
+
+        // Set initial widths after native scaling. Leave later manual resizes alone.
+        private void FitTransferColumns(ListView list)
+        {
+            if (list.Columns.Count < ActiveColumnCount) return;
+            int available = list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth;
+            int name = list == lvCompleted ? CompletedColumnName : ActiveColumnName;
+            for (int i = SequenceColumnIndex; i < list.Columns.Count; i++)
+            {
+                if (i == SequenceColumnIndex && _hideTransferSequenceNumbers) continue;
+                ColumnHeader column = list.Columns[i];
+                int width = Math.Max(column.Width, TransferHeaderWidth(list, column));
+                if (list == lvCompleted && i == CompletedColumnTime)
+                    width = Math.Max(width, TextRenderer.MeasureText("2026-12-31 23:59:59", list.Font).Width + list.LogicalToDeviceUnits(8));
+                column.Width = width;
+                available -= width;
+            }
+            if (available > 0) list.Columns[name].Width += available;
         }
 
         private void ApplyTransferSequenceColumnVisibility()
@@ -255,7 +309,8 @@ namespace YTPlayer.Forms.Download
             }
 
             listView.Columns[HiddenAccessibilityColumnIndex].Width = 0;
-            listView.Columns[SequenceColumnIndex].Width = _hideTransferSequenceNumbers ? 0 : SequenceColumnVisibleWidth;
+            ColumnHeader sequence = listView.Columns[SequenceColumnIndex];
+            sequence.Width = _hideTransferSequenceNumbers ? 0 : Math.Max(SequenceColumnVisibleWidth, TransferHeaderWidth(listView, sequence));
         }
 
         private void ToggleTransferSequenceNumberHidden()
@@ -268,7 +323,7 @@ namespace YTPlayer.Forms.Download
             ApplyTransferSequenceColumnVisibility();
             SaveTransferAccessibilitySettings();
 
-            string announce = _hideTransferSequenceNumbers ? "已隐藏序号" : "已显示序号";
+            string announce = _hideTransferSequenceNumbers ? L.T("Row numbers hidden") : L.T("Row numbers shown");
             AccessibleDescription = announce;
             RaiseAccessibilityAnnouncement(announce, AutomationNotificationProcessing.All);
             try
@@ -437,9 +492,7 @@ namespace YTPlayer.Forms.Download
                             // 不打断“已显示/已隐藏序号”提示，采用 polite 方式补播焦点项。
                             RaiseAccessibilityAnnouncement(
                                 speech,
-                                AutomationNotificationProcessing.CurrentThenMostRecent,
-                                notifyMsaa: true,
-                                updateLabelText: true);
+                                AutomationNotificationProcessing.CurrentThenMostRecent);
                         }
                     }
                     finally
@@ -460,9 +513,7 @@ namespace YTPlayer.Forms.Download
 
         private void RaiseAccessibilityAnnouncement(
             string text,
-            AutomationNotificationProcessing processing = AutomationNotificationProcessing.ImportantMostRecent,
-            bool notifyMsaa = true,
-            bool updateLabelText = true)
+            AutomationNotificationProcessing processing = AutomationNotificationProcessing.ImportantMostRecent)
         {
             if (string.IsNullOrWhiteSpace(text))
             {
@@ -486,29 +537,7 @@ namespace YTPlayer.Forms.Download
             _lastAnnouncementText = trimmed;
             _lastAnnouncementAt = now;
 
-            if (updateLabelText)
-            {
-                _accessibilityAnnouncementLabel.Text = trimmed;
-                _accessibilityAnnouncementLabel.AccessibleName = trimmed;
-                _accessibilityAnnouncementLabel.AccessibleDescription = trimmed;
-            }
-
-            try
-            {
-                _accessibilityAnnouncementLabel.AccessibilityObject.RaiseAutomationNotification(
-                    AutomationNotificationKind.Other,
-                    processing,
-                    trimmed);
-            }
-            catch
-            {
-            }
-
-            if (notifyMsaa)
-            {
-                NotifyAccessibilityClients(_accessibilityAnnouncementLabel, AccessibleEvents.NameChange, -1);
-                NotifyAccessibilityClients(_accessibilityAnnouncementLabel, AccessibleEvents.ValueChange, -1);
-            }
+            AccessibilityAnnouncement.Raise(_accessibilityAnnouncementLabel, trimmed, processing);
         }
 
         private void EnsureAccessibilityAnnouncementLabel()
@@ -851,8 +880,8 @@ namespace YTPlayer.Forms.Download
         private void BtnCancelAll_Click(object? sender, EventArgs e)
         {
             var result = MessageBox.Show(
-                "确定要取消所有进行中的下载任务吗？\n未完成的文件将被删除。",
-                "确认",
+                L.T("Cancel all active downloads?\nIncomplete files will be deleted."),
+                L.T("Confirm"),
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning);
 
@@ -866,8 +895,8 @@ namespace YTPlayer.Forms.Download
         private void BtnCancelAllUpload_Click(object? sender, EventArgs e)
         {
             var result = MessageBox.Show(
-                "确定要取消所有进行中的上传任务吗？",
-                "确认",
+                L.T("Cancel all active uploads?"),
+                L.T("Confirm"),
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning);
 
@@ -881,8 +910,8 @@ namespace YTPlayer.Forms.Download
         private void BtnClearAll_Click(object? sender, EventArgs e)
         {
             var result = MessageBox.Show(
-                "确定要清除所有已完成的任务记录吗？",
-                "确认",
+                L.T("Clear all completed transfers from the list?"),
+                L.T("Confirm"),
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question);
 
@@ -1076,6 +1105,7 @@ namespace YTPlayer.Forms.Download
                 return;
             }
 
+            FitTransferColumns(listView);
             AccessibilityPropertyService.TrySetControlRole(listView.Handle, AccessibleRole.Table);
             try
             {
@@ -1200,7 +1230,7 @@ namespace YTPlayer.Forms.Download
                 // 暂停/继续
                 if (_selectedDownloadTask.Status == DownloadStatus.Downloading)
                 {
-                    var pauseItem = new ToolStripMenuItem("暂停");
+                    var pauseItem = new ToolStripMenuItem(L.T("Pause"));
                     pauseItem.Click += (s, e) =>
                     {
                         if (_selectedDownloadTask != null)
@@ -1212,7 +1242,7 @@ namespace YTPlayer.Forms.Download
                 }
                 else if (_selectedDownloadTask.Status == DownloadStatus.Paused)
                 {
-                    var resumeItem = new ToolStripMenuItem("继续");
+                    var resumeItem = new ToolStripMenuItem(L.T("Resume"));
                     resumeItem.Click += (s, e) =>
                     {
                         if (_selectedDownloadTask != null)
@@ -1224,7 +1254,7 @@ namespace YTPlayer.Forms.Download
                 }
 
                 // 删除
-                var cancelItem = new ToolStripMenuItem("删除(&R)") { ShortcutKeyDisplayString = "Delete" };
+                var cancelItem = new ToolStripMenuItem(L.T("Delete (&R)")) { ShortcutKeyDisplayString = "Delete" };
                 cancelItem.Click += (s, e) =>
                 {
                     if (_selectedDownloadTask != null)
@@ -1237,7 +1267,7 @@ namespace YTPlayer.Forms.Download
                 menu.Items.Add(new ToolStripSeparator());
 
                 // 复制下载链接
-                var copyUrlItem = new ToolStripMenuItem("复制下载链接");
+                var copyUrlItem = new ToolStripMenuItem(L.T("Copy download link"));
                 copyUrlItem.Click += (s, e) =>
                 {
                     TryCopySelectedDownloadUrlToClipboard();
@@ -1254,7 +1284,7 @@ namespace YTPlayer.Forms.Download
 
             if (isDownload && _selectedDownloadTask != null)
             {
-                var removeItem = new ToolStripMenuItem("清除(&R)") { ShortcutKeyDisplayString = "Delete" };
+                var removeItem = new ToolStripMenuItem(L.T("Clea&r")) { ShortcutKeyDisplayString = "Delete" };
                 removeItem.Click += (s, e) =>
                 {
                     if (_selectedDownloadTask != null)
@@ -1266,7 +1296,7 @@ namespace YTPlayer.Forms.Download
 
                 menu.Items.Add(new ToolStripSeparator());
 
-                var copyUrlItem = new ToolStripMenuItem("复制下载链接");
+                var copyUrlItem = new ToolStripMenuItem(L.T("Copy download link"));
                 copyUrlItem.Click += (s, e) =>
                 {
                     TryCopySelectedDownloadUrlToClipboard();
@@ -1275,7 +1305,7 @@ namespace YTPlayer.Forms.Download
             }
             else if (!isDownload && _selectedUploadTask != null)
             {
-                var removeItem = new ToolStripMenuItem("清除(&R)") { ShortcutKeyDisplayString = "Delete" };
+                var removeItem = new ToolStripMenuItem(L.T("Clea&r")) { ShortcutKeyDisplayString = "Delete" };
                 removeItem.Click += (s, e) =>
                 {
                     if (_selectedUploadTask != null)
@@ -1576,7 +1606,7 @@ namespace YTPlayer.Forms.Download
 
                 SetSubItemText(item, CompletedColumnName, FormatTaskTitle(downloadTask));
                 SetSubItemText(item, CompletedColumnDuration, GetDownloadDurationText(downloadTask));
-                SetSubItemText(item, CompletedColumnType, downloadTask.ContentType == DownloadContentType.Lyrics ? "歌词下载" : "下载");
+                SetSubItemText(item, CompletedColumnType, downloadTask.ContentType == DownloadContentType.Lyrics ? L.T("Lyrics download") : L.T("Download"));
                 SetSubItemText(item, CompletedColumnSource, downloadTask.SourceList);
                 SetSubItemText(item, CompletedColumnStatus, GetStatusText(downloadTask.Status));
                 SetSubItemText(item, CompletedColumnTime, completedTime);
@@ -1591,7 +1621,7 @@ namespace YTPlayer.Forms.Download
 
                 SetSubItemText(item, CompletedColumnName, uploadTask.FileName);
                 SetSubItemText(item, CompletedColumnDuration, duration);
-                SetSubItemText(item, CompletedColumnType, "上传");
+                SetSubItemText(item, CompletedColumnType, L.T("Upload"));
                 SetSubItemText(item, CompletedColumnSource, uploadTask.SourceList);
                 SetSubItemText(item, CompletedColumnStatus, GetUploadStatusText(uploadTask.Status));
                 SetSubItemText(item, CompletedColumnTime, completedTime);
@@ -2325,7 +2355,7 @@ namespace YTPlayer.Forms.Download
                 parts.Add(value);
             }
 
-            return parts.Count > 0 ? string.Join("，", parts) : GetPrimaryText(listView, item);
+            return parts.Count > 0 ? string.Join(L.T(", "), parts) : GetPrimaryText(listView, item);
         }
 
         private static bool IsInteractionFocusItem(ListView listView, ListViewItem item)
@@ -2352,13 +2382,13 @@ namespace YTPlayer.Forms.Download
             switch (status)
             {
                 case DownloadStatus.Pending:
-                    return "等待下载";
+                    return L.T("Queued for download");
                 case DownloadStatus.Downloading:
-                    return "进行中";
+                    return L.T("In progress");
                 case DownloadStatus.Paused:
-                    return "已暂停";
+                    return L.T("Paused");
                 default:
-                    return "进行中";
+                    return L.T("In progress");
             }
         }
 
@@ -2367,13 +2397,13 @@ namespace YTPlayer.Forms.Download
             switch (status)
             {
                 case UploadStatus.Pending:
-                    return "等待下载";
+                    return L.T("Queued for download");
                 case UploadStatus.Uploading:
-                    return "进行中";
+                    return L.T("In progress");
                 case UploadStatus.Paused:
-                    return "已暂停";
+                    return L.T("Paused");
                 default:
-                    return "进行中";
+                    return L.T("In progress");
             }
         }
 
@@ -2382,19 +2412,19 @@ namespace YTPlayer.Forms.Download
             switch (status)
             {
                 case DownloadStatus.Pending:
-                    return "等待中";
+                    return L.T("Waiting");
                 case DownloadStatus.Downloading:
-                    return "下载中";
+                    return L.T("Downloads");
                 case DownloadStatus.Paused:
-                    return "已暂停";
+                    return L.T("Paused");
                 case DownloadStatus.Completed:
-                    return "已完成";
+                    return L.T("Completed");
                 case DownloadStatus.Failed:
-                    return "失败";
+                    return L.T("Failed");
                 case DownloadStatus.Cancelled:
-                    return "已取消";
+                    return L.T("Canceled");
                 default:
-                    return "未知";
+                    return L.T("Unknown");
             }
         }
 
@@ -2403,19 +2433,19 @@ namespace YTPlayer.Forms.Download
             switch (status)
             {
                 case UploadStatus.Pending:
-                    return "等待中";
+                    return L.T("Waiting");
                 case UploadStatus.Uploading:
-                    return "上传中";
+                    return L.T("Uploads");
                 case UploadStatus.Paused:
-                    return "已暂停";
+                    return L.T("Paused");
                 case UploadStatus.Completed:
-                    return "已完成";
+                    return L.T("Completed");
                 case UploadStatus.Failed:
-                    return "失败";
+                    return L.T("Failed");
                 case UploadStatus.Cancelled:
-                    return "已取消";
+                    return L.T("Canceled");
                 default:
-                    return "未知";
+                    return L.T("Unknown");
             }
         }
 
@@ -2427,7 +2457,7 @@ namespace YTPlayer.Forms.Download
             }
 
             return task.ContentType == DownloadContentType.Lyrics
-                ? $"{task.Song.Name} (歌词)"
+                ? L.F($"{task.Song.Name} (lyrics)")
                 : task.Song.Name;
         }
 
@@ -2476,7 +2506,7 @@ namespace YTPlayer.Forms.Download
                 return task.Song.PodcastRadioName;
             }
 
-            return "下载";
+            return L.T("Download");
         }
 
         private string GetDownloadProgressText(DownloadTask task)
@@ -2561,7 +2591,7 @@ namespace YTPlayer.Forms.Download
                 return task.SourceList;
             }
 
-            return "云盘";
+            return L.T("Cloud drive");
         }
 
         #endregion
@@ -2577,7 +2607,7 @@ namespace YTPlayer.Forms.Download
                 // 暂停/继续
                 if (_selectedUploadTask.Status == UploadStatus.Uploading)
                 {
-                    var pauseItem = new ToolStripMenuItem("暂停");
+                    var pauseItem = new ToolStripMenuItem(L.T("Pause"));
                     pauseItem.Click += (s, e) =>
                     {
                         if (_selectedUploadTask != null)
@@ -2589,7 +2619,7 @@ namespace YTPlayer.Forms.Download
                 }
                 else if (_selectedUploadTask.Status == UploadStatus.Paused)
                 {
-                    var resumeItem = new ToolStripMenuItem("继续");
+                    var resumeItem = new ToolStripMenuItem(L.T("Resume"));
                     resumeItem.Click += (s, e) =>
                     {
                         if (_selectedUploadTask != null)
@@ -2601,7 +2631,7 @@ namespace YTPlayer.Forms.Download
                 }
 
                 // 删除
-                var cancelItem = new ToolStripMenuItem("删除(&R)") { ShortcutKeyDisplayString = "Delete" };
+                var cancelItem = new ToolStripMenuItem(L.T("Delete (&R)")) { ShortcutKeyDisplayString = "Delete" };
                 cancelItem.Click += (s, e) =>
                 {
                     if (_selectedUploadTask != null)

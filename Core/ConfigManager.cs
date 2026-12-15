@@ -2,11 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using YTPlayer.Models;
+using YTPlayer.Models.Download;
 using YTPlayer.Utils;
-using YTPlayer.Core.Auth;
 
 namespace YTPlayer.Core
 {
@@ -17,7 +18,8 @@ namespace YTPlayer.Core
     public class ConfigManager
     {
         private static readonly object _lock = ApplicationStorage.SyncRoot;
-        private static ConfigManager? _instance;
+        private static volatile ConfigManager? _instance;
+        private readonly ConditionalWeakTable<ConfigModel, JObject> _snapshots = new ConditionalWeakTable<ConfigModel, JObject>();
 
         internal const int MaxSearchHistoryCount = 50;
 
@@ -72,6 +74,7 @@ namespace YTPlayer.Core
         /// </summary>
         private ConfigManager()
         {
+            using var transaction = StorageTransaction.Enter();
             EnsureConfigDirectoryExists();
             MigrateLegacyConfigFileIfNeeded();
         }
@@ -90,7 +93,7 @@ namespace YTPlayer.Core
             }
             catch (Exception ex)
             {
-                throw new InvalidOperationException($"无法创建配置目录: {ConfigDirectory}", ex);
+                throw new InvalidOperationException(L.F($"Cannot create settings folder. {ConfigDirectory}"), ex);
             }
         }
 
@@ -115,7 +118,7 @@ namespace YTPlayer.Core
                     return;
                 }
 
-                File.Copy(legacyPath, ConfigFilePath, false);
+                StorageTransaction.WriteBytes(ConfigFilePath, File.ReadAllBytes(legacyPath));
                 System.Diagnostics.Debug.WriteLine($"[ConfigManager] legacy config.json 已复制到程序目录: {ConfigFilePath}");
             }
             catch (Exception ex)
@@ -178,131 +181,119 @@ namespace YTPlayer.Core
         {
             lock (_lock)
             {
+                using var transaction = StorageTransaction.Enter();
+                EnsureConfigDirectoryExists();
+                if (!File.Exists(ConfigFilePath))
+                {
+                    var initial = CreateDefaultConfig();
+                    Persist(initial, new JObject(), null);
+                    return initial;
+                }
+
+                JObject disk;
+                ConfigModel config;
                 try
                 {
-                    // 如果配置文件不存在，创建默认配置
-                    if (!File.Exists(ConfigFilePath))
-                    {
-                        var defaultConfig = CreateDefaultConfig();
-                        Save(defaultConfig);
-                        return defaultConfig;
-                    }
-
-                    // 读取配置文件
-                    string json = File.ReadAllText(ConfigFilePath);
-
-                    bool hasFocusFollowPlaybackField = false;
-                    bool hasValidFocusFollowPlaybackField = false;
-                    try
-                    {
-                        var root = JObject.Parse(json);
-                        if (root.TryGetValue(nameof(ConfigModel.FocusFollowPlayback), StringComparison.OrdinalIgnoreCase, out JToken? focusFollowPlaybackToken))
-                        {
-                            hasFocusFollowPlaybackField = true;
-                            hasValidFocusFollowPlaybackField = focusFollowPlaybackToken.Type == JTokenType.Boolean;
-                        }
-                    }
-                    catch (JsonException)
-                    {
-                        // Ignore here; the outer JsonException handler will process corrupted config.
-                    }
-
-                    // Deserialize config.
-                    var config = JsonConvert.DeserializeObject<ConfigModel>(json);
-
-                    // Fallback to default config when deserialization fails.
-                    if (config == null)
-                    {
-                        config = CreateDefaultConfig();
-                        Save(config);
-                    }
+                    disk = StorageTransaction.ReadObject(ConfigFilePath);
+                    var follow = disk.GetValue(nameof(ConfigModel.FocusFollowPlayback), StringComparison.OrdinalIgnoreCase);
+                    bool repairFollow = follow?.Type != JTokenType.Boolean;
+                    if (repairFollow) follow?.Parent?.Remove();
+                    var source = NormalizeLyricOutput(disk);
+                    config = source.ToObject<ConfigModel>() ?? throw new JsonReaderException(L.T("Settings are empty."));
+                    if (ValidateAndFixConfig(config) || repairFollow || !ReferenceEquals(source, disk))
+                        Persist(config, disk, null);
                     else
-                    {
-                        bool changed = false;
-                        if (!hasFocusFollowPlaybackField || !hasValidFocusFollowPlaybackField)
-                        {
-                            config.FocusFollowPlayback = true;
-                            changed = true;
-                        }
-
-                        // Validate and auto-fix persisted config.
-                        changed = ValidateAndFixConfig(config) || changed;
-                        if (changed)
-                        {
-                            Save(config);
-                        }
-                    }
-
+                        _snapshots.Add(config, JObject.FromObject(config));
                     return config;
-
                 }
                 catch (JsonException ex)
                 {
-                    // JSON 解析错误，备份旧文件并创建新配置
-                    BackupCorruptedConfig();
-                    var defaultConfig = CreateDefaultConfig();
-                    Save(defaultConfig);
-
-                    throw new InvalidOperationException("配置文件损坏，已创建新的默认配置", ex);
-                }
-                catch (IOException ex)
-                {
-                    throw new InvalidOperationException("无法读取配置文件", ex);
-                }
-                catch (Exception ex)
-                {
-                    throw new InvalidOperationException("加载配置时发生未知错误", ex);
+                    // Do not replace a potentially recoverable file on I/O or lock failures.
+                    StorageTransaction.BackupCorruptedFile(ConfigFilePath);
+                    var initial = CreateDefaultConfig();
+                    Persist(initial, new JObject(), null);
+                    throw new InvalidOperationException(L.T("The settings file was damaged. Default settings have been created."), ex);
                 }
             }
         }
 
-        /// <summary>
-        /// 保存配置到文件
-        /// </summary>
-        /// <param name="config">配置对象</param>
+        // Older builds stored two booleans. Preserve an explicit opt-out and
+        // prefer the desktop if both were set. Never infer global speech from
+        // an invalid new value or reset unrelated settings on a parse error.
+        private static JObject NormalizeLyricOutput(JObject disk)
+        {
+            const string key = nameof(ConfigModel.LyricOutputMode);
+            var stored = disk.GetValue(key, StringComparison.OrdinalIgnoreCase);
+            var desktop = disk.GetValue("DesktopLyricsEnabled", StringComparison.OrdinalIgnoreCase);
+            var reading = disk.GetValue("LyricsReadingEnabled", StringComparison.OrdinalIgnoreCase);
+            LyricOutputMode mode = LyricOutputMode.InApp;
+            if (stored == null)
+            {
+                if (desktop?.Type == JTokenType.Boolean && (bool)desktop) mode = LyricOutputMode.Desktop;
+                else if (reading?.Type == JTokenType.Boolean && !(bool)reading) mode = LyricOutputMode.Off;
+            }
+            else if (stored.Type == JTokenType.String && Enum.TryParse<LyricOutputMode>((string?)stored, true, out var value)
+                && Enum.IsDefined(value) && value.ToString().Equals((string?)stored, StringComparison.OrdinalIgnoreCase))
+            {
+                if (desktop == null && reading == null && (string?)disk[key] == value.ToString()) return disk;
+                mode = value;
+            }
+
+            var normalized = (JObject)disk.DeepClone();
+            normalized.Property(key, StringComparison.OrdinalIgnoreCase)?.Remove();
+            normalized[key] = mode.ToString();
+            return normalized;
+        }
+
         public void Save(ConfigModel config)
         {
-            if (config == null)
-            {
-                throw new ArgumentNullException(nameof(config), "配置对象不能为空");
-            }
-
+            ArgumentNullException.ThrowIfNull(config);
             lock (_lock)
             {
-                try
-                {
-                    // 确保配置目录存在
-                    EnsureConfigDirectoryExists();
-
-                    // 验证和修复配置
-                    ValidateAndFixConfig(config);
-
-                    // 序列化配置
-                    var settings = new JsonSerializerSettings
-                    {
-                        Formatting = Formatting.Indented,
-                        NullValueHandling = NullValueHandling.Include
-                    };
-
-                    string json = JsonConvert.SerializeObject(config, settings);
-
-                    // 写入临时文件
-                    string tempFile = ConfigFilePath + ".tmp";
-                    File.WriteAllText(tempFile, json);
-
-                    // 用临时文件替换原文件（原子操作，不再生成 .bak 文件）
-                    File.Copy(tempFile, ConfigFilePath, true);
-                    File.Delete(tempFile);
-                }
-                catch (IOException ex)
-                {
-                    throw new InvalidOperationException("无法保存配置文件", ex);
-                }
-                catch (Exception ex)
-                {
-                    throw new InvalidOperationException("保存配置时发生未知错误", ex);
-                }
+                using var transaction = StorageTransaction.Enter();
+                EnsureConfigDirectoryExists();
+                bool exists = File.Exists(ConfigFilePath);
+                var disk = exists ? StorageTransaction.ReadObject(ConfigFilePath) : new JObject();
+                _snapshots.TryGetValue(config, out JObject? baseline);
+                Persist(config, disk, exists ? baseline : null);
             }
+        }
+
+        private void Persist(ConfigModel config, JObject disk, JObject? baseline)
+        {
+            ValidateAndFixConfig(config);
+            var local = JObject.FromObject(config);
+            // Position, queue and source form one resume point. Likewise a window
+            // rectangle must not combine dimensions from different instances.
+            var merged = StorageTransaction.Merge(disk, baseline, local, "LastPlaying", "Window", "DesktopLyricsBounds");
+            merged.Property("LyricsReadingEnabled", StringComparison.OrdinalIgnoreCase)?.Remove();
+            merged.Property("DesktopLyricsEnabled", StringComparison.OrdinalIgnoreCase)?.Remove();
+            const string history = nameof(ConfigModel.SearchHistory);
+            if (baseline?[history] is JArray before && disk[history] is JArray latest &&
+                !JToken.DeepEquals(before, local[history]) && !JToken.DeepEquals(before, latest))
+            {
+                var entries = MergeHistory(before, config.SearchHistory, latest);
+                config.SearchHistory = entries;
+                merged[history] = local[history] = JArray.FromObject(entries);
+            }
+            if (!JToken.DeepEquals(merged, disk))
+                StorageTransaction.WriteJson(ConfigFilePath, merged);
+            _snapshots.AddOrUpdate(config, local);
+        }
+
+        private static List<string> MergeHistory(JArray before, List<string> local, JArray latest)
+        {
+            if (local.Count == 0) return new List<string>();
+            var comparer = StringComparer.OrdinalIgnoreCase;
+            // Search moves a keyword to the front. Only replay that new prefix:
+            // copying a stale suffix would undo a clear from another instance.
+            var old = before.Values<string>().OfType<string>().ToList();
+            int suffix = local.Count;
+            for (int i = old.Count - 1; i >= 0 && suffix > 0; i--)
+                if (comparer.Equals(old[i], local[suffix - 1])) suffix--;
+            var removed = old.Except(local, comparer).ToHashSet(comparer);
+            return local.Take(suffix).Concat(latest.Values<string>().OfType<string>().Where(s => !removed.Contains(s)))
+                .Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(comparer).Take(MaxSearchHistoryCount).ToList();
         }
 
         /// <summary>
@@ -311,7 +302,7 @@ namespace YTPlayer.Core
         /// <returns>默认配置对象</returns>
         public ConfigModel CreateDefaultConfig()
         {
-            return new ConfigModel
+            var config = new ConfigModel
             {
                 // 基础设置
                 Volume = 0.5,
@@ -355,6 +346,8 @@ namespace YTPlayer.Core
                 LastPlayingSourceIndex = -1,
                 LyricsFontSize = 12
             };
+            _snapshots.Add(config, JObject.FromObject(config));
+            return config;
         }
 
         /// <summary>
@@ -369,6 +362,12 @@ namespace YTPlayer.Core
             }
 
             bool changed = false;
+
+            if (!Enum.IsDefined(config.LyricOutputMode))
+            {
+                config.LyricOutputMode = LyricOutputMode.InApp;
+                changed = true;
+            }
 
             // 验证音量范围（0-1）
             if (config.Volume < 0 || config.Volume > 1)
@@ -431,6 +430,14 @@ namespace YTPlayer.Core
                     config.SearchHistory = cleanedHistory;
                     changed = true;
                 }
+            }
+
+            var parts = DownloadNamePart.Normalize(config.DownloadNameParts);
+            if (config.DownloadNameParts == null || config.DownloadNameParts.Any(p => p == null) ||
+                !config.DownloadNameParts.Select(p => (p.Key, p.Enabled)).SequenceEqual(parts.Select(p => (p.Key, p.Enabled))))
+            {
+                config.DownloadNameParts = parts;
+                changed = true;
             }
 
             // 验证下载目录路径（仅在为空时设置默认值，不要重置已有配置）
@@ -621,29 +628,6 @@ namespace YTPlayer.Core
         }
 
         /// <summary>
-        /// 备份损坏的配置文件
-        /// </summary>
-        private void BackupCorruptedConfig()
-        {
-            try
-            {
-                if (File.Exists(ConfigFilePath))
-                {
-                    string timestamp = DateTime.Now.ToString("yyyyMMddHHmmss");
-                    string backupPath = Path.Combine(
-                        ConfigDirectory,
-                        $"config.corrupted.{timestamp}.json"
-                    );
-                    File.Copy(ConfigFilePath, backupPath, true);
-                }
-            }
-            catch
-            {
-                // 忽略备份失败
-            }
-        }
-
-        /// <summary>
         /// 重置为默认配置
         /// </summary>
         /// <returns>默认配置对象</returns>
@@ -652,7 +636,9 @@ namespace YTPlayer.Core
             lock (_lock)
             {
                 var defaultConfig = CreateDefaultConfig();
-                Save(defaultConfig);
+                using var transaction = StorageTransaction.Enter();
+                EnsureConfigDirectoryExists();
+                Persist(defaultConfig, new JObject(), null);
                 return defaultConfig;
             }
         }

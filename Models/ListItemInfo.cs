@@ -22,7 +22,8 @@ namespace YTPlayer.Models
         /// <summary>播客节目</summary>
         PodcastEpisode,
         /// <summary>分类入口（用于主页）</summary>
-        Category
+        Category,
+        Listener
     }
 
     /// <summary>
@@ -32,6 +33,9 @@ namespace YTPlayer.Models
     {
         /// <summary>列表项类型。</summary>
         public ListItemType Type { get; set; }
+
+        public long ListenerId { get; set; }
+        public string? ListenerName { get; set; }
 
         /// <summary>歌曲信息。</summary>
         public SongInfo? Song { get; set; }
@@ -82,6 +86,7 @@ namespace YTPlayer.Models
                     ListItemType.Podcast => Podcast?.Id.ToString(),
                     ListItemType.PodcastEpisode => PodcastEpisode?.ProgramId.ToString(),
                     ListItemType.Category => CategoryId,
+                    ListItemType.Listener => ListenerId.ToString(System.Globalization.CultureInfo.InvariantCulture),
                     _ => null
                 };
             }
@@ -103,6 +108,7 @@ namespace YTPlayer.Models
                     ListItemType.Podcast => Podcast?.Name ?? string.Empty,
                     ListItemType.PodcastEpisode => PodcastEpisode?.Name ?? string.Empty,
                     ListItemType.Category => CategoryName ?? string.Empty,
+                    ListItemType.Listener => ListenerName ?? string.Empty,
                     _ => string.Empty
                 };
             }
@@ -145,7 +151,7 @@ namespace YTPlayer.Models
                     ListItemType.Album => AlbumDisplayHelper.BuildTrackAndYearLabel(Album),
                     ListItemType.Artist => BuildArtistExtraInfo(),
                     ListItemType.Podcast => Podcast != null && Podcast.ProgramCount > 0
-                        ? $"{Podcast.ProgramCount} 个节目"
+                        ? L.F($"Episodes: {Podcast.ProgramCount}")
                         : string.Empty,
                     ListItemType.PodcastEpisode => BuildPodcastEpisodeExtraInfo(),
                     ListItemType.Category => BuildCategoryExtraInfo(),
@@ -164,6 +170,7 @@ namespace YTPlayer.Models
                 return Type switch
                 {
                     ListItemType.Category => CategoryDescription ?? string.Empty,
+                    ListItemType.Listener => L.T("Press Enter to open the listener’s profile in your browser"),
                     ListItemType.Playlist => Playlist?.Description ?? string.Empty,
                     ListItemType.Album => Album?.Description ?? string.Empty,
                     ListItemType.Artist => !string.IsNullOrWhiteSpace(Artist?.Description)
@@ -193,12 +200,12 @@ namespace YTPlayer.Models
 
             if (Artist.MusicCount > 0)
             {
-                parts.Add($"歌曲 {Artist.MusicCount}");
+                parts.Add(L.F($"Song {Artist.MusicCount}"));
             }
 
             if (Artist.AlbumCount > 0)
             {
-                parts.Add($"专辑 {Artist.AlbumCount}");
+                parts.Add(L.F($"Album {Artist.AlbumCount}"));
             }
 
             if (parts.Count > 0)
@@ -226,7 +233,7 @@ namespace YTPlayer.Models
                 return string.Empty;
             }
 
-            return $"{count.Value} 首";
+            return L.F($"Songs: {count.Value}");
         }
 
         private string BuildPodcastEpisodeExtraInfo()
@@ -249,7 +256,7 @@ namespace YTPlayer.Models
 
             if (parts.Count == 0 && PodcastEpisode.ListenerCount > 0)
             {
-                parts.Add($"收听 {PodcastEpisode.ListenerCount}");
+                parts.Add(L.F($"Plays: {PodcastEpisode.ListenerCount}"));
             }
 
             return string.Join(" | ", parts);
@@ -272,12 +279,12 @@ namespace YTPlayer.Models
                 var parts = new List<string>();
                 if (PodcastEpisode.ListenerCount > 0)
                 {
-                    parts.Add($"收听 {PodcastEpisode.ListenerCount}");
+                    parts.Add(L.F($"Plays: {PodcastEpisode.ListenerCount}"));
                 }
 
                 if (PodcastEpisode.LikedCount > 0)
                 {
-                    parts.Add($"赞 {PodcastEpisode.LikedCount}");
+                    parts.Add(L.F($"Likes: {PodcastEpisode.LikedCount}"));
                 }
 
                 return string.Join(" / ", parts);

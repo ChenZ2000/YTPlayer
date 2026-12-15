@@ -189,7 +189,7 @@ namespace YTPlayer.Utils
         internal static string Wrap(SemanticDocument document, ThemePalette palette, float fontPoints)
         {
             string nonce = Guid.NewGuid().ToString("N");
-            return "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
+            return "<!doctype html><html lang=\"" + Encode(L.Language) + "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
                 "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-" + nonce +
                 "'; base-uri 'none'; form-action 'none'\"><title>" + Encode(document.Title) + "</title><style id=\"theme\">" + ThemeCss(palette, fontPoints) + "</style><style>" +
                 "*{box-sizing:border-box}html{background:var(--bg);color:var(--fg)}body{margin:0;padding:1rem 1.25rem;font-family:'Microsoft YaHei UI','Segoe UI',sans-serif;line-height:1.65;overflow-wrap:anywhere}" +

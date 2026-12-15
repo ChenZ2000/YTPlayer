@@ -187,8 +187,8 @@ namespace YTPlayer.Core
                         }
 
                         string errorMessage = string.IsNullOrWhiteSpace(responseText)
-                            ? $"服务器返回空响应（状态码: {response.StatusCode}），可能是网络问题或API限流"
-                            : $"服务器返回非JSON响应（状态码: {response.StatusCode}），可能是网络问题或API限流";
+                            ? L.F($"The server returned an empty response (status {response.StatusCode}). Check your connection or try again after the rate limit resets.")
+                            : L.F($"The server returned a non-JSON response (status {response.StatusCode}). Check your connection or try again after the rate limit resets.");
 
                         return await HandleWeApiInvalidResponseAsync<T>(
                             errorMessage,
@@ -230,7 +230,7 @@ namespace YTPlayer.Core
                         }
                     
                         return await HandleWeApiInvalidResponseAsync<T>(
-                            $"JSON解析失败: {ex.Message}，响应内容可能已损坏",
+                            L.F($"Could not parse JSON. {ex.Message}. The response may be damaged."),
                             url,
                             response.StatusCode,
                             debugFile,
@@ -246,7 +246,7 @@ namespace YTPlayer.Core
 
 
                     int code = json["code"]?.Value<int>() ?? -1;
-                    string message = json["message"]?.Value<string>() ?? json["msg"]?.Value<string>() ?? "Unknown error";
+                    string message = json["message"]?.Value<string>() ?? json["msg"]?.Value<string>() ?? L.T("Unknown error");
 
                     if (!skipErrorHandling)
                     {
@@ -375,7 +375,7 @@ namespace YTPlayer.Core
                         // 默认不注入随机IP，避免登录记录出现异常地区
                         ApplyFingerprintHeaders(request);
 
-                        // ??? 双模式Cookie策略（与1.7.3保持一致）
+                        // 双模式Cookie策略（与1.7.3保持一致）
                         // sendCookies=true  : 发送访客Cookie（用于验证码发送）
                         // sendCookies=false : 完全零Cookie（用于手机号登录），避免 UA/设备指纹冲突触发 -462
                         string cookieHeader = string.Empty;
@@ -464,7 +464,7 @@ namespace YTPlayer.Core
                                 System.Diagnostics.Debug.WriteLine($"[iOS WEAPI] JSON parse error (attempt {attempt}/{maxRetries}): {ex.Message}");
                                 if (attempt == maxRetries)
                                 {
-                                    throw new Exception($"JSON 解析失败: {ex.Message}");
+                                    throw new Exception(L.F($"Could not parse JSON. {ex.Message}"));
                                 }
                             }
                         }
@@ -494,7 +494,7 @@ namespace YTPlayer.Core
                 }
             }
 
-            throw new Exception("所有重试均失败");
+            throw new Exception(L.T("All retries failed"));
         }
 
         /// <summary>
@@ -579,7 +579,7 @@ namespace YTPlayer.Core
                                 System.Diagnostics.Debug.WriteLine($"[QR WEAPI] JSON parse error (attempt {attempt}/{maxRetries}): {ex.Message}");
                                 if (attempt == maxRetries)
                                 {
-                                    throw new Exception($"JSON 解析失败: {ex.Message}");
+                                    throw new Exception(L.F($"Could not parse JSON. {ex.Message}"));
                                 }
                             }
                         }
@@ -609,7 +609,7 @@ namespace YTPlayer.Core
                 }
             }
 
-            throw new Exception("所有重试均失败");
+            throw new Exception(L.T("All retries failed"));
         }
 
         /// <summary>
@@ -753,7 +753,7 @@ namespace YTPlayer.Core
                     byte[] cipherBytes = looksLikeJson ? Array.Empty<byte>() : PrepareEapiCipherBytes(candidatePlainBytes);
                     if (!looksLikeJson && (cipherBytes == null || cipherBytes.Length == 0))
                     {
-                        throw new Exception("EAPI 响应为空，无法解密。");
+                        throw new Exception(L.T("EAPI returned an empty response. Nothing to decrypt."));
                     }
 
                     try
@@ -800,13 +800,13 @@ namespace YTPlayer.Core
                             catch (JsonReaderException)
                             {
                                 SaveEapiDebugArtifact(path, rawBytes, null, decryptEx);
-                                throw new ApiResponseCorruptedException(response.StatusCode, url, "EAPI 解密失败", null, decryptEx);
+                                throw new ApiResponseCorruptedException(response.StatusCode, url, L.T("EAPI decryption failed"), null, decryptEx);
                             }
                         }
                         else
                         {
                             SaveEapiDebugArtifact(path, rawBytes, null, decryptEx);
-                            throw new ApiResponseCorruptedException(response.StatusCode, url, "EAPI 解密失败", null, decryptEx);
+                            throw new ApiResponseCorruptedException(response.StatusCode, url, L.T("EAPI decryption failed"), null, decryptEx);
                         }
                     }
 
@@ -828,11 +828,11 @@ namespace YTPlayer.Core
                     catch (JsonReaderException ex)
                     {
                         SaveEapiDebugArtifact(path, rawBytes, string.IsNullOrEmpty(decryptedText) ? null : Encoding.UTF8.GetBytes(decryptedText), ex);
-                        throw new ApiResponseCorruptedException(response.StatusCode, url, $"EAPI JSON解析失败: {ex.Message}", null, ex);
+                        throw new ApiResponseCorruptedException(response.StatusCode, url, L.F($"Could not parse EAPI JSON. {ex.Message}"), null, ex);
                     }
 
                     int code = json["code"]?.Value<int>() ?? -1;
-                    string message = json["message"]?.Value<string>() ?? json["msg"]?.Value<string>() ?? "Unknown error";
+                    string message = json["message"]?.Value<string>() ?? json["msg"]?.Value<string>() ?? L.T("Unknown error");
 
                     if (!skipErrorHandling)
                     {
@@ -1766,7 +1766,7 @@ namespace YTPlayer.Core
         private async Task<T> GetSimplifiedApiAsync<T>(string endpoint, Dictionary<string, string>? parameters = null, CancellationToken cancellationToken = default)
         {
             if (!UseSimplifiedApi)
-                throw new InvalidOperationException("Simplified API is disabled");
+                throw new InvalidOperationException(L.T("Simplified API is disabled"));
 
             try
             {

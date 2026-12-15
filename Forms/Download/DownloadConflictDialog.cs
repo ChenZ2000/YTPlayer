@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using System.Linq;
 using System.Windows.Forms;
 using YTPlayer.Utils;
 using YTPlayer.Models.Download;
@@ -45,7 +45,7 @@ namespace YTPlayer.Forms.Download
             Resolution = ConflictResolution.Cancel;
 
             // 更新标签
-            lblInfo.Text = $"发现 {_conflictPaths.Count} 个文件/目录冲突：";
+            lblInfo.Text = L.F($"File or folder conflicts: {_conflictPaths.Count}");
 
             // 添加冲突路径到列表
             foreach (var path in _conflictPaths)
@@ -64,7 +64,7 @@ namespace YTPlayer.Forms.Download
             {
                 btnSkipAll.Visible = false;
                 btnOverwriteAll.Visible = false;
-                lblInfo.Text = "发现文件/目录冲突：";
+                lblInfo.Text = L.T("File or folder conflicts found");
             }
         }
 

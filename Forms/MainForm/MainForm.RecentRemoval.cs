@@ -49,7 +49,7 @@ public partial class MainForm
             default: return false;
         }
         if (!long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out long parsedId) || parsedId <= 0) return false;
-        target = new RecentResourceRemovalTarget(type, id, string.IsNullOrWhiteSpace(name) ? "所选项目" : name,
+        target = new RecentResourceRemovalTarget(type, id, string.IsNullOrWhiteSpace(name) ? L.T("Selected item") : name,
             snapshot.ViewSource, GetCurrentUserId());
         return true;
     }
@@ -66,26 +66,26 @@ public partial class MainForm
         if (!IsUserLoggedIn() || !IsRemovalViewCurrent(target.ViewSource, target.AccountId)) return;
         string key = $"{target.AccountId}:{target.Type}:{target.Id}";
         if (_pendingRecentPlayDeletes.Contains(key)) return;
-        if (MessageBox.Show("确定要从最近播放记录中移除“" + target.Name + "”？\n\n（仅移除播放记录，保留原项目及收藏。）",
-            "确认删除", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (MessageBox.Show(L.F($"Remove “{target.Name}” from Recently played?\n\nOnly the history entry will be removed. Your library won’t change."),
+            L.T("Confirm deletion"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         if (!_pendingRecentPlayDeletes.Add(key)) return;
         try
         {
-            AnnounceStatusBarMessage("正在删除最近播放记录...");
+            AnnounceStatusBarMessage(L.T("Removing from Recently played…"));
             if (await _apiClient.DeleteRecentPlayedResourceAsync(target.Type, target.Id))
             {
                 if (IsDisposed || target.AccountId != GetCurrentUserId()) return;
                 RemoveRecentResourceLocally(target);
-                AnnounceStatusBarMessage("已删除播放记录：" + target.Name);
+                AnnounceStatusBarMessage(L.F($"Removed from Recently played: {target.Name}"));
             }
             else
             {
-                MessageBox.Show("删除最近播放记录失败，请刷新列表后重试。", "失败", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+                MessageBox.Show(L.T("Could not remove this history entry. Refresh the list and try again."), L.T("Failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
             }
         }
         catch (Exception ex)
         {
-            if (!IsDisposed) MessageBox.Show("删除最近播放记录失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+            if (!IsDisposed) MessageBox.Show(L.F($"Could not remove this history entry. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
         }
         finally { _pendingRecentPlayDeletes.Remove(key); }
     }

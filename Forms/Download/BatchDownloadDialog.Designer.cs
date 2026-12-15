@@ -58,7 +58,7 @@ namespace YTPlayer.Forms.Download
             this.lblInfo.Name = "lblInfo";
             this.lblInfo.Size = new System.Drawing.Size(126, 19);
             this.lblInfo.TabIndex = 1;
-            this.lblInfo.Text = "已选择 0/0 项";
+            this.lblInfo.Text = L.T("0 of 0 selected");
             //
             // btnSelectAll
             //
@@ -67,7 +67,7 @@ namespace YTPlayer.Forms.Download
             this.btnSelectAll.Name = "btnSelectAll";
             this.btnSelectAll.Size = new System.Drawing.Size(90, 34);
             this.btnSelectAll.TabIndex = 2;
-            this.btnSelectAll.Text = "全选";
+            this.btnSelectAll.Text = L.T("Select all");
             this.btnSelectAll.UseVisualStyleBackColor = true;
             this.btnSelectAll.Click += new System.EventHandler(this.BtnSelectAll_Click);
             //
@@ -78,7 +78,7 @@ namespace YTPlayer.Forms.Download
             this.btnUnselectAll.Name = "btnUnselectAll";
             this.btnUnselectAll.Size = new System.Drawing.Size(90, 34);
             this.btnUnselectAll.TabIndex = 3;
-            this.btnUnselectAll.Text = "全不选";
+            this.btnUnselectAll.Text = L.T("Clear selection");
             this.btnUnselectAll.UseVisualStyleBackColor = true;
             this.btnUnselectAll.Click += new System.EventHandler(this.BtnUnselectAll_Click);
             //
@@ -89,7 +89,7 @@ namespace YTPlayer.Forms.Download
             this.btnInvertSelection.Name = "btnInvertSelection";
             this.btnInvertSelection.Size = new System.Drawing.Size(90, 34);
             this.btnInvertSelection.TabIndex = 4;
-            this.btnInvertSelection.Text = "反选";
+            this.btnInvertSelection.Text = L.T("Invert selection");
             this.btnInvertSelection.UseVisualStyleBackColor = true;
             this.btnInvertSelection.Click += new System.EventHandler(this.BtnInvertSelection_Click);
             //
@@ -100,7 +100,7 @@ namespace YTPlayer.Forms.Download
             this.btnOk.Name = "btnOk";
             this.btnOk.Size = new System.Drawing.Size(90, 34);
             this.btnOk.TabIndex = 5;
-            this.btnOk.Text = "确定";
+            this.btnOk.Text = L.T("OK");
             this.btnOk.UseVisualStyleBackColor = true;
             this.btnOk.Click += new System.EventHandler(this.BtnOk_Click);
             //
@@ -111,7 +111,7 @@ namespace YTPlayer.Forms.Download
             this.btnCancel.Name = "btnCancel";
             this.btnCancel.Size = new System.Drawing.Size(90, 34);
             this.btnCancel.TabIndex = 6;
-            this.btnCancel.Text = "取消";
+            this.btnCancel.Text = L.T("Cancel");
             this.btnCancel.UseVisualStyleBackColor = true;
             this.btnCancel.Click += new System.EventHandler(this.BtnCancel_Click);
             //
@@ -132,7 +132,7 @@ namespace YTPlayer.Forms.Download
             this.Name = "BatchDownloadDialog";
             this.ShowIcon = false;
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
-            this.Text = "批量下载";
+            this.Text = L.T("Batch download");
             this.ResumeLayout(false);
             this.PerformLayout();
 

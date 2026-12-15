@@ -83,14 +83,14 @@ namespace YTPlayer.Core
             int code = result["code"]?.Value<int>() ?? -1;
             if (code != 200)
             {
-                string message = result["message"]?.Value<string>() ?? "Unknown error";
-                throw new Exception($"获取二维码Key失败: code={code}, message={message}");
+                string message = result["message"]?.Value<string>() ?? L.T("Unknown error");
+                throw new Exception(L.F($"Could not get a QR code key. Code {code}. {message}"));
             }
 
             string unikey = result["unikey"]?.Value<string>();
             if (string.IsNullOrEmpty(unikey))
             {
-                throw new Exception("二维码登录接口返回的响应中缺少 unikey 字段");
+                throw new Exception(L.T("The QR sign-in response is missing the unikey field."));
             }
 
             var session = new QrLoginSession
@@ -299,19 +299,19 @@ namespace YTPlayer.Core
             {
                 case 800:
                     pollResult.State = QrLoginState.Expired;
-                    pollResult.Message = "二维码已过期，请刷新后重新扫码";
+                    pollResult.Message = L.T("This QR code has expired. Refresh and scan again.");
                     break;
                 case 801:
                     pollResult.State = QrLoginState.WaitingForScan;
-                    pollResult.Message = "等待扫码";
+                    pollResult.Message = L.T("Waiting for scan");
                     break;
                 case 802:
                     pollResult.State = QrLoginState.AwaitingConfirmation;
-                    pollResult.Message = "已扫码，请在手机上确认登录";
+                    pollResult.Message = L.T("QR code scanned. Confirm sign-in on your phone.");
                     break;
                 case 803:
                     pollResult.State = QrLoginState.Authorized;
-                    pollResult.Message = "登录成功";
+                    pollResult.Message = L.T("Signed in");
                     var finalizedCookie = FinalizeLoginCookies(cookieString);
                     if (!string.IsNullOrEmpty(finalizedCookie))
                     {
@@ -329,13 +329,13 @@ namespace YTPlayer.Core
                 case 8821:
                     pollResult.State = QrLoginState.RiskControl;
                     pollResult.Message = string.IsNullOrEmpty(message)
-                        ? "网易云检测到异常登录环境，请在官方客户端完成安全验证或稍后再试"
+                        ? L.T("NetEase Cloud Music reported an unusual sign-in environment. Complete verification in the official app or try again later.")
                         : message;
                     break;
                 default:
                     pollResult.State = QrLoginState.Error;
                     pollResult.Message = string.IsNullOrEmpty(message)
-                        ? $"二维码登录失败，服务器返回状态码 {statusCode}"
+                        ? L.F($"QR sign-in failed. The server returned status code {statusCode}.")
                         : message;
                     break;
             }

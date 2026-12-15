@@ -314,7 +314,7 @@ namespace YTPlayer.Core
                         {
                             System.Diagnostics.Debug.WriteLine($"[EAPI] 歌曲{id} 归属付费数字专辑且未购买，停止重试。");
                             string safeId = id ?? string.Empty;
-                            throw new PaidAlbumNotPurchasedException(new[] { safeId }, "该歌曲属于付费数字专辑，未购买无法播放。");
+                            throw new PaidAlbumNotPurchasedException(new[] { safeId }, L.T("This song belongs to a paid digital album. Purchase the album to play it."));
                         }
 
                         if (itemMissing)
@@ -395,7 +395,7 @@ namespace YTPlayer.Core
                             FreeTrialInfo = trialInfo
                         };
 
-                        string trialIndicator = trialInfo != null ? $" [试听: {trialInfo.Start / 1000}s-{trialInfo.End / 1000}s]" : "";
+                        string trialIndicator = trialInfo != null ? L.F($" [Preview: {trialInfo.Start / 1000}s–{trialInfo.End / 1000}s]") : "";
                         System.Diagnostics.Debug.WriteLine($"[EAPI] ✓ 歌曲{id}: level={result[id].Level}, br={result[id].Br}, fee={result[id].Fee}{trialIndicator}, URL={url.Substring(0, Math.Min(50, url.Length))}...");
                     }
 
@@ -426,7 +426,7 @@ namespace YTPlayer.Core
 
             if (missingSongIds.Count > 0)
             {
-                throw new SongResourceNotFoundException("请求的歌曲资源在官方曲库中不存在或已下架。", missingSongIds);
+                throw new SongResourceNotFoundException(L.T("The requested song is missing from the official catalog or has been removed."), missingSongIds);
             }
 
             if (!UsePersonalCookie && !simplifiedAttempted)
@@ -444,10 +444,10 @@ namespace YTPlayer.Core
 
             if (lastException != null)
             {
-                throw new Exception("无法获取歌曲播放地址，请检查网络或稍后再试。", lastException);
+                throw new Exception(L.T("Could not retrieve a playback link. Check your connection or try again later."), lastException);
             }
 
-            throw new Exception("无法获取歌曲播放地址，请检查网络或稍后再试。");
+            throw new Exception(L.T("Could not retrieve a playback link. Check your connection or try again later."));
         }
 
         /// <summary>
@@ -520,7 +520,7 @@ namespace YTPlayer.Core
                     }
                     else
                     {
-                        string message = json["message"]?.Value<string>() ?? "未知错误";
+                        string message = json["message"]?.Value<string>() ?? L.T("Unknown error");
                         System.Diagnostics.Debug.WriteLine($"[API] 公共API失败: {songId}, message={message}");
                     }
                 }
@@ -533,7 +533,7 @@ namespace YTPlayer.Core
 
             if (result.Count == 0)
             {
-                throw new SongResourceNotFoundException("请求的歌曲资源在官方曲库中不存在或已下架。", ids);
+                throw new SongResourceNotFoundException(L.T("The requested song is missing from the official catalog or has been removed."), ids);
             }
 
             return result;
@@ -1059,7 +1059,7 @@ namespace YTPlayer.Core
                 // 但这个RuntimeError会被_fetch_song_url_for_level catch（12682-12694行）
                 // 然后尝试下一个方法或音质
                 // 所以我们这里抛出异常，让FetchSongUrlForLevel catch并记录错误
-                throw new Exception($"WEAPI请求失败: {ex.Message}", ex);
+                throw new Exception(L.F($"WEAPI request failed. {ex.Message}"), ex);
             }
 
             var data = response["data"] as JArray;
@@ -1086,19 +1086,19 @@ namespace YTPlayer.Core
                         string errorMsg;
                         if (itemCode == -110)
                         {
-                            errorMsg = "需要VIP会员或版权受限";
+                            errorMsg = L.T("VIP membership required or licensing restrictions apply");
                         }
                         else if (itemCode == -100)
                         {
-                            errorMsg = "参数错误";
+                            errorMsg = L.T("Invalid parameters");
                         }
                         else if (itemCode == -460)
                         {
-                            errorMsg = "IP限流";
+                            errorMsg = L.T("IP rate limit reached");
                         }
                         else
                         {
-                            errorMsg = $"播放链接为空 (code={itemCode})";
+                            errorMsg = L.F($"Empty playback link (code={itemCode})");
                         }
                         throw new Exception(errorMsg);
                     }

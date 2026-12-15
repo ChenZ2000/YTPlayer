@@ -28,6 +28,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        YTPlayer.L.Initialize("zh-CN");
         Console.OutputEncoding = new UTF8Encoding(false);
         Directory.CreateDirectory(Output);
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
@@ -312,6 +313,77 @@ internal static class Program
         Check(checkedItem.ShortcutKeys == (Keys.Control | Keys.K), "command shortcut is preserved");
         checkedMenu.Close();
         await Task.Delay(80);
+
+        using (var popup = new ContextMenuStrip())
+        {
+            var share = new ToolStripMenuItem("分享(&S)") { Checked = true, ShortcutKeys = Keys.Control | Keys.S };
+            var copy = share.DropDownItems.Add("复制链接");
+            var plain = new ToolStripMenuItem("命令") { AccessibleName = "自定义名称" };
+            popup.Items.AddRange(share, plain);
+            MenuNavigationBoundaryHelper.Attach(popup);
+            // Exercise the actual Windows focus event with ZDSR's naming policy even
+            // on a machine that has only its background service installed.
+            popup.Opening += (_, _) => ContextMenuAccessibilityHelper.RefreshSubmenuNames(popup, true);
+            _stage = "zdsr.parent";
+            popup.Show(owner, new Point(40, 40));
+            await Task.Delay(180);
+            CheckFocus(_stage, "分享(S)，有子菜单", 1, exactlyOne: true);
+            Check(share.Text == "分享(&S)" && share.Checked && share.ShortcutKeys == (Keys.Control | Keys.S),
+                "hint leaves the visible label, checked state and keys unchanged");
+            Check(plain.AccessibilityObject.Name == "自定义名称", "no hint on leaf");
+            ContextMenuAccessibilityHelper.RefreshSubmenuNames(popup, true);
+            Check(share.AccessibilityObject.Name == "分享(S)，有子菜单", "no stacked hints");
+            popup.Close();
+            await Task.Delay(80);
+            Check(share.AccessibilityObject.Name == "分享(S)", "restore native name after close");
+            copy.Available = false;
+            plain.DropDownItems.Add("执行");
+            ContextMenuAccessibilityHelper.RefreshSubmenuNames(popup, true);
+            Check(share.AccessibilityObject.Name == "分享(S)" && plain.AccessibilityObject.Name == "自定义名称，有子菜单",
+                "a dynamic menu can change which entry expands");
+            ContextMenuAccessibilityHelper.RefreshSubmenuNames(popup, false);
+            Check(plain.AccessibilityObject.Name == "自定义名称", "NVDA uses the native provider without a second hint");
+        }
+
+        // Supply the same cached result as an interactive ZDSR process. The
+        // production Opening/Opened handlers must also catch late-bound items.
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
+        var reader = typeof(TtsHelper).GetField("_isZdsrRunning", flags)!;
+        var nextCheck = typeof(TtsHelper).GetField("_nextZdsrCheck", flags)!;
+        try
+        {
+            reader.SetValue(null, true);
+            nextCheck.SetValue(null, long.MaxValue);
+            using var popup = new ContextMenuStrip();
+            var parentItem = new ToolStripMenuItem("动态");
+            popup.Items.Add(parentItem);
+            MenuNavigationBoundaryHelper.Attach(popup);
+            popup.Opening += (_, _) =>
+            {
+                parentItem.Text = "动态分享";
+                parentItem.DropDownItems.Add("复制");
+            };
+            _stage = "zdsr.late";
+            popup.Show(owner, new Point(40, 40));
+            await Task.Delay(180);
+            CheckFocus(_stage, "动态分享，有子菜单", 1, exactlyOne: true);
+            popup.Close();
+            await Task.Delay(80);
+            Check(parentItem.AccessibilityObject.Name == "动态分享", "restore late menu after closing");
+            YTPlayer.L.Initialize("en-US");
+            parentItem.Text = "Share";
+            ContextMenuAccessibilityHelper.RefreshSubmenuNames(popup, true);
+            Check(parentItem.AccessibilityObject.Name == "Share, submenu", "English submenu description");
+            parentItem.AccessibleName = "New name";
+            ContextMenuAccessibilityHelper.RefreshSubmenuNames(popup, false);
+            Check(parentItem.AccessibilityObject.Name == "New name", "preserve a replaced accessible name");
+        }
+        finally
+        {
+            YTPlayer.L.Initialize("zh-CN");
+            nextCheck.SetValue(null, 0L);
+            _ = TtsHelper.IsZdsrActive();
+        }
 
         // Dynamic submenu: added after root registration, with one actionable child.
         using var parent = new ContextMenuStrip();

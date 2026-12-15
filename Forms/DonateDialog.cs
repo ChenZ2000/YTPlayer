@@ -1,6 +1,6 @@
 using System;
 using System.Drawing;
-using System.IO;
+using System.IO;
 using System.Windows.Forms;
 using YTPlayer.Utils;
 
@@ -8,14 +8,12 @@ namespace YTPlayer.Forms
 {
     internal sealed class DonateDialog : Form
     {
-        private const string DonatePrompt = "微信扫一扫，给 ChenZ 买点零食！";
+        private static string DonatePrompt => L.T("Scan with WeChat to buy ChenZ a snack!");
         private readonly PictureBox _qrPictureBox;
         private readonly Label _subtitleLabel;
-        private readonly string _qrCodePath;
 
         public DonateDialog()
         {
-            _qrCodePath = Utils.PathHelper.ResolveFromLibsOrRoot(Path.Combine("assets", "WeChatQRCode.jpg"));
             _qrPictureBox = new PictureBox();
             _subtitleLabel = new Label();
 
@@ -57,7 +55,7 @@ namespace YTPlayer.Forms
             _subtitleLabel.Dock = DockStyle.Fill;
             _subtitleLabel.TextAlign = ContentAlignment.MiddleCenter;
             _subtitleLabel.Margin = new Padding(0, 0, 0, 12);
-            _subtitleLabel.Text = "正在加载二维码...";
+            _subtitleLabel.Text = L.T("Loading QR code…");
 
             _qrPictureBox.Dock = DockStyle.Fill;
             _qrPictureBox.SizeMode = PictureBoxSizeMode.Zoom;
@@ -66,7 +64,7 @@ namespace YTPlayer.Forms
 
             var closeButton = new Button
             {
-                Text = "关闭",
+                Text = L.T("Close"),
                 AutoSize = true,
                 DialogResult = DialogResult.OK,
                 Anchor = AnchorStyles.Right
@@ -100,18 +98,14 @@ namespace YTPlayer.Forms
             catch (Exception ex)
             {
                 _qrPictureBox.Visible = false;
-                _subtitleLabel.Text = $"未能加载二维码：{ex.Message}";
+                _subtitleLabel.Text = L.F($"Could not load the QR code. {ex.Message}");
             }
         }
 
-        private Image LoadQrImage()
+        private static Image LoadQrImage()
         {
-            if (!File.Exists(_qrCodePath))
-            {
-                throw new FileNotFoundException("未找到二维码资源。", _qrCodePath);
-            }
-
-            using var fileStream = File.OpenRead(_qrCodePath);
+            using var fileStream = typeof(DonateDialog).Assembly.GetManifestResourceStream("YTPlayer.WeChatQRCode.jpg")
+                ?? throw new FileNotFoundException(L.T("QR code resource not found."));
             using var originalImage = Image.FromStream(fileStream);
             return (Image)originalImage.Clone();
         }

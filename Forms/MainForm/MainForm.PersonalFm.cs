@@ -21,7 +21,7 @@ public partial class MainForm
     private int _personalFmDisposed;
 
     private PersonalFmMode SelectedPersonalFmMode => PersonalFmMode.FromKey(_config?.PersonalFmModeKey);
-    private string PersonalFmStatusName => PersonalFmAccessibleName + "（" + SelectedPersonalFmMode.Name + "）";
+    private string PersonalFmStatusName => L.F($"{PersonalFmAccessibleName} ({SelectedPersonalFmMode.Name})");
 
     private (PersonalFmMode Mode, int Generation, CancellationToken Token) CapturePersonalFmMode()
     {
@@ -60,7 +60,7 @@ public partial class MainForm
     private void EnsurePersonalFmModeMenu()
     {
         if (_personalFmModeMenuItem != null) return;
-        _personalFmModeMenuItem = new ToolStripMenuItem("推荐模式") { Name = "personalFmModeMenuItem", Visible = false };
+        _personalFmModeMenuItem = new ToolStripMenuItem(L.T("Recommendation mode")) { Name = "personalFmModeMenuItem", Visible = false };
         int insertIndex = songContextMenu.Items.IndexOf(dislikeSongMenuItem) + 1;
         songContextMenu.Items.Insert(Math.Max(0, insertIndex), _personalFmModeMenuItem);
         var groups = new Dictionary<string, ToolStripMenuItem>();
@@ -97,8 +97,8 @@ public partial class MainForm
         _personalFmModeMenuItem!.Visible = visible;
         _personalFmModeMenuItem.Enabled = IsUserLoggedIn() && Volatile.Read(ref _personalFmModeSwitchInFlight) == 0;
         PersonalFmMode selected = SelectedPersonalFmMode;
-        _personalFmModeMenuItem.Text = "推荐模式（" + selected.Name.Replace("&", "&&") + "）";
-        _personalFmModeMenuItem.AccessibleName = "推荐模式（" + selected.Name + "）";
+        _personalFmModeMenuItem.Text = L.F($"Recommendation mode ({selected.Name.Replace("&", "&&")})");
+        _personalFmModeMenuItem.AccessibleName = L.F($"Recommendation mode ({selected.Name})");
         foreach (var pair in _personalFmModeItems)
             SetMenuItemCheckedState(pair.Value, pair.Key == selected.Key);
     }
@@ -139,7 +139,7 @@ public partial class MainForm
         previous.Dispose();
         CancelNavigationFocusForUserInput();
         UpdatePersonalFmModeMenu(visible: true);
-        string loading = "正在切换私人 FM 至" + mode.Name;
+        string loading = L.F($"Switching Personal FM to {mode.Name}");
         UpdateStatusBar(loading);
         AnnounceUiMessage(loading);
         try
@@ -150,12 +150,12 @@ public partial class MainForm
             if (generation != _personalFmModeGeneration || !IsPersonalFmViewSource(_currentViewSource)
                 || accountId != (_accountState?.UserId ?? _loggedInUserId.ToString())) return;
             if (!songs.Any(IsPersonalFmSongCandidate))
-                throw new InvalidOperationException("该模式暂未返回可用歌曲，请稍后重试");
+                throw new InvalidOperationException(L.T("This mode returned no playable songs. Try again later."));
             int added = ApplyPersonalFmBatch(songs);
             lock (_personalFmStateLock) EnsureConfigInitialized().PersonalFmModeKey = mode.Key;
             SaveConfig(refreshCookieFromClient: false);
-            string completed = "已切换至" + mode.Name + (added > 0 ? $"，已追加 {added} 首歌曲" : "，后续将按此模式推荐");
-            UpdateStatusBar(PersonalFmStatusName + $"，共 {_personalFmSongsCache.Count} 首");
+            string completed = L.F($"Switched to {mode.Name}{(added > 0 ? L.F($". Songs added: {added}") : L.T(". This applies to future recommendations."))}");
+            UpdateStatusBar(PersonalFmStatusName + L.F($". Songs: {_personalFmSongsCache.Count}"));
             AnnounceUiMessage(completed);
         }
         catch (OperationCanceledException) { }
@@ -163,8 +163,8 @@ public partial class MainForm
         {
             if (!IsDisposed && !viewToken.IsCancellationRequested && IsPersonalFmViewSource(_currentViewSource))
             {
-                UpdateStatusBar("私人 FM 模式切换失败，仍使用" + SelectedPersonalFmMode.Name);
-                MessageBox.Show(this, "切换私人 FM 模式失败：" + ex.Message, "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                UpdateStatusBar(L.F($"Could not switch Personal FM mode. Still using {SelectedPersonalFmMode.Name}."));
+                MessageBox.Show(this, L.F($"Could not switch Personal FM mode. {ex.Message}"), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
         finally
@@ -204,7 +204,7 @@ public partial class MainForm
                     AppendPersonalFmListViewItem(item.Song, item.Index);
                 }
             }
-            UpdateStatusBar(PersonalFmStatusName + $"，已扩展到 {_currentSongs.Count} 首");
+            UpdateStatusBar(PersonalFmStatusName + L.F($". Songs in queue: {_currentSongs.Count}"));
         }
         return added.Count;
     }

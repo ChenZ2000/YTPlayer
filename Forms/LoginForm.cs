@@ -61,7 +61,7 @@ namespace YTPlayer.Forms
             if (apiClient == null)
             {
                 throw new ArgumentNullException(nameof(apiClient),
-                    "API客户端不能为null。登录功能需要有效的API客户端实例。");
+                    L.T("Sign-in requires a valid API client."));
             }
 
             _apiClient = apiClient;
@@ -74,7 +74,7 @@ namespace YTPlayer.Forms
         private void InitializeCustomComponents()
         {
             // 设置窗体属性
-            this.Text = "登录易听";
+            this.Text = L.T("Sign in to YTPlayer");
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
@@ -172,7 +172,7 @@ namespace YTPlayer.Forms
 
                 // 显示加载状态
                 SetQrImage(null);
-                qrStatusLabel.Text = "正在加载二维码...";
+                qrStatusLabel.Text = L.T("Loading QR code…");
                 qrStatusLabel.ForeColor = GetStatusTextColor(muted: true);
                 refreshQrButton.Enabled = false;
 
@@ -182,20 +182,20 @@ namespace YTPlayer.Forms
                 _qrSession = session;
                 if (_qrSession == null || string.IsNullOrEmpty(_qrSession.Key))
                 {
-                    qrStatusLabel.Text = "获取二维码失败，请刷新重试";
+                    qrStatusLabel.Text = L.T("Could not retrieve the QR code. Refresh to try again.");
                     qrStatusLabel.ForeColor = GetStatusTextColor();
                     refreshQrButton.Enabled = true;
                     return;
                 }
 
-                string qrUrl = _qrSession.Url ?? throw new InvalidOperationException("QR session URL is missing.");
-                string qrKey = _qrSession.Key ?? throw new InvalidOperationException("QR session key is missing.");
+                string qrUrl = _qrSession.Url ?? throw new InvalidOperationException(L.T("QR session URL is missing."));
+                string qrKey = _qrSession.Key ?? throw new InvalidOperationException(L.T("QR session key is missing."));
 
                 // 生成二维码图片（像素级渲染，避免缩放插值导致扫码失败）
                 Bitmap qrImage = CreateQrBitmap(qrUrl, qrPictureBox.Width, qrPictureBox.Height);
                 SetQrImage(qrImage);
 
-                qrStatusLabel.Text = "请使用网易云音乐APP扫码登录";
+                qrStatusLabel.Text = L.T("Scan with the NetEase Cloud Music app to sign in.");
                 qrStatusLabel.ForeColor = GetStatusTextColor();
                 refreshQrButton.Enabled = true;
 
@@ -207,7 +207,7 @@ namespace YTPlayer.Forms
             {
                 if (cancellationToken.IsCancellationRequested || IsDisposed || Disposing) return;
                 System.Diagnostics.Debug.WriteLine($"[LoginForm] LoadQrCodeAsync异常: {ex.Message}");
-                qrStatusLabel.Text = $"加载失败: {ex.Message}";
+                qrStatusLabel.Text = L.F($"Loading failed. {ex.Message}");
                 qrStatusLabel.ForeColor = GetStatusTextColor();
                 refreshQrButton.Enabled = true;
             }
@@ -247,7 +247,7 @@ namespace YTPlayer.Forms
                         consecutiveErrors++;
                         if (consecutiveErrors >= maxConsecutiveErrors)
                         {
-                            qrStatusLabel.Text = "登录失败：服务器返回异常响应，请稍后重试或改用短信登录";
+                            qrStatusLabel.Text = L.T("Sign-in failed. The server sent an unexpected response. Try again later or sign in by SMS.");
                             qrStatusLabel.ForeColor = GetStatusTextColor();
                             refreshQrButton.Enabled = true;
                             return;
@@ -263,7 +263,7 @@ namespace YTPlayer.Forms
                         consecutiveErrors++;
                         if (consecutiveErrors >= maxConsecutiveErrors)
                         {
-                            qrStatusLabel.Text = "登录失败：服务器返回异常响应，请稍后重试或改用短信登录";
+                            qrStatusLabel.Text = L.T("Sign-in failed. The server sent an unexpected response. Try again later or sign in by SMS.");
                             qrStatusLabel.ForeColor = GetStatusTextColor();
                             refreshQrButton.Enabled = true;
                             return;
@@ -279,13 +279,13 @@ namespace YTPlayer.Forms
                     switch (result.State)
                     {
                         case QrLoginState.WaitingForScan:
-                            qrStatusLabel.Text = "等待扫码...";
+                            qrStatusLabel.Text = L.T("Waiting for scan…");
                             qrStatusLabel.ForeColor = GetStatusTextColor(muted: true);
                             delayMs = 2000;
                             break;
 
                         case QrLoginState.AwaitingConfirmation:
-                            qrStatusLabel.Text = "已扫码，请在手机上确认登录";
+                            qrStatusLabel.Text = L.T("QR code scanned. Confirm sign-in on your phone.");
                             qrStatusLabel.ForeColor = GetStatusTextColor();
                             if (!userScanned)
                             {
@@ -296,7 +296,7 @@ namespace YTPlayer.Forms
 
                         case QrLoginState.Authorized:
                         {
-                            qrStatusLabel.Text = "登录成功！";
+                            qrStatusLabel.Text = L.T("Signed in!");
                             qrStatusLabel.ForeColor = GetStatusTextColor();
 
                             await _apiClient.RefreshLoginAsync();
@@ -310,7 +310,7 @@ namespace YTPlayer.Forms
                             catch (Exception ex)
                             {
                                 System.Diagnostics.Debug.WriteLine($"[LoginForm QR] ⚠️ 获取用户信息失败: {ex.Message}");
-                                qrStatusLabel.Text = "登录成功（部分信息加载失败）";
+                                qrStatusLabel.Text = L.T("Signed in. Some account details could not be loaded.");
                             }
 
                             if (userInfo != null)
@@ -327,7 +327,7 @@ namespace YTPlayer.Forms
                                     Code = 200,
                                     Cookie = result.Cookie ?? _apiClient.GetCurrentCookieString(),
                                     UserId = userInfo?.UserId.ToString() ?? "0",
-                                    Nickname = userInfo?.Nickname ?? "网易云用户",
+                                    Nickname = userInfo?.Nickname ?? L.T("NetEase Cloud Music user"),
                                     VipType = userInfo?.VipType ?? 0,
                                     AvatarUrl = userInfo?.AvatarUrl
                                 };
@@ -344,7 +344,7 @@ namespace YTPlayer.Forms
                             {
                                 Cookie = result.Cookie ?? _apiClient.GetCurrentCookieString(),
                                 UserId = userInfo?.UserId.ToString() ?? "0",
-                                Nickname = userInfo?.Nickname ?? "网易云用户",
+                                Nickname = userInfo?.Nickname ?? L.T("NetEase Cloud Music user"),
                                 VipType = userInfo?.VipType ?? 0,
                                 AvatarUrl = userInfo?.AvatarUrl ?? string.Empty
                             };
@@ -355,7 +355,7 @@ namespace YTPlayer.Forms
                         }
 
                         case QrLoginState.Expired:
-                            qrStatusLabel.Text = "二维码已过期，请刷新";
+                            qrStatusLabel.Text = L.T("QR code expired. Refresh the code.");
                             qrStatusLabel.ForeColor = GetStatusTextColor();
                             refreshQrButton.Enabled = true;
                             return;
@@ -374,8 +374,8 @@ namespace YTPlayer.Forms
                                 try
                                 {
                                     var promptResult = MessageBox.Show(
-                                        $"{friendlyMessage}\n\n是否打开网易云提供的安全验证链接？",
-                                        "登录受限",
+                                        L.F($"{friendlyMessage}\n\nOpen the security verification link from NetEase Cloud Music?"),
+                                        L.T("Sign-in restricted"),
                                         MessageBoxButtons.YesNo,
                                         MessageBoxIcon.Warning);
                                     if (promptResult == DialogResult.Yes)
@@ -396,7 +396,7 @@ namespace YTPlayer.Forms
                         }
 
                         case QrLoginState.Canceled:
-                            qrStatusLabel.Text = "二维码登录已取消";
+                            qrStatusLabel.Text = L.T("QR code sign-in canceled");
                             qrStatusLabel.ForeColor = GetStatusTextColor();
                             refreshQrButton.Enabled = true;
                             return;
@@ -421,7 +421,7 @@ namespace YTPlayer.Forms
             {
                 if (!cancellationToken.IsCancellationRequested)
                 {
-                    qrStatusLabel.Text = $"检查失败: {ex.Message}";
+                    qrStatusLabel.Text = L.F($"Check failed. {ex.Message}");
                     qrStatusLabel.ForeColor = GetStatusTextColor();
                     refreshQrButton.Enabled = true;
                 }
@@ -542,27 +542,27 @@ namespace YTPlayer.Forms
         {
             if (result == null)
             {
-                return "登录失败：二维码状态未知";
+                return L.T("Sign-in failed. Unknown QR code status.");
             }
 
             if (!string.IsNullOrEmpty(result.Message) &&
                 (result.State == QrLoginState.RiskControl || result.State == QrLoginState.Error))
             {
-                return $"登录失败：{result.Message}";
+                return L.F($"QR sign-in failed. {result.Message}");
             }
 
             switch (result.State)
             {
                 case QrLoginState.Expired:
-                    return "二维码已过期，请刷新后重新扫描";
+                    return L.T("QR code expired. Refresh and scan again.");
                 case QrLoginState.Canceled:
-                    return "二维码登录已取消";
+                    return L.T("QR code sign-in canceled");
                 case QrLoginState.RiskControl:
-                    return "登录失败：请切换其他登录方式或升级新版本再试";
+                    return L.T("Sign-in failed. Try a different method or update the app and retry.");
                 case QrLoginState.Error:
                     if (!string.IsNullOrEmpty(result.Message))
                     {
-                        return $"登录失败：{result.Message}";
+                        return L.F($"QR sign-in failed. {result.Message}");
                     }
                     break;
             }
@@ -570,15 +570,15 @@ namespace YTPlayer.Forms
             switch (result.RawCode)
             {
                 case 8605:
-                    return "登录失败：二维码已失效，请刷新后重新扫描";
+                    return L.T("Sign-in failed. This QR code is no longer valid. Refresh and scan again.");
                 case 8606:
-                    return "登录失败：二维码请求过于频繁，请稍后再试";
+                    return L.T("Too many QR code requests. Try again later.");
                 case 8620:
-                    return "登录失败：需要在手机端完成额外验证，请按照提示操作";
+                    return L.T("Sign-in requires additional verification. Follow the instructions on your phone.");
                 case 8821:
-                    return "登录失败：网易云提示需升级官方客户端或使用其他登录方式";
+                    return L.T("NetEase Cloud Music requires an updated official app or a different sign-in method.");
                 default:
-                    return $"登录失败：服务器返回状态码 {result.RawCode}";
+                    return L.F($"Sign-in failed. The server returned status code {result.RawCode}.");
             }
         }
 
@@ -644,7 +644,7 @@ namespace YTPlayer.Forms
                 return;
             }
 
-            UpdateWebStatus("正在打开官方网页登录页面...", Color.Gray);
+            UpdateWebStatus(L.T("Opening the official sign-in page…"), Color.Gray);
 
             try
             {
@@ -671,7 +671,7 @@ namespace YTPlayer.Forms
                     {
                         _webPreheatInProgress = true;
                         webLoginView.Source = new Uri(WebPreheatUrl);
-                        UpdateWebStatus("预热登录环境...", Color.Gray);
+                        UpdateWebStatus(L.T("Preparing sign-in…"), Color.Gray);
                     }
                     else
                     {
@@ -683,32 +683,32 @@ namespace YTPlayer.Forms
             {
                 if (_webRuntimeInstallAttempted)
                 {
-                    UpdateWebStatus("未检测到 WebView2 运行时，请安装后再试。", Color.Red);
+                    UpdateWebStatus(L.T("WebView2 Runtime is missing. Install it and try again."), Color.Red);
                     MessageBox.Show(
-                        "未检测到 Microsoft Edge WebView2 运行时，请先安装后再使用网页登录。",
-                        "缺少组件",
+                        L.T("Install Microsoft Edge WebView2 Runtime to use web sign-in."),
+                        L.T("Missing component"),
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Error);
                     return;
                 }
 
                 _webRuntimeInstallAttempted = true;
-                UpdateWebStatus("未检测到 WebView2 运行时，正在尝试自动安装...", Color.OrangeRed);
+                UpdateWebStatus(L.T("Installing the missing WebView2 Runtime…"), Color.OrangeRed);
 
                 bool installed = await TryInstallWebView2RuntimeAsync();
                 if (installed)
                 {
-                    UpdateWebStatus("WebView2 已安装，正在重新加载登录页...", Color.Gray);
+                    UpdateWebStatus(L.T("WebView2 installed. Reloading the sign-in page…"), Color.Gray);
                     _webLoginInitialized = false;
                     await InitializeWebLoginAsync(forceNavigate);
                     return;
                 }
 
-                UpdateWebStatus("未检测到 WebView2 运行时，请安装后再试。", Color.Red);
+                UpdateWebStatus(L.T("WebView2 Runtime is missing. Install it and try again."), Color.Red);
             }
             catch (Exception ex)
             {
-                UpdateWebStatus($"启动网页登录失败：{ex.Message}", Color.Red);
+                UpdateWebStatus(L.F($"Could not start web sign-in. {ex.Message}"), Color.Red);
                 System.Diagnostics.Debug.WriteLine($"[WebLogin] 初始化失败: {ex.Message}");
             }
         }
@@ -716,7 +716,7 @@ namespace YTPlayer.Forms
         private async Task<bool> TryInstallWebView2RuntimeAsync()
         {
             DependencyInstallResult? result = null;
-            using (var dialog = new DependencyInstallDialog("正在准备网页登录组件", "正在下载并安装 WebView2 运行时，请稍候..."))
+            using (var dialog = new DependencyInstallDialog(L.T("Preparing web sign-in"), L.T("Downloading and installing WebView2 Runtime…")))
             {
                 dialog.Shown += async (_, __) =>
                 {
@@ -728,7 +728,7 @@ namespace YTPlayer.Forms
                     }
                     catch (Exception ex)
                     {
-                        result = new DependencyInstallResult(false, ex.Message ?? "安装失败。");
+                        result = new DependencyInstallResult(false, ex.Message ?? L.T("Installation failed."));
                     }
                     finally
                     {
@@ -745,10 +745,10 @@ namespace YTPlayer.Forms
                 return true;
             }
 
-            string errorMessage = result?.ErrorMessage ?? "WebView2 运行时安装失败。";
+            string errorMessage = result?.ErrorMessage ?? L.T("WebView2 Runtime installation failed.");
             var prompt = MessageBox.Show(
-                $"未能自动安装 WebView2 运行时。\n\n{errorMessage}\n\n是否打开官方下载页面？",
-                "缺少组件",
+                L.F($"Could not install WebView2 Runtime automatically.\n\n{errorMessage}\n\nOpen the official download page?"),
+                L.T("Missing component"),
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Error);
 
@@ -801,12 +801,12 @@ namespace YTPlayer.Forms
 
             if (e.IsSuccess)
             {
-                UpdateWebStatus("页面已加载，正在尝试打开登录框...", Color.Blue);
+                UpdateWebStatus(L.T("Page loaded. Opening the sign-in dialog…"), Color.Blue);
 
                 // 首次成功加载后，确保按钮文案切换为刷新
-                if (!string.Equals(webReloadButton.Text, "刷新页面", StringComparison.Ordinal))
+                if (!string.Equals(webReloadButton.Text, L.T("Refresh page"), StringComparison.Ordinal))
                 {
-                    webReloadButton.Text = "刷新页面";
+                    webReloadButton.Text = L.T("Refresh page");
                 }
 
                 if (_webAutoLoginRequested && !_webAutoLoginClicked && webLoginView.CoreWebView2 != null)
@@ -863,13 +863,13 @@ namespace YTPlayer.Forms
   return 'start';
 })();";
                         await webLoginView.CoreWebView2.ExecuteScriptAsync(clickLoginScript);
-                        UpdateWebStatus("已尝试自动打开登录框，正在后台等待弹窗...", Color.Blue);
+                        UpdateWebStatus(L.T("Waiting for the sign-in dialog to open…"), Color.Blue);
                         await WaitForLoginModalAndShowAsync();
                     }
                     catch (Exception ex)
                     {
                         System.Diagnostics.Debug.WriteLine($"[WebLogin] 自动点击登录失败: {ex.Message}");
-                        UpdateWebStatus("页面已加载，请手动点击右上角“登录”。", Color.Blue);
+                        UpdateWebStatus(L.T("Page loaded. Select Sign in at the top right."), Color.Blue);
                         await WaitForLoginModalAndShowAsync();
                     }
                 }
@@ -883,12 +883,12 @@ namespace YTPlayer.Forms
                 if (!_webReloadedAfterFailure)
                 {
                     _webReloadedAfterFailure = true;
-                    UpdateWebStatus("加载失败，正在自动重试...", Color.OrangeRed);
+                    UpdateWebStatus(L.T("Could not load. Retrying automatically…"), Color.OrangeRed);
                     webLoginView.Reload();
                 }
                 else
                 {
-                    UpdateWebStatus($"登录页加载失败：{e.WebErrorStatus}，请点击“刷新页面”再试。", Color.Red);
+                    UpdateWebStatus(L.F($"Could not load the sign-in page. {e.WebErrorStatus}. Select “Refresh page” to retry."), Color.Red);
                 }
             }
         }
@@ -918,9 +918,9 @@ namespace YTPlayer.Forms
             webLoginView.Visible = false;
 
             // 切换按钮文案为刷新
-            if (!string.Equals(webReloadButton.Text, "刷新页面", StringComparison.Ordinal))
+            if (!string.Equals(webReloadButton.Text, L.T("Refresh page"), StringComparison.Ordinal))
             {
-                webReloadButton.Text = "刷新页面";
+                webReloadButton.Text = L.T("Refresh page");
             }
 
             // 用户主动点击后，允许自动打开登录模态框
@@ -974,7 +974,7 @@ namespace YTPlayer.Forms
 
                 _apiClient.PrepareForLogin();
                 _apiClient.SetCookieString(cookieString);
-                UpdateWebStatus("已获取登录 Cookie，正在验证...", Color.DarkSlateBlue);
+                UpdateWebStatus(L.T("Verifying sign-in…"), Color.DarkSlateBlue);
 
                 try
                 {
@@ -1011,7 +1011,7 @@ namespace YTPlayer.Forms
                         Code = 200,
                         Cookie = _apiClient.GetCurrentCookieString(),
                         UserId = userInfo?.UserId.ToString() ?? status.AccountId?.ToString() ?? "0",
-                        Nickname = userInfo?.Nickname ?? status.Nickname ?? "网易云用户",
+                        Nickname = userInfo?.Nickname ?? status.Nickname ?? L.T("NetEase Cloud Music user"),
                         VipType = userInfo?.VipType ?? status.VipType,
                         AvatarUrl = userInfo?.AvatarUrl ?? status.AvatarUrl ?? string.Empty
                     };
@@ -1025,14 +1025,14 @@ namespace YTPlayer.Forms
                         System.Diagnostics.Debug.WriteLine($"[WebLogin] CompleteLoginAsync 异常: {ex.Message}");
                     }
 
-                    UpdateWebStatus("登录成功，正在返回...", Color.Green);
+                    UpdateWebStatus(L.T("Signed in. Returning to the player…"), Color.Green);
                     _webLoginCompleted = true;
 
                     var eventArgs = new LoginSuccessEventArgs
                     {
                         Cookie = loginResult.Cookie ?? _apiClient.GetCurrentCookieString(),
                         UserId = loginResult.UserId ?? "0",
-                        Nickname = loginResult.Nickname ?? "网易云用户",
+                        Nickname = loginResult.Nickname ?? L.T("NetEase Cloud Music user"),
                         VipType = loginResult.VipType,
                         AvatarUrl = loginResult.AvatarUrl ?? string.Empty
                     };
@@ -1041,13 +1041,13 @@ namespace YTPlayer.Forms
                     return true;
                 }
 
-                UpdateWebStatus("尚未登录，请在下方完成手机号验证码后点击“完成登录”。", Color.DarkOrange);
+                UpdateWebStatus(L.T("You are not signed in yet. Verify your phone number below and select “Finish sign-in”."), Color.DarkOrange);
                 return false;
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[WebLogin] 捕获登录信息异常: {ex.Message}");
-                UpdateWebStatus($"捕获登录信息失败：{ex.Message}", Color.Red);
+                UpdateWebStatus(L.F($"Could not retrieve sign-in details. {ex.Message}"), Color.Red);
                 return false;
             }
             finally
@@ -1257,7 +1257,7 @@ namespace YTPlayer.Forms
                 System.Diagnostics.Debug.WriteLine($"[LoginForm] CompleteLoginAsync 异常: {ex.Message}");
                 if (!IsDisposed && !Disposing)
                 {
-                    MessageBox.Show($"登录成功但更新界面失败：{ex.Message}", "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(L.F($"Signed in, but could not refresh the interface. {ex.Message}"), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
         }

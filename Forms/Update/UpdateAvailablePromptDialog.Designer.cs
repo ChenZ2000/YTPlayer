@@ -43,7 +43,7 @@ namespace YTPlayer.Forms
             this.summaryLabel.Name = "summaryLabel";
             this.summaryLabel.Size = new System.Drawing.Size(119, 30);
             this.summaryLabel.TabIndex = 0;
-            this.summaryLabel.Text = "发现新版本";
+            this.summaryLabel.Text = L.T("Update available");
             // 
             // resultView
             // 
@@ -64,7 +64,7 @@ namespace YTPlayer.Forms
             this.updateButton.Name = "updateButton";
             this.updateButton.Size = new System.Drawing.Size(100, 36);
             this.updateButton.TabIndex = 2;
-            this.updateButton.Text = "立即更新";
+            this.updateButton.Text = L.T("Update now");
             this.updateButton.UseVisualStyleBackColor = true;
             this.updateButton.Click += new System.EventHandler(this.updateButton_Click);
             // 
@@ -76,7 +76,7 @@ namespace YTPlayer.Forms
             this.closeButton.Name = "closeButton";
             this.closeButton.Size = new System.Drawing.Size(95, 36);
             this.closeButton.TabIndex = 3;
-            this.closeButton.Text = "关闭";
+            this.closeButton.Text = L.T("Close");
             this.closeButton.UseVisualStyleBackColor = true;
             this.closeButton.Click += new System.EventHandler(this.closeButton_Click);
             // 
@@ -98,7 +98,7 @@ namespace YTPlayer.Forms
             this.MinimizeBox = false;
             this.Name = "UpdateAvailablePromptDialog";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
-            this.Text = "发现新版本";
+            this.Text = L.T("Update available");
             this.ResumeLayout(false);
             this.PerformLayout();
 

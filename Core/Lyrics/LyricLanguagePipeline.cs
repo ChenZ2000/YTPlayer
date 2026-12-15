@@ -96,7 +96,7 @@ namespace YTPlayer.Core.Lyrics
 
             string primaryContent = SelectPrimaryLyricContent(songId, lyricInfo);
 
-            AddTrackIfValid(tracks, normalizedContents, "orig", "原文", primaryContent);
+            AddTrackIfValid(tracks, normalizedContents, "orig", L.T("Original"), primaryContent);
 
             string translationContent = !string.IsNullOrWhiteSpace(lyricInfo.YTLyric)
                 ? lyricInfo.YTLyric
@@ -109,8 +109,8 @@ namespace YTPlayer.Core.Lyrics
 
             if (hasNamedSecondary)
             {
-                AddTrackIfValid(tracks, normalizedContents, "trans", "翻译", translationContent);
-                AddTrackIfValid(tracks, normalizedContents, "roma", "罗马音", romaContent);
+                AddTrackIfValid(tracks, normalizedContents, "trans", L.T("Translation"), translationContent);
+                AddTrackIfValid(tracks, normalizedContents, "roma", L.T("Romanization"), romaContent);
             }
             else if (!string.IsNullOrWhiteSpace(primaryContent) &&
                      TrySplitCombinedPrimaryTrack(primaryContent, out var splitTracks) &&
@@ -126,8 +126,8 @@ namespace YTPlayer.Core.Lyrics
 
             if (tracks.Count == 0)
             {
-                AddTrackIfValid(tracks, normalizedContents, "trans", "翻译", translationContent);
-                AddTrackIfValid(tracks, normalizedContents, "roma", "罗马音", romaContent);
+                AddTrackIfValid(tracks, normalizedContents, "trans", L.T("Translation"), translationContent);
+                AddTrackIfValid(tracks, normalizedContents, "roma", L.T("Romanization"), romaContent);
             }
 
             var defaults = new List<string>();
@@ -597,7 +597,7 @@ namespace YTPlayer.Core.Lyrics
             string sample = string.Join(" ", samples ?? Array.Empty<string>());
             if (string.IsNullOrWhiteSpace(sample))
             {
-                return $"语言{index + 1}";
+                return L.F($"Language {index + 1}");
             }
 
             int latin = 0;
@@ -634,25 +634,25 @@ namespace YTPlayer.Core.Lyrics
 
             if (hiraganaKatakana > 0)
             {
-                return "日文";
+                return L.T("Japanese");
             }
 
             if (hangul > 0)
             {
-                return "韩文";
+                return L.T("Korean");
             }
 
             if (latin > cjk && latin > 0)
             {
-                return index > 0 ? "罗马音" : "拉丁";
+                return index > 0 ? L.T("Romanization") : L.T("Latin");
             }
 
             if (cjk > 0)
             {
-                return "中文";
+                return L.T("Chinese");
             }
 
-            return $"语言{index + 1}";
+            return L.F($"Language {index + 1}");
         }
 
         private static List<string> SplitCombinedText(string text)

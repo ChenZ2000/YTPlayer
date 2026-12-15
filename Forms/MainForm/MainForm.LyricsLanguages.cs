@@ -95,44 +95,6 @@ public partial class MainForm
 		return loaded;
 	}
 
-	private List<LyricLine> BuildLegacyLyricLines(LyricsData lyricsData)
-	{
-		if (lyricsData == null || lyricsData.IsEmpty)
-		{
-			return new List<LyricLine>();
-		}
-
-		return lyricsData.Lines
-			.Select(line =>
-			{
-				var texts = LyricLanguagePipeline.GetOrderedLineTexts(line, lyricsData.SelectedLanguageKeys);
-				string mergedText = texts.Count > 0 ? string.Join(" | ", texts) : (line?.Text ?? string.Empty);
-				return new LyricLine(line.Time, mergedText);
-			})
-			.ToList();
-	}
-
-	private void ApplyLoadedLyricsContext(LoadedLyricsContext context, bool forceImmediateUpdate = false)
-	{
-		_currentLyricsContext = context;
-		if (context == null || context.LyricsData == null || context.LyricsData.IsEmpty)
-		{
-			_lyricsDisplayManager?.Clear();
-			_currentLyrics?.Clear();
-			return;
-		}
-
-		CacheLoadedLyricsContext(context);
-		_lyricsDisplayManager.LoadLyrics(context.LyricsData);
-		_currentLyrics = BuildLegacyLyricLines(context.LyricsData);
-
-		if (forceImmediateUpdate)
-		{
-			TimeSpan currentPosition = TimeSpan.FromSeconds(GetCachedPosition());
-			_lyricsDisplayManager.ForceUpdate(currentPosition);
-		}
-	}
-
 	private void ConfigureLyricsLanguageMenuForSong(SongInfo songInfo, bool canShow)
 	{
 		if (lyricsLanguageMenuItem == null || downloadLyricsMenuItem == null)
@@ -145,7 +107,7 @@ public partial class MainForm
 		lyricsLanguageMenuItem.Visible = false;
 		lyricsLanguageMenuItem.Tag = songInfo;
 		lyricsLanguageMenuItem.DropDownItems.Clear();
-		lyricsLanguageMenuItem.Text = "歌词翻译";
+		lyricsLanguageMenuItem.Text = L.T("Lyric translation");
 
 		int requestToken = Interlocked.Increment(ref _lyricsLanguageMenuRequestToken);
 
@@ -230,7 +192,7 @@ public partial class MainForm
 			lyricsLanguageMenuItem.Visible = false;
 			lyricsLanguageMenuItem.Tag = songInfo;
 			lyricsLanguageMenuItem.DropDownItems.Clear();
-			lyricsLanguageMenuItem.Text = "歌词翻译";
+			lyricsLanguageMenuItem.Text = L.T("Lyric translation");
 			return;
 		}
 
@@ -239,7 +201,7 @@ public partial class MainForm
 			lyricsLanguageMenuItem.Visible = false;
 			lyricsLanguageMenuItem.Tag = songInfo;
 			lyricsLanguageMenuItem.DropDownItems.Clear();
-			lyricsLanguageMenuItem.Text = "歌词翻译";
+			lyricsLanguageMenuItem.Text = L.T("Lyric translation");
 			return;
 		}
 
@@ -323,18 +285,18 @@ public partial class MainForm
 		string selectionText;
 		if (selectedOrig && selectedTrans)
 		{
-			selectionText = "原文及翻译";
+			selectionText = L.T("Original and translation");
 		}
 		else if (selectedTrans)
 		{
-			selectionText = "翻译";
+			selectionText = L.T("Translation");
 		}
 		else
 		{
-			selectionText = "原文";
+			selectionText = L.T("Original");
 		}
 
-		return $"歌词翻译：{selectionText}";
+		return L.F($"Lyric translation: {selectionText}");
 	}
 
 	private async void LyricsLanguageOptionMenuItem_Click(object sender, EventArgs e)
@@ -380,7 +342,7 @@ public partial class MainForm
 		{
 			lyricsLanguageMenuItem.Visible = false;
 			lyricsLanguageMenuItem.DropDownItems.Clear();
-			lyricsLanguageMenuItem.Text = "歌词翻译";
+			lyricsLanguageMenuItem.Text = L.T("Lyric translation");
 			return;
 		}
 
@@ -451,7 +413,8 @@ public partial class MainForm
 		SongInfo currentSong = _audioEngine?.CurrentSong;
 		if (currentSong != null && string.Equals(currentSong.Id, songId, StringComparison.OrdinalIgnoreCase))
 		{
-			CancelPendingLyricSpeech(resetSuppression: true, stopGlobalTts: false);
+			Interlocked.Increment(ref _lyricLoadVersion);
+			CancelPendingLyricSpeech();
 			ApplyLoadedLyricsContext(context, forceImmediateUpdate: true);
 		}
 	}

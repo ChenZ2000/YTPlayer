@@ -28,6 +28,7 @@ internal static class PlaybackUiTests
         Program.Check(machine.TransitionTo(PlaybackState.Paused) && machine.CurrentState == PlaybackState.Paused,
             "buffering can transition to paused for synchronized transport and UI");
 
+        SyncHealthTests();
         long now = 100000;
         ListenTogetherPlaybackSnapshot Snapshot(bool playing, double position = 42) => new()
         { SongId = "186016", IsPlaying = playing, PositionSeconds = position, UpdatedUnixMilliseconds = now };
@@ -51,6 +52,11 @@ internal static class PlaybackUiTests
         player = new Player { SeekSucceeds = false };
         await ExpectFailure(() => ListenTogetherPlaybackApplier.ApplyAsync(Snapshot(false), player, () => { }, default, () => now));
         Program.Check(player.State == PlaybackState.Paused && !player.Events.Contains("refresh"), "failed seek stays paused and is not acknowledged by UI");
+
+        player = new Player { SeekSucceeds = false };
+        player.OnSeek = pos => { now += 12000; player.Position = pos + 11.6; };
+        await ListenTogetherPlaybackApplier.ApplyAsync(Snapshot(true), player, () => { }, default, () => now);
+        Program.Check(player.Events.Last() == "refresh", "a cache timeout is harmless if audio caught up to the current room clock");
 
         player = new Player { State = PlaybackState.Paused, ResumeSucceeds = false, Position = 42 };
         await ExpectFailure(() => ListenTogetherPlaybackApplier.ApplyAsync(Snapshot(true), player, () => { }, default, () => now));
@@ -76,6 +82,47 @@ internal static class PlaybackUiTests
         }
         catch (OperationCanceledException) { }
         Program.Check(!player.Events.Contains("refresh"), "leaving during cache wait prevents late UI update");
+    }
+
+    private static void SyncHealthTests()
+    {
+        var health = new ListenTogetherSyncHealth();
+        var playback = new ListenTogetherPlaybackSnapshot { IsPlaying = true, SongId = "123" };
+        var cache = new ListenTogetherCachePendingException();
+        var network = new HttpRequestException("offline");
+        int interruptions = 0;
+        for (int i = 0; i < 90; i++)
+        {
+            playback.PositionSeconds = i * 2;
+            Exception? error = (i % 5) switch { 0 => cache, 3 => network, _ => null };
+            if (health.Observe(i * 2000, playback, error) != null) interruptions++;
+        }
+        Program.Check(interruptions == 0 && !health.WarningActive, "three minutes of jitter: no user-visible failure");
+        for (int i = 0; i < 10; i++)
+        {
+            playback.PositionSeconds += 14;
+            if (health.Observe(180000 + 14000 * i, playback, cache) != null) interruptions++;
+        }
+        Program.Check(interruptions == 0 && health.NextDelayMs == 2000, "audio continues during cache waits: no warning or backoff");
+        playback.IsBuffering = true;
+        playback.PositionSeconds = 3;
+        Program.Check(health.Observe(320000, playback, cache) == null && health.Observe(343999, playback) == null,
+            "short cache stalls have no visible side effects");
+        Program.Check(health.Observe(344000, playback, cache)?.Contains("缓存") == true && health.WarningActive,
+            "stationary playback is reported after the grace period");
+        Program.Check(health.Observe(410000, playback, cache) == null && health.WarningActive, "persistent wait is announced once");
+        playback.IsBuffering = false;
+        playback.PositionSeconds = 5;
+        health.Observe(412000, playback);
+        Program.Check(health.WarningActive && health.Observe(440000, playback, cache) == null, "one good poll does not re-arm announcements");
+        for (int i = 0; i < 3; i++) { playback.PositionSeconds += 2; health.Observe(442000 + i * 2000, playback); }
+        Program.Check(!health.WarningActive, "stable recovery restores ordinary status");
+        Program.Check(health.Observe(448000, playback, network) == null && health.NextDelayMs == 4000 &&
+            health.Observe(452000, playback, network) == null && health.NextDelayMs == 6000, "isolated network errors retry quietly");
+        Program.Check(health.Observe(458000, playback, network)?.Contains("offline") == true &&
+            health.Observe(466000, playback, network) == null, "sustained transport failure reported only once");
+        Program.Check(health.Observe(468000, playback) == null && health.NextDelayMs == 2000 && health.WarningActive,
+            "backoff clears before a warning is re-armed");
     }
 
     private static async Task ExpectFailure(Func<Task> operation)

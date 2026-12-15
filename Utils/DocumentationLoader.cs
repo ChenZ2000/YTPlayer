@@ -1,47 +1,29 @@
 using System;
 using System.IO;
-using System.Linq;
-using System.Reflection;
 using System.Text;
 
 namespace YTPlayer.Utils
 {
     internal static class DocumentationLoader
     {
-        public static string ReadMarkdown(string relativeResourcePath)
+        public static string ReadMarkdown(string document)
         {
-            if (string.IsNullOrWhiteSpace(relativeResourcePath))
+            if (string.IsNullOrWhiteSpace(document))
+                throw new ArgumentException(L.T("The resource path cannot be empty."), nameof(document));
+
+            string? Read(string locale)
             {
-                throw new ArgumentException("资源路径不能为空。", nameof(relativeResourcePath));
+                string name = L.ResourcePrefix + locale + "." + document;
+                using var stream = typeof(DocumentationLoader).Assembly.GetManifestResourceStream(name);
+                if (stream == null) return null;
+                using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                string markdown = reader.ReadToEnd();
+                return string.IsNullOrWhiteSpace(markdown) ? null : markdown;
             }
 
-            var assembly = typeof(DocumentationLoader).GetTypeInfo().Assembly;
-            var normalizedSuffix = Normalize(relativeResourcePath);
-
-            var resourceName = assembly.GetManifestResourceNames()
-                .FirstOrDefault(name => name.EndsWith(normalizedSuffix, StringComparison.OrdinalIgnoreCase));
-
-            if (resourceName is null)
-            {
-                throw new InvalidOperationException($"无法找到文档资源 {relativeResourcePath}。");
-            }
-
-            using var stream = assembly.GetManifestResourceStream(resourceName);
-            if (stream is null)
-            {
-                throw new InvalidOperationException($"无法打开文档资源流 {resourceName}。");
-            }
-
-            using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-            return reader.ReadToEnd();
-        }
-
-        private static string Normalize(string path)
-        {
-            return path
-                .Replace('\\', '.')
-                .Replace('/', '.')
-                .TrimStart('.');
+            var language = L.Language;
+            return Read(language) ?? (language == L.DefaultLanguage ? null : Read(L.DefaultLanguage))
+                ?? throw new InvalidOperationException(L.F($"Document resource {document} not found."));
         }
     }
 }

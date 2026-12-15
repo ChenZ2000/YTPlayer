@@ -17,7 +17,7 @@ public partial class MainForm
 	{
 		if (_initialHomeLoadCts != null)
 		{
-			StopInitialHomeLoadLoop("保存导航状态前中断主页加载");
+			StopInitialHomeLoadLoop(L.T("Stopped loading home before saving navigation"));
 		}
 		// Empty results and retry pages still have a valid navigation identity.
 		if (string.IsNullOrWhiteSpace(_currentViewSource))
@@ -211,6 +211,11 @@ public partial class MainForm
 			navigationHistoryItem.PodcastRadioName = _currentPodcast?.Name ?? string.Empty;
 			navigationHistoryItem.PodcastAscending = ascending;
 		}
+		else if (viewSource.StartsWith(SimilarSourcePrefix, StringComparison.OrdinalIgnoreCase))
+		{
+			navigationHistoryItem.PageType = "similar";
+			navigationHistoryItem.SongId = viewSource.Substring(SimilarSourcePrefix.Length);
+		}
 		else if (viewSource.StartsWith("url:mixed:", StringComparison.OrdinalIgnoreCase))
 		{
 			navigationHistoryItem.PageType = "url_mixed";
@@ -357,6 +362,7 @@ public partial class MainForm
 			return a.AlbumCategoryType == b.AlbumCategoryType && a.AlbumCategoryArea == b.AlbumCategoryArea && a.AlbumCategoryOffset == b.AlbumCategoryOffset;
 		case "podcast":
 			return a.PodcastRadioId == b.PodcastRadioId && a.PodcastOffset == b.PodcastOffset && a.PodcastAscending == b.PodcastAscending;
+		case "similar":
 		case "url_song":
 			return string.Equals(a.SongId, b.SongId, StringComparison.OrdinalIgnoreCase);
 		case "url_mixed":
@@ -395,7 +401,7 @@ public partial class MainForm
 					}
 					else
 					{
-						UpdateStatusBar("已经在主页了");
+						UpdateStatusBar(L.T("Already on the home page"));
 					}
 					continue;
 				}
@@ -416,7 +422,7 @@ public partial class MainForm
 				}
 				else if (!_pendingBackNavigation)
 				{
-					UpdateStatusBar("返回未完成，请重试");
+					UpdateStatusBar(L.T("Could not go back. Try again."));
 				}
 				// Retry a cancelled restore on the UI context, without applying the
 				// key-repeat debounce again or losing the original history entry.
@@ -480,6 +486,12 @@ public partial class MainForm
 					break;
 				case "album":
 					await LoadAlbumById(state.AlbumId, skipSave: true);
+					break;
+				case "similar":
+					if (!await LoadSimilarRecommendationsAsync(state.SongId, state.ViewName, skipSave: true, pendingRestoreIndex))
+					{
+						return false;
+					}
 					break;
 				case "url_song":
 					if (!(await LoadSongFromUrlAsync(state.SongId, skipSave: true)))
@@ -559,7 +571,7 @@ public partial class MainForm
 					break;
 				default:
 					Debug.WriteLine("[Navigation] 未知的页面类型: " + state.PageType);
-					UpdateStatusBar("无法恢复页面");
+					UpdateStatusBar(L.T("Cannot restore the page"));
 					return false;
 				}
 				if (cancellationVersion != Interlocked.Read(ref _viewContentCancellationVersion)
@@ -578,7 +590,7 @@ public partial class MainForm
 				_pendingListFocusIndex = -1;
 				_pendingListFocusViewSource = null;
 				_pendingListFocusFromPlayback = false;
-				UpdateStatusBar("返回到: " + state.ViewName);
+				UpdateStatusBar(L.F($"Back to {state.ViewName}"));
 				restored = true;
 				return true;
 			}
@@ -590,8 +602,8 @@ public partial class MainForm
 			catch (Exception ex)
 			{
 				Debug.WriteLine($"[Navigation] 恢复状态失败: {ex}");
-				MessageBox.Show("返回失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("返回失败");
+				MessageBox.Show(L.F($"Could not go back. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not go back"));
 				if (ReferenceEquals(navigationFocus, _pendingNavigationFocus)) ClearPendingNavigationRestoreFocus();
 				return false;
 			}

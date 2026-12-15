@@ -581,26 +581,26 @@ namespace YTPlayer.Core
                 case 200:
                     return;
                 case 301:
-                    throw new UnauthorizedAccessException("未登录或登录已过期");
+                    throw new UnauthorizedAccessException(L.T("Sign in or renew your expired session"));
                 case 400:
-                    throw new ArgumentException($"请求参数错误: {message}");
+                    throw new ArgumentException(L.F($"Invalid request parameters. {message}"));
                 case 401:
                 case 403:
                 case -460:
-                    throw new ApiAccessRestrictedException(code, string.IsNullOrWhiteSpace(message) ? "接口暂不可用，可能需要代理或官方客户端验证" : message);
+                    throw new ApiAccessRestrictedException(code, string.IsNullOrWhiteSpace(message) ? L.T("Service temporarily unavailable. A proxy or verification in the official app may be required.") : message);
                 case 404:
                 case -110:
-                    throw new ApiResourceUnavailableException(code, "资源不存在或已下架");
+                    throw new ApiResourceUnavailableException(code, L.T("Resource unavailable or removed"));
                 case 405:
-                    throw new InvalidOperationException("请求频率过快，请稍后再试");
+                    throw new InvalidOperationException(L.T("Too many requests. Try again later."));
                 case 429:
                 case 500:
                 case 502:
                 case 503:
                 case 504:
-                    throw new ApiTransientException(code, string.IsNullOrWhiteSpace(message) ? "服务器繁忙，请稍后重试" : message);
+                    throw new ApiTransientException(code, string.IsNullOrWhiteSpace(message) ? L.T("The server is busy. Try again later.") : message);
                 default:
-                    throw new InvalidOperationException($"API错误 [{code}]: {message}");
+                    throw new InvalidOperationException(L.F($"API error [{code}]: {message}"));
             }
         }
 

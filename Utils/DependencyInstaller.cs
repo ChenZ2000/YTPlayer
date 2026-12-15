@@ -450,8 +450,8 @@ namespace YTPlayer.Utils
                 Directory.CreateDirectory(effectiveInstallRoot);
                 WriteInstallerLog($"准备目录完成，tempDir={tempDir}");
 
-                progress?.Report(new DependencyInstallProgress("正在获取 .NET 运行时安装脚本...", isIndeterminate: true));
-                await DownloadFileFromSourcesAsync(DotNetInstallScriptUrls, scriptPath, ".NET 安装脚本", progress, cancellationToken).ConfigureAwait(false);
+                progress?.Report(new DependencyInstallProgress(L.T("Getting the .NET installation script…"), isIndeterminate: true));
+                await DownloadFileFromSourcesAsync(DotNetInstallScriptUrls, scriptPath, L.T(".NET installation script"), progress, cancellationToken).ConfigureAwait(false);
                 WriteInstallerLog("安装脚本下载成功。");
 
                 bool requiresRestart = false;
@@ -469,13 +469,13 @@ namespace YTPlayer.Utils
                         channel,
                         effectiveInstallRoot,
                         "dotnet",
-                        "核心运行时",
+                        L.T("Core Runtime"),
                         progress,
                         tempDir,
                         cancellationToken).ConfigureAwait(false);
                     if (!dotNetInstall.Success)
                     {
-                        return new DependencyInstallResult(false, AddInstallerLogHint(".NET 运行时安装失败：" + dotNetInstall.ErrorMessage));
+                        return new DependencyInstallResult(false, AddInstallerLogHint(L.F($"Could not install the .NET runtime. {dotNetInstall.ErrorMessage}")));
                     }
 
                     requiresRestart |= dotNetInstall.RequiresRestart;
@@ -493,13 +493,13 @@ namespace YTPlayer.Utils
                         channel,
                         effectiveInstallRoot,
                         "windowsdesktop",
-                        "桌面运行时",
+                        L.T("Desktop Runtime"),
                         progress,
                         tempDir,
                         cancellationToken).ConfigureAwait(false);
                     if (!desktopInstall.Success)
                     {
-                        return new DependencyInstallResult(false, AddInstallerLogHint(".NET 运行时安装失败：" + desktopInstall.ErrorMessage));
+                        return new DependencyInstallResult(false, AddInstallerLogHint(L.F($"Could not install the .NET runtime. {desktopInstall.ErrorMessage}")));
                     }
 
                     requiresRestart |= desktopInstall.RequiresRestart;
@@ -515,9 +515,9 @@ namespace YTPlayer.Utils
                     string resolvedDotNet = installedDotNet!;
                     if (!IsDesktopRuntimeAvailable(resolvedDotNet, requiredVersion, out Version? foundVersion, effectiveInstallRoot))
                     {
-                        string found = foundVersion == null ? "未检测到 Desktop Runtime" : $"检测到 {foundVersion}";
+                        string found = foundVersion == null ? L.T("Desktop Runtime not found") : L.F($"Detected {foundVersion}");
                         WriteInstallerLog($"安装结束校验失败：{found}，需求>={requiredVersion}，dotnet={resolvedDotNet}，state={DescribeDotNetRootState(effectiveInstallRoot)}");
-                        return new DependencyInstallResult(false, AddInstallerLogHint($"安装后运行时校验失败（{found}，需求 >= {requiredVersion}）。"));
+                        return new DependencyInstallResult(false, AddInstallerLogHint(L.F($"Runtime verification failed after installation ({found}, version {requiredVersion} or later required).")));
                     }
 
                     WriteInstallerLog($"安装成功，dotnet={resolvedDotNet}，desktopVersion={foundVersion}，state={DescribeDotNetRootState(effectiveInstallRoot)}");
@@ -526,9 +526,9 @@ namespace YTPlayer.Utils
 
                 if (!TryResolveDesktopRuntimeFromRoot(effectiveInstallRoot, requiredVersion, out _, out Version? rootVersion))
                 {
-                    string found = rootVersion == null ? "未检测到 Desktop Runtime" : $"检测到 {rootVersion}";
+                    string found = rootVersion == null ? L.T("Desktop Runtime not found") : L.F($"Detected {rootVersion}");
                     WriteInstallerLog($"安装结束校验失败：目标目录缺少可用 dotnet host，且运行时布局不完整；{found}，需求>={requiredVersion}，state={DescribeDotNetRootState(effectiveInstallRoot)}");
-                    return new DependencyInstallResult(false, AddInstallerLogHint($"安装后运行时校验失败（{found}，需求 >= {requiredVersion}）。"));
+                    return new DependencyInstallResult(false, AddInstallerLogHint(L.F($"Runtime verification failed after installation ({found}, version {requiredVersion} or later required).")));
                 }
 
                 WriteInstallerLog($"安装成功，dotnet=<apphost-only>，desktopVersion={rootVersion}，state={DescribeDotNetRootState(effectiveInstallRoot)}");
@@ -537,12 +537,12 @@ namespace YTPlayer.Utils
             catch (OperationCanceledException)
             {
                 WriteInstallerLog("安装被取消。");
-                return new DependencyInstallResult(false, AddInstallerLogHint("安装已取消。"));
+                return new DependencyInstallResult(false, AddInstallerLogHint(L.T("Installation canceled.")));
             }
             catch (Exception ex)
             {
-                WriteInstallerLog("安装异常：" + ex);
-                return new DependencyInstallResult(false, AddInstallerLogHint(ex.Message ?? "安装失败。"));
+                WriteInstallerLog($"安装异常：{ex}");
+                return new DependencyInstallResult(false, AddInstallerLogHint(ex.Message ?? L.T("Installation failed.")));
             }
         }
 
@@ -561,10 +561,10 @@ namespace YTPlayer.Utils
                 WriteInstallerLog("开始 WebView2 安装。");
                 Directory.CreateDirectory(tempDir);
 
-                progress?.Report(new DependencyInstallProgress("正在下载 WebView2 运行时...", isIndeterminate: true));
+                progress?.Report(new DependencyInstallProgress(L.T("Downloading WebView2 Runtime…"), isIndeterminate: true));
                 await DownloadFileAsync(WebView2BootstrapperUrl, installerPath, progress, cancellationToken).ConfigureAwait(false);
 
-                progress?.Report(new DependencyInstallProgress("正在安装 WebView2 运行时...", isIndeterminate: true));
+                progress?.Report(new DependencyInstallProgress(L.T("Installing WebView2 Runtime…"), isIndeterminate: true));
                 ProcessExecutionResult installResult = await RunProcessAsync(
                     installerPath,
                     "/silent /install",
@@ -577,7 +577,7 @@ namespace YTPlayer.Utils
                 if (exitCode != 0 && exitCode != 3010)
                 {
                     string details = SummarizeProcessFailure(installResult);
-                    return new DependencyInstallResult(false, AddInstallerLogHint($"WebView2 安装程序返回错误码 {exitCode}。{details}"), exitCode);
+                    return new DependencyInstallResult(false, AddInstallerLogHint(L.F($"WebView2 installer returned error code {exitCode}. {details}")), exitCode);
                 }
 
                 WriteInstallerLog("WebView2 安装成功。");
@@ -586,12 +586,12 @@ namespace YTPlayer.Utils
             catch (OperationCanceledException)
             {
                 WriteInstallerLog("WebView2 安装取消。");
-                return new DependencyInstallResult(false, AddInstallerLogHint("安装已取消。"));
+                return new DependencyInstallResult(false, AddInstallerLogHint(L.T("Installation canceled.")));
             }
             catch (Exception ex)
             {
-                WriteInstallerLog("WebView2 安装异常：" + ex);
-                return new DependencyInstallResult(false, AddInstallerLogHint(ex.Message ?? "安装失败。"));
+                WriteInstallerLog($"WebView2 安装异常：{ex}");
+                return new DependencyInstallResult(false, AddInstallerLogHint(ex.Message ?? L.T("Installation failed.")));
             }
         }
 
@@ -784,7 +784,7 @@ namespace YTPlayer.Utils
             {
                 string feed = DotNetAssetFeeds[i];
                 progress?.Report(new DependencyInstallProgress(
-                    $"正在下载并安装 .NET {displayName}（源 {i + 1}/{DotNetAssetFeeds.Length}）...",
+                    L.F($"Downloading and installing .NET {displayName} (source {i + 1} of {DotNetAssetFeeds.Length})…"),
                     isIndeterminate: true));
                 WriteInstallerLog($"开始安装组件 {runtimeName}，源={feed}");
 
@@ -801,7 +801,7 @@ namespace YTPlayer.Utils
                 }
                 catch (TimeoutException ex)
                 {
-                    string timeoutMessage = $"源 {feed} 安装超时：{ex.Message}";
+                    string timeoutMessage = L.F($"Installation from source {feed} timed out. {ex.Message}");
                     failures.Add(timeoutMessage);
                     WriteInstallerLog(timeoutMessage);
                     continue;
@@ -814,13 +814,13 @@ namespace YTPlayer.Utils
                     return new ComponentInstallResult(true, requiresRestart, null);
                 }
 
-                string failMessage = $"源 {feed} 安装失败：{SummarizeProcessFailure(installResult)}";
+                string failMessage = L.F($"Installation from source {feed} failed. {SummarizeProcessFailure(installResult)}");
                 failures.Add(failMessage);
                 WriteInstallerLog(failMessage);
             }
 
             return new ComponentInstallResult(false, false,
-                failures.Count == 0 ? $"组件 {runtimeName} 未获得有效安装结果。" : string.Join(" | ", failures));
+                failures.Count == 0 ? L.F($"No valid installation result for {runtimeName}.") : string.Join(" | ", failures));
         }
 
         private static string BuildDotNetInstallArguments(
@@ -838,10 +838,10 @@ namespace YTPlayer.Utils
         {
             if (string.IsNullOrWhiteSpace(message))
             {
-                return $"请查看安装日志：{InstallerLogFilePath}";
+                return L.F($"Check the installation log: {InstallerLogFilePath}");
             }
 
-            return $"{message}\r\n安装日志：{InstallerLogFilePath}";
+            return L.F($"{message}\r\nInstallation log: {InstallerLogFilePath}");
         }
 
         private static string SummarizeProcessFailure(ProcessExecutionResult result)
@@ -849,10 +849,10 @@ namespace YTPlayer.Utils
             string output = TailText(string.IsNullOrWhiteSpace(result.StandardError) ? result.StandardOutput : result.StandardError, 320);
             if (string.IsNullOrWhiteSpace(output))
             {
-                return $"进程退出码 {result.ExitCode}。";
+                return L.F($"Process exit code {result.ExitCode}.");
             }
 
-            return $"进程退出码 {result.ExitCode}，输出：{CollapseWhitespace(output)}";
+            return L.F($"Process exit code {result.ExitCode}. Output: {CollapseWhitespace(output)}");
         }
 
         private static string TailText(string? value, int maxLength)
@@ -883,7 +883,7 @@ namespace YTPlayer.Utils
 
         private static Task DownloadFileAsync(string url, string destination, IProgress<DependencyInstallProgress>? progress, CancellationToken cancellationToken)
         {
-            return DownloadFileFromSourcesAsync(new[] { url }, destination, "依赖文件", progress, cancellationToken);
+            return DownloadFileFromSourcesAsync(new[] { url }, destination, L.T("Dependency file"), progress, cancellationToken);
         }
 
         private static async Task DownloadFileFromSourcesAsync(
@@ -895,12 +895,12 @@ namespace YTPlayer.Utils
         {
             if (sourceUrls == null || sourceUrls.Count == 0)
             {
-                throw new ArgumentException("下载源为空。", nameof(sourceUrls));
+                throw new ArgumentException(L.T("No download source specified."), nameof(sourceUrls));
             }
 
             if (string.IsNullOrWhiteSpace(destination))
             {
-                throw new ArgumentException("目标路径为空。", nameof(destination));
+                throw new ArgumentException(L.T("No destination path specified."), nameof(destination));
             }
 
             string? folder = Path.GetDirectoryName(destination);
@@ -921,7 +921,7 @@ namespace YTPlayer.Utils
                     if (showAttempt)
                     {
                         progress?.Report(new DependencyInstallProgress(
-                            $"正在下载{payloadName}（源 {sourceIndex + 1}/{sourceUrls.Count}，第 {attempt}/{DownloadMaxAttemptsPerUrl} 次）...",
+                            L.F($"Downloading {payloadName} (source {sourceIndex + 1} of {sourceUrls.Count}, attempt {attempt} of {DownloadMaxAttemptsPerUrl})…"),
                             isIndeterminate: true));
                     }
 
@@ -938,7 +938,7 @@ namespace YTPlayer.Utils
                     catch (Exception ex)
                     {
                         TryDeleteFile(destination);
-                        failures.Add($"[{sourceUrl}] 第 {attempt} 次：{ex.Message}");
+                        failures.Add(L.F($"[{sourceUrl}] Attempt {attempt}: {ex.Message}"));
                         WriteInstallerLog($"下载失败：payload={payloadName}，source={sourceUrl}，attempt={attempt}，error={ex.Message}");
                         bool hasMoreAttempts =
                             sourceIndex < sourceUrls.Count - 1 || attempt < DownloadMaxAttemptsPerUrl;
@@ -950,7 +950,7 @@ namespace YTPlayer.Utils
                 }
             }
 
-            throw new InvalidOperationException($"{payloadName} 下载失败。{string.Join(" | ", failures)}");
+            throw new InvalidOperationException(L.F($"Could not download {payloadName}. {string.Join(" | ", failures)}"));
         }
 
         private static async Task DownloadFileFromUrlAsync(
@@ -961,7 +961,7 @@ namespace YTPlayer.Utils
         {
             if (!IsAllowedDownloadUrl(url, out Uri? sourceUri))
             {
-                throw new InvalidOperationException("下载地址不是受信任的微软官方 HTTPS 地址。");
+                throw new InvalidOperationException(L.T("The download address is not a trusted Microsoft HTTPS URL."));
             }
             Uri trustedSourceUri = sourceUri!;
 
@@ -986,7 +986,7 @@ namespace YTPlayer.Utils
                             Uri? finalUri = response.RequestMessage?.RequestUri ?? trustedSourceUri;
                             if (finalUri == null || !IsAllowedDownloadHost(finalUri))
                             {
-                                throw new InvalidOperationException("下载跳转到了非受信任站点，已拒绝。");
+                                throw new InvalidOperationException(L.T("Download blocked because it redirected to an untrusted site."));
                             }
                             WriteInstallerLog($"下载响应：source={trustedSourceUri}，final={finalUri}，status={(int)response.StatusCode}，length={response.Content.Headers.ContentLength}");
 
@@ -1009,13 +1009,13 @@ namespace YTPlayer.Utils
                                     if (total.HasValue && total.Value > 0)
                                     {
                                         int percent = (int)Math.Min(100, Math.Max(0, readTotal * 100 / total.Value));
-                                        progress?.Report(new DependencyInstallProgress("正在下载依赖文件...", percent));
+                                        progress?.Report(new DependencyInstallProgress(L.T("Downloading required files…"), percent));
                                     }
                                 }
 
                                 if (readTotal <= 0)
                                 {
-                                    throw new InvalidOperationException("下载内容为空。");
+                                    throw new InvalidOperationException(L.T("The download is empty."));
                                 }
 
                                 WriteInstallerLog($"下载写入完成：final={finalUri}，bytes={readTotal}");
@@ -1026,7 +1026,7 @@ namespace YTPlayer.Utils
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                 {
                     WriteInstallerLog($"下载超时：source={trustedSourceUri}，timeout={DownloadTimeout}");
-                    throw new TimeoutException($"下载超时（超过 {DownloadTimeout.TotalMinutes:0} 分钟）。");
+                    throw new TimeoutException(L.F($"Download timed out after {DownloadTimeout.TotalMinutes:0} minutes."));
                 }
             }
         }
@@ -1125,7 +1125,7 @@ namespace YTPlayer.Utils
                 WriteInstallerLog($"启动进程：{fileName} {arguments}");
                 if (!process.Start())
                 {
-                    throw new InvalidOperationException("无法启动安装进程。");
+                    throw new InvalidOperationException(L.T("Could not start the installer."));
                 }
 
                 Task<string> stdOutTask = process.StandardOutput.ReadToEndAsync();
@@ -1159,8 +1159,8 @@ namespace YTPlayer.Utils
                         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                         {
                             throw new TimeoutException(timeout.HasValue
-                                ? $"安装进程执行超时（超过 {timeout.Value.TotalMinutes:0} 分钟）。"
-                                : "安装进程执行超时。");
+                                ? L.F($"Installation timed out after {timeout.Value.TotalMinutes:0} minutes.")
+                                : L.T("Installation timed out."));
                         }
                     }
                 }

@@ -40,7 +40,7 @@ namespace YTPlayer.Forms
             string? cancelButtonText = null)
         {
             string messageText = ReadOnlyTextBox.NormalizeLineEndings(text);
-            string titleText = string.IsNullOrWhiteSpace(caption) ? "\u63D0\u793A" : caption;
+            string titleText = string.IsNullOrWhiteSpace(caption) ? L.T("Information") : caption;
             Text = titleText;
             AccessibleName = titleText;
             AccessibleDescription = string.IsNullOrWhiteSpace(messageText) ? titleText : messageText;
@@ -87,7 +87,7 @@ namespace YTPlayer.Forms
                 Font = new Font(Font.FontFamily, 16f, FontStyle.Bold),
                 Margin = new Padding(0, 0, 12, 0),
                 Text = GetIconText(icon),
-                AccessibleName = "\u63D0\u793A\u56FE\u6807"
+                AccessibleName = L.T("Message icon")
             };
             if (string.IsNullOrWhiteSpace(_iconLabel.Text))
             {
@@ -106,7 +106,7 @@ namespace YTPlayer.Forms
                 Text = messageText,
                 TabStop = true,
                 TabIndex = 0,
-                AccessibleName = "\u63D0\u793A\u5185\u5BB9",
+                AccessibleName = L.T("Message text"),
                 AccessibleDescription = messageText,
                 AccessibleRole = AccessibleRole.Text,
                 Margin = Padding.Empty
@@ -318,7 +318,7 @@ namespace YTPlayer.Forms
             TextFormatFlags wrappedFlags = TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPadding;
             TextFormatFlags singleLineFlags = TextFormatFlags.TextBoxControl | TextFormatFlags.NoPadding;
             Size measured = TextRenderer.MeasureText(content, textBox.Font, new Size(targetWidth, int.MaxValue), wrappedFlags);
-            int lineHeight = TextRenderer.MeasureText("\u793A", textBox.Font, new Size(targetWidth, int.MaxValue), singleLineFlags).Height;
+            int lineHeight = TextRenderer.MeasureText(L.T("M"), textBox.Font, new Size(targetWidth, int.MaxValue), singleLineFlags).Height;
             int minHeight = Math.Max(lineHeight + 8, 32);
             int maxHeight = Math.Max(minHeight, lineHeight * maxVisibleLines + 8);
             int desiredHeight = Math.Max(minHeight, measured.Height + 6);
@@ -383,32 +383,32 @@ namespace YTPlayer.Forms
             switch (buttons)
             {
                 case MessageBoxButtons.OK:
-                    AddButton(acceptButtonText ?? "\u786E\u5B9A", DialogResult.OK, isCancel: true);
+                    AddButton(acceptButtonText ?? L.T("OK"), DialogResult.OK, isCancel: true);
                     break;
                 case MessageBoxButtons.OKCancel:
-                    AddButton(cancelButtonText ?? "\u53D6\u6D88", DialogResult.Cancel, isCancel: true);
-                    AddButton(acceptButtonText ?? "\u786E\u5B9A", DialogResult.OK);
+                    AddButton(cancelButtonText ?? L.T("Cancel"), DialogResult.Cancel, isCancel: true);
+                    AddButton(acceptButtonText ?? L.T("OK"), DialogResult.OK);
                     break;
                 case MessageBoxButtons.YesNo:
-                    AddButton("\u5426", DialogResult.No, isCancel: true);
-                    AddButton("\u662F", DialogResult.Yes);
+                    AddButton(L.T("No"), DialogResult.No, isCancel: true);
+                    AddButton(L.T("Yes"), DialogResult.Yes);
                     break;
                 case MessageBoxButtons.YesNoCancel:
-                    AddButton("\u53D6\u6D88", DialogResult.Cancel, isCancel: true);
-                    AddButton("\u5426", DialogResult.No);
-                    AddButton("\u662F", DialogResult.Yes);
+                    AddButton(L.T("Cancel"), DialogResult.Cancel, isCancel: true);
+                    AddButton(L.T("No"), DialogResult.No);
+                    AddButton(L.T("Yes"), DialogResult.Yes);
                     break;
                 case MessageBoxButtons.RetryCancel:
-                    AddButton("\u53D6\u6D88", DialogResult.Cancel, isCancel: true);
-                    AddButton("\u91CD\u8BD5", DialogResult.Retry);
+                    AddButton(L.T("Cancel"), DialogResult.Cancel, isCancel: true);
+                    AddButton(L.T("Retry"), DialogResult.Retry);
                     break;
                 case MessageBoxButtons.AbortRetryIgnore:
-                    AddButton("\u5FFD\u7565", DialogResult.Ignore, isCancel: true);
-                    AddButton("\u91CD\u8BD5", DialogResult.Retry);
-                    AddButton("\u7EC8\u6B62", DialogResult.Abort);
+                    AddButton(L.T("Ignore"), DialogResult.Ignore, isCancel: true);
+                    AddButton(L.T("Retry"), DialogResult.Retry);
+                    AddButton(L.T("Abort"), DialogResult.Abort);
                     break;
                 default:
-                    AddButton("\u786E\u5B9A", DialogResult.OK, isCancel: true);
+                    AddButton(L.T("OK"), DialogResult.OK, isCancel: true);
                     break;
             }
             if (defaultButton == MessageBoxDefaultButton.Button2 && _buttonPanel.Controls.Count >= 2)

@@ -32,6 +32,8 @@ internal static partial class Program
         string root = Path.Combine(AppContext.BaseDirectory, "test-data-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         Environment.SetEnvironmentVariable("YTPLAYER_ROOT", root);
+        bool english = args.Contains("--language", StringComparer.Ordinal);
+        L.Initialize(english ? null : "zh-CN");
         Control.CheckForIllegalCrossThreadCalls = true;
         int exitCode = 1;
         using var context = new ApplicationContext();
@@ -106,7 +108,23 @@ internal static partial class Program
             {
                 try
                 {
-                    if (args.Contains("--fm-modes", StringComparer.Ordinal))
+                    if (english)
+                    {
+                        await EnglishInterfaceAsync();
+                    }
+                    else if (args.Contains("--rapid-focus", StringComparer.Ordinal))
+                    {
+                        await RapidFocusAsync();
+                    }
+                    else if (args.Contains("--accessibility", StringComparer.Ordinal))
+                    {
+                        await FocusedResultAccessibilityAsync();
+                    }
+                    else if (args.Contains("--similar", StringComparer.Ordinal))
+                    {
+                        await SearchAndSimilarAsync();
+                    }
+                    else if (args.Contains("--fm-modes", StringComparer.Ordinal))
                     {
                         await PersonalFmModesAsync();
                     }
@@ -118,6 +136,9 @@ internal static partial class Program
                     {
                         if (!args.Contains("--recent-delete", StringComparer.Ordinal))
                         {
+                            await SearchAndSimilarAsync();
+                            await FocusedResultAccessibilityAsync();
+                            await RapidFocusAsync();
                             Console.WriteLine("Navigation state and route identity matrix");
                             StateMatrix();
                             Console.WriteLine("Recognition / album / Backspace / F5 integration");
@@ -401,12 +422,12 @@ internal static partial class Program
         {
             History.Clear(); ShowSongs();
             await Run("LoadSearchResults", "album:测试:page7", type, 1, false, 0);
-            await Until(() => !Get<bool>("_listLoadingPlaceholderActive") && list.Items.Count > 0);
+            await Until(() => HasLoadedResults);
             var state = State();
             Check(state.SearchType == type && state.SearchKeyword == "album:测试:page7", type + " real search retains keyword and type");
             ShowSongs();
             Check(await RunBool("RestoreNavigationStateAsync", state), type + " search restores successfully");
-            await Until(() => !Get<bool>("_listLoadingPlaceholderActive") && list.Items.Count > 0);
+            await Until(() => HasLoadedResults);
             Check(State().SearchType == type && list.SelectedIndices.Contains(0), type + " search restores selection and type");
             Check(History.Count == 1, type + " search restore never pushes history");
         }
@@ -436,7 +457,7 @@ internal static partial class Program
         await Back();
         Check(Source == "url:mixed:" + key && list.Items.Count == 2 && list.SelectedIndices.Contains(1), "album back to mixed URL results and focus");
         await Run("RefreshCurrentViewAsync", false);
-        Check(Source == "url:mixed:" + key && History.Count == 1 && list.AccessibleName == "结果", "mixed URL F5 preserves history and accessible name");
+        Check(Source == "url:mixed:" + key && History.Count == 1 && list.AccessibleName == (L.Language == "en-US" ? "Results" : "结果"), "mixed URL F5 preserves history and accessible name");
     }
 
     private static async Task HomeShortcutAsync()
@@ -470,7 +491,7 @@ internal static partial class Program
                     DispatchShortcut(target, unrelated);
                 Check(clicks == previousClicks && Source == "album:42", target.Name + " other key combinations do not return home");
                 Check(DispatchShortcut(target, Keys.Control | Keys.Shift | Keys.H), target.Name + " routes home shortcut through menu");
-                await Until(() => Source == "homepage" && !Get<bool>("_listLoadingPlaceholderActive") && list.Focused && list.FocusedItem?.Index == 0);
+                await Until(() => Source == "homepage" && HasLoadedResults && list.Focused && list.FocusedItem?.Index == 0);
                 Check(clicks == previousClicks + 1 && History.Count == 0, target.Name + " triggers home once and clears history like menu click");
                 Check(list.AccessibleName == "主页" && list.SelectedIndices.Contains(0), target.Name + " restores accessible home list and selection");
                 Check(search.Text == "保留搜索内容", target.Name + " home shortcut preserves search text");
@@ -478,13 +499,13 @@ internal static partial class Program
 
             int beforeRepeat = clicks;
             Check(DispatchShortcut(list, Keys.Control | Keys.Shift | Keys.H), "home shortcut works while already on home");
-            await Until(() => Source == "homepage" && !Get<bool>("_listLoadingPlaceholderActive") && list.FocusedItem?.Index == 0);
+            await Until(() => Source == "homepage" && HasLoadedResults && list.FocusedItem?.Index == 0);
             Check(clicks == beforeRepeat + 1 && History.Count == 0, "repeated home shortcut keeps history empty");
 
             ShowSongs();
             Call("SaveNavigationState");
             homeMenu.PerformClick();
-            await Until(() => Source == "homepage" && !Get<bool>("_listLoadingPlaceholderActive") && list.Focused && list.FocusedItem?.Index == 0);
+            await Until(() => Source == "homepage" && HasLoadedResults && list.Focused && list.FocusedItem?.Index == 0);
             Check(History.Count == 0 && list.AccessibleName == "主页", "menu click retains same home behavior");
         }
         finally { homeMenu.Click -= onClick; }
@@ -895,9 +916,9 @@ internal static partial class Program
         }
     }
 
-    private static bool DispatchShortcut(Control target, Keys keys)
+    private static bool DispatchShortcut(Control target, Keys keys, bool repeat = false)
     {
-        var message = Message.Create(target.Handle, 0x0100, (IntPtr)(keys & Keys.KeyCode), IntPtr.Zero);
+        var message = Message.Create(target.Handle, 0x0100, (IntPtr)(keys & Keys.KeyCode), repeat ? 0x40000001 : IntPtr.Zero);
         return (bool)target.GetType().GetMethod("ProcessCmdKey", Instance)!.Invoke(target, new object[] { message, keys })!;
     }
 
@@ -907,7 +928,7 @@ internal static partial class Program
         while (!condition()) await Task.Delay(10, timeout.Token);
     }
 
-    private sealed class FixtureHandler : HttpMessageHandler
+    private sealed partial class FixtureHandler : HttpMessageHandler
     {
         internal bool FmModeFixtureEnabled;
         internal int FmModeRequests;
@@ -925,6 +946,8 @@ internal static partial class Program
         internal string LastDislikeCookie = "";
         internal JObject? LastDislikeBody;
         internal int BackgroundReadRequests;
+        internal string? PlaylistTrackIdsFixture;
+        internal int FixtureDetailRequests;
         internal TaskCompletionSource? BackgroundReadGate;
         internal int RemovalRequests;
         internal int RemovalCode = 200;
@@ -957,6 +980,12 @@ internal static partial class Program
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             string path = request.RequestUri!.AbsolutePath;
+            if (path == "/eapi/batch") return await SimilarAsync(request, token);
+            if (path.Contains("search") && SearchWait != null)
+            {
+                SearchRequested = true;
+                await SearchWait.Task.WaitAsync(token);
+            }
             string body;
             if (path.EndsWith("/artist/sublist", StringComparison.Ordinal) && ArtistPages.TryDequeue(out var page))
             {
@@ -1011,6 +1040,12 @@ internal static partial class Program
                 aes.Key = Encoding.UTF8.GetBytes("e82ckenh8dichen8");
                 byte[] response = Encoding.UTF8.GetBytes(new JObject { ["songs"] = new JArray(), ["count"] = 0, ["code"] = DislikeCode }.ToString(Newtonsoft.Json.Formatting.None));
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(aes.EncryptEcb(response, PaddingMode.PKCS7)) };
+            }
+            if (PlaylistTrackIdsFixture != null)
+            {
+                if (path.EndsWith("/v3/playlist/detail", StringComparison.Ordinal))
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(PlaylistTrackIdsFixture, Encoding.UTF8, "application/json") };
+                if (path.EndsWith("/song/detail", StringComparison.Ordinal)) Interlocked.Increment(ref FixtureDetailRequests);
             }
             if (BackgroundReadGate != null && new[] { "/v1/cloud/get", "/v3/playlist/detail", "/play-record/song/list", "/play-record/playlist/list", "/play-record/album/list", "/play-record/djradio/list" }.Any(suffix => path.EndsWith(suffix, StringComparison.Ordinal)))
             {

@@ -119,8 +119,8 @@ namespace YTPlayer.Core
             int code = infoResponse["code"]?.Value<int>() ?? 0;
             if (code != 200)
             {
-                string msg = infoResponse["message"]?.Value<string>() ?? "未知错误";
-                throw new Exception($"获取歌单详情失败: code={code}, message={msg}");
+                string msg = infoResponse["message"]?.Value<string>() ?? L.T("Unknown error");
+                throw new Exception(L.F($"Could not get playlist details. Code {code}. {msg}"));
             }
 
             var playlist = infoResponse["playlist"];
@@ -228,17 +228,17 @@ namespace YTPlayer.Core
                 int code = infoResponse["code"]?.Value<int>() ?? 0;
                 if (code != 200)
                 {
-                    string msg = infoResponse["message"]?.Value<string>() ?? "未知错误";
-                    throw new Exception($"获取歌单详情失败: code={code}, message={msg}");
+                    string msg = infoResponse["message"]?.Value<string>() ?? L.T("Unknown error");
+                    throw new Exception(L.F($"Could not get playlist details. Code {code}. {msg}"));
                 }
 
                 var playlist = infoResponse["playlist"];
                 if (playlist == null)
                 {
-                    throw new Exception("返回数据中没有playlist字段");
+                    throw new Exception(L.T("Response is missing the playlist field"));
                 }
 
-                string playlistName = playlist["name"]?.Value<string>() ?? $"歌单 {playlistId}";
+                string playlistName = playlist["name"]?.Value<string>() ?? L.F($"Playlist {playlistId}");
                 int total = playlist["trackCount"]?.Value<int>() ?? 0;
                 System.Diagnostics.Debug.WriteLine($"[API] 歌单名称: {playlistName}, 总歌曲数: {total}");
 
@@ -397,7 +397,7 @@ namespace YTPlayer.Core
                         return parsed;
                     }
 
-                    throw new Exception("返回空数据");
+                    throw new Exception(L.T("Empty response"));
                 }
                 catch (OperationCanceledException)
                 {
@@ -440,7 +440,7 @@ namespace YTPlayer.Core
                 var album = new AlbumInfo
                 {
                     Id = albumToken["id"]?.Value<string>() ?? albumToken["id"]?.Value<long>().ToString() ?? albumId,
-                    Name = albumToken["name"]?.Value<string>() ?? $"专辑 {albumId}",
+                    Name = albumToken["name"]?.Value<string>() ?? L.F($"Album {albumId}"),
                     Artist = ResolveAlbumArtistName(albumToken),
                     PicUrl = albumToken["picUrl"]?.Value<string>() ?? string.Empty,
                     PublishTime = FormatAlbumPublishDate(albumToken["publishTime"]),
@@ -484,7 +484,7 @@ namespace YTPlayer.Core
                 return ParseSongList(songs);
             }
 
-            throw new Exception("无法获取专辑歌曲");
+            throw new Exception(L.T("Could not retrieve album tracks"));
         }
 
         /// <summary>
@@ -533,7 +533,7 @@ namespace YTPlayer.Core
         {
             if (string.IsNullOrWhiteSpace(albumId))
             {
-                throw new ArgumentException("专辑ID不能为空", nameof(albumId));
+                throw new ArgumentException(L.T("Album ID cannot be empty"), nameof(albumId));
             }
 
             var response = await PostWeApiAsync<JObject>(
@@ -545,8 +545,8 @@ namespace YTPlayer.Core
             int code = response["code"]?.Value<int>() ?? 200;
             if (code != 200)
             {
-                string message = response["message"]?.Value<string>() ?? response["msg"]?.Value<string>() ?? "未知错误";
-                throw new InvalidOperationException($"专辑接口请求失败: code={code}, message={message}");
+                string message = response["message"]?.Value<string>() ?? response["msg"]?.Value<string>() ?? L.T("Unknown error");
+                throw new InvalidOperationException(L.F($"Album request failed. Code {code}. {message}"));
             }
 
             return response;
@@ -878,7 +878,7 @@ namespace YTPlayer.Core
                     var fallback = new PlaylistInfo
                     {
                         Id = playlistId,
-                        Name = string.IsNullOrWhiteSpace(name) ? "新建歌单" : name.Trim(),
+                        Name = string.IsNullOrWhiteSpace(name) ? L.T("New playlist") : name.Trim(),
                         TrackCount = 0
                     };
 

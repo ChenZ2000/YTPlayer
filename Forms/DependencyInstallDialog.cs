@@ -21,9 +21,9 @@ namespace YTPlayer.Forms
             SuspendLayout();
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
-            Text = string.IsNullOrWhiteSpace(title) ? "正在准备运行环境" : title;
+            Text = string.IsNullOrWhiteSpace(title) ? L.T("Preparing the runtime") : title;
             AccessibleName = Text;
-            AccessibleDescription = "运行时依赖安装提示";
+            AccessibleDescription = L.T("Runtime installation");
             FormBorderStyle = FormBorderStyle.FixedDialog;
             StartPosition = FormStartPosition.CenterParent;
             MaximizeBox = false;
@@ -68,7 +68,7 @@ namespace YTPlayer.Forms
                 Font = new Font(Font.FontFamily, 12f, FontStyle.Bold),
                 Text = Text,
                 Margin = new Padding(0, 0, 0, 8),
-                AccessibleName = "安装标题"
+                AccessibleName = L.T("Installation title")
             };
             layout.Controls.Add(_titleLabel);
 
@@ -76,9 +76,9 @@ namespace YTPlayer.Forms
             {
                 AutoSize = true,
                 Dock = DockStyle.Fill,
-                Text = string.IsNullOrWhiteSpace(initialStatus) ? "正在处理，请稍候..." : initialStatus,
+                Text = string.IsNullOrWhiteSpace(initialStatus) ? L.T("Working…") : initialStatus,
                 Margin = new Padding(0, 0, 0, 12),
-                AccessibleName = "安装状态"
+                AccessibleName = L.T("Installation status")
             };
             layout.Controls.Add(_statusLabel);
 
@@ -95,18 +95,18 @@ namespace YTPlayer.Forms
                 Dock = DockStyle.Fill,
                 BorderStyle = BorderStyle.FixedSingle,
                 IntegralHeight = false,
-                AccessibleName = "安装日志"
+                AccessibleName = L.T("Installation log")
             };
             _logPanel.Controls.Add(_logListBox);
 
             _logPlaceholderLabel = new Label
             {
                 AutoSize = true,
-                Text = "正在准备安装日志...",
+                Text = L.T("Preparing the installation log…"),
                 ForeColor = ThemeManager.Current.TextSecondary,
                 BackColor = Color.Transparent,
                 Margin = new Padding(6),
-                AccessibleName = "日志提示"
+                AccessibleName = L.T("Log information")
             };
             _logPanel.Controls.Add(_logPlaceholderLabel);
             _logPlaceholderLabel.Location = new Point(6, 6);
@@ -119,7 +119,7 @@ namespace YTPlayer.Forms
                 Height = 18,
                 Style = ProgressBarStyle.Marquee,
                 MarqueeAnimationSpeed = 28,
-                AccessibleName = "安装进度"
+                AccessibleName = L.T("Installation progress")
             };
             layout.Controls.Add(_progressBar);
             DialogLayout.EnableVerticalScrolling(layout, 2);

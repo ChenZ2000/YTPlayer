@@ -27,8 +27,8 @@ namespace YTPlayer.Forms
             _currentUserId = currentUserId;
             _isLoggedIn = isLoggedIn;
 
-            string titleName = string.IsNullOrWhiteSpace(target.DisplayName) ? "评论" : target.DisplayName;
-            Text = $"评论 - {titleName}";
+            string titleName = string.IsNullOrWhiteSpace(target.DisplayName) ? L.T("Comments") : target.DisplayName;
+            Text = L.F($"Comments - {titleName}");
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false;
             MinimizeBox = false;
@@ -43,13 +43,13 @@ namespace YTPlayer.Forms
 
             _refreshButton = new Button
             {
-                Text = "刷新(F5)",
+                Text = L.T("Refresh (F5)"),
                 AutoSize = true
             };
 
             var sortLabel = new Label
             {
-                Text = "排序:",
+                Text = L.T("Sort:"),
                 AutoSize = true,
                 TextAlign = ContentAlignment.MiddleLeft,
                 Margin = new Padding(12, 6, 4, 0)
@@ -62,9 +62,9 @@ namespace YTPlayer.Forms
             };
             _sortComboBox.Items.AddRange(new object[]
             {
-                "推荐",
-                "热度",
-                "时间"
+                L.T("Recommended"),
+                L.T("Popularity"),
+                L.T("Time")
             });
             _sortComboBox.SelectedIndex = 0;
 
@@ -91,8 +91,8 @@ namespace YTPlayer.Forms
                     ShowRootLines = true,
                     DrawMode = TreeViewDrawMode.OwnerDrawText,
                     AccessibleRole = AccessibleRole.Outline,
-                    AccessibleName = "评论",
-                    AccessibleDescription = "评论列表",
+                    AccessibleName = L.T("Comments"),
+                    AccessibleDescription = L.T("Comments list"),
                     TabIndex = 0
                 };
                 _commentTree.DisplayTextResolver = GetNodeDisplayText;
@@ -113,14 +113,14 @@ namespace YTPlayer.Forms
                 Dock = DockStyle.Fill,
                 ScrollBars = ScrollBars.Vertical,
                 AcceptsReturn = true,
-                AccessibleName = "评论内容",
-                AccessibleDescription = "输入评论内容，Enter 换行，Shift+Enter 发送。",
+                AccessibleName = L.T("Comment text"),
+                AccessibleDescription = L.T("Type a comment. Press Enter for a new line or Shift+Enter to send."),
                 TabIndex = 1
             };
 
             _sendButton = new Button
             {
-                Text = "发送",
+                Text = L.T("Send"),
                 AutoSize = true,
                 TabIndex = 2,
                 Enabled = isLoggedIn
@@ -128,7 +128,7 @@ namespace YTPlayer.Forms
 
             _closeButton = new Button
             {
-                Text = "关闭",
+                Text = L.T("Close"),
                 AutoSize = true,
                 DialogResult = DialogResult.Cancel,
                 TabIndex = 3

@@ -138,6 +138,7 @@ public partial class MainForm
                 return mixed.Type switch
                 {
                     ListItemType.Song => NavigationItemKey(mixed.Song),
+                        ListItemType.Listener => "listener:" + mixed.Id,
                     ListItemType.Playlist => NavigationItemKey(mixed.Playlist),
                     ListItemType.Album => NavigationItemKey(mixed.Album),
                     ListItemType.Artist => NavigationItemKey(mixed.Artist),

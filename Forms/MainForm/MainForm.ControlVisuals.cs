@@ -35,6 +35,11 @@ namespace YTPlayer
             volumeTrackBar.GestureStarted += (_, _) => _volumeSaveScheduler.BeginGesture();
             volumeTrackBar.GestureEnded += (_, _) => _volumeSaveScheduler.EndGesture();
             Deactivate += MainForm_Deactivate;
+            Activated += (_, _) =>
+            {
+                // Do not collect short phrases that passed while another window had focus.
+                if (CurrentLyricMode == LyricOutputMode.InApp) _lastLyricPlaybackPosition = null;
+            };
             controlPanel.VisibleChanged += (_, _) =>
             {
                 if (!controlPanel.Visible) { progressTrackBar.EndGesture(true); volumeTrackBar.EndGesture(true); }
@@ -114,7 +119,10 @@ namespace YTPlayer
         private void ProgressGesturePreview(object? sender, SliderGestureEventArgs e)
         {
             if (!IsProgressGestureCurrent()) { progressTrackBar.EndGesture(true); return; }
-            // Visual-only movement must not raise any extra accessibility events.
+            // Scroll runs only on integer changes. Keep the lyric cursor at the
+            // pointer's full precision without speaking intermediate frames.
+            if (_lyricSpeechActive) CancelPendingLyricSpeech();
+            UpdateLyricsAt(e.Position, preview: true);
             timeLabel.Text = FormatTimeFromSeconds(e.Position) + " / " + FormatTimeFromSeconds(_progressGestureDuration);
         }
 
@@ -129,7 +137,13 @@ namespace YTPlayer
                 double target = Math.Max(0, Math.Min(_progressGestureDuration, e.Position));
                 if (double.IsNaN(_progressLastRequestedTarget) || Math.Abs(target - _progressLastRequestedTarget) > 0.000001)
                     RequestSeekAndResetLyrics(target);
-                UpdateProgressTrackBarDisplay(target, _progressGestureDuration, announceWhenFocused: true);
+                else if (!_lyricSeekTarget.HasValue)
+                    AcceptLyricPosition(_audioEngine.GetPosition());
+            }
+            else if (!_lyricSeekTarget.HasValue)
+            {
+                // Capture was lost. The decoder may already have moved during the drag.
+                AcceptLyricPosition(_audioEngine.GetPosition(), preview: true);
             }
             _seekManager?.FinishSeek();
         }
@@ -142,6 +156,11 @@ namespace YTPlayer
             if (IsDisposed || Disposing) return;
             void EndOldGesture()
             {
+                if (_lyricGestureEpoch < canceledEpoch)
+                {
+                    _lyricSeekVersion = 0;
+                    _lyricSeekTarget = _keyboardScrubTarget = null;
+                }
                 if (_isUserDragging && _activeProgressGestureEpoch < canceledEpoch)
                     progressTrackBar.EndGesture(true);
             }
@@ -174,7 +193,9 @@ namespace YTPlayer
                 int searchLabelWidth = TextWidth(searchLabel, searchLabel.Text);
                 int buttonWidth = TextWidth(searchButton, searchButton.Text) + S(24);
                 int typeLabelWidth = TextWidth(searchTypeLabel, searchTypeLabel.Text);
-                int typeWidth = Math.Max(S(96), TextWidth(searchTypeComboBox, "播客") + S(36));
+                int typeWidth = Math.Max(S(96), searchTypeComboBox.Items.Cast<object>()
+                    .Select(item => TextWidth(searchTypeComboBox, searchTypeComboBox.GetItemText(item) ?? string.Empty))
+                    .Append(TextWidth(searchTypeComboBox, Forms.SearchTypeComboBox.DisplayName(MixedSearchTypeDisplayName))).Max() + S(36));
                 searchPanel.AutoScrollPosition = Point.Empty;
                 int searchWidth = Math.Max(S(360), searchPanel.Width);
                 bool wrapSearch = searchWidth < margin * 2 + backWidth + searchLabelWidth + S(200) + typeLabelWidth + typeWidth + buttonWidth + gap * 6;
@@ -191,7 +212,7 @@ namespace YTPlayer
                 searchTypeComboBox.SetBounds(rightStart + typeLabelWidth + gap, rightY + (rowHeight - searchTypeComboBox.PreferredHeight) / 2, typeWidth, searchTypeComboBox.PreferredHeight);
                 searchButton.SetBounds(searchWidth - margin - buttonWidth, rightY, buttonWidth, rowHeight);
 
-                int playWidth = Math.Max(S(100), TextWidth(playPauseButton, "缓冲中...") + S(24));
+                int playWidth = Math.Max(S(100), TextWidth(playPauseButton, L.T("Buffering…")) + S(24));
                 int playHeight = Math.Max(S(40), playPauseButton.Font.Height * 2 + S(8));
                 int timeWidth = TextWidth(timeLabel, "888:88:88 / 888:88:88") + S(6);
                 int volumeWidth = S(140), percentWidth = TextWidth(volumeLabel, "100%") + S(8);
@@ -203,7 +224,9 @@ namespace YTPlayer
                 int available = Math.Max(minimumWidth, controlPanel.ClientSize.Width - SystemInformation.VerticalScrollBarWidth);
                 bool wide = available >= 2 * margin + playWidth + S(260) + timeWidth + volumeWidth + percentWidth + 5 * gap;
                 int y = margin + titleHeight + gap;
-                int contentHeight = y + lineHeight * (wide ? 1 : 2) + (wide ? 0 : gap) + gap + lyricHeight + margin;
+                bool showLyrics = CurrentLyricMode == LyricOutputMode.InApp;
+                int contentHeight = y + lineHeight * (wide ? 1 : 2) + (wide ? 0 : gap)
+                    + (showLyrics ? gap + lyricHeight : 0) + margin;
                 int availableHeight = Math.Max(S(80), ClientSize.Height - menuStrip1.Height - statusStrip1.Height - searchPanel.Height - S(96));
                 controlPanel.Height = Math.Min(contentHeight, availableHeight);
                 Panel host = _playbackLayoutHost;
@@ -240,7 +263,7 @@ namespace YTPlayer
                     Place(volumeTrackBar, volumeX, trackY, percentX - gap - volumeX, sliderHeight);
                     Place(volumeLabel, percentX, trackY + sliderHeight - S(32), percentWidth, S(32));
                 }
-                Place(lyricsLabel, margin, y + lineHeight + gap, width - 2 * margin, lyricHeight);
+                if (showLyrics) Place(lyricsLabel, margin, y + lineHeight + gap, width - 2 * margin, lyricHeight);
 
 
             }

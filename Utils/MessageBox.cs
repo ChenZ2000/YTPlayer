@@ -161,7 +161,7 @@ namespace YTPlayer
             MessageBoxIcon icon = MessageBoxIcon.Question,
             MessageBoxDefaultButton defaultButton = MessageBoxDefaultButton.Button1)
         {
-            return ShowInternal(owner, text, caption, MessageBoxButtons.OKCancel, icon, defaultButton, "继续", "取消");
+            return ShowInternal(owner, text, caption, MessageBoxButtons.OKCancel, icon, defaultButton, L.T("Resume"), L.T("Cancel"));
         }
 
         internal static DialogResult ShowActionCancel(

@@ -52,7 +52,7 @@ namespace YTPlayer.Forms
             _document = document;
             AccessibleName = document.Title;
             _fallback.AccessibleName = document.Title;
-            _fallback.Text = (_failed ? "网页阅读组件暂不可用，以下为文本内容。" + Environment.NewLine + Environment.NewLine : "") + document.PlainText;
+            _fallback.Text = (_failed ? L.F($"The web viewer is unavailable. A text version follows.{Environment.NewLine}{Environment.NewLine}") : "") + document.PlainText;
             if (_browser != null) _browser.AccessibleName = document.Title;
             if (_ready) _ = RenderLatestAsync();
             else TryInitialize();
@@ -223,7 +223,7 @@ namespace YTPlayer.Forms
         {
             if (!SemanticDocumentBuilder.IsExternalLink(value)) return;
             try { Process.Start(new ProcessStartInfo { FileName = value, UseShellExecute = true }); }
-            catch (Exception) { YTPlayer.MessageBox.Show("无法打开链接，请稍后重试。", "打开链接", MessageBoxButtons.OK, MessageBoxIcon.Information); }
+            catch (Exception) { YTPlayer.MessageBox.Show(L.T("Could not open the link. Try again later."), L.T("Open link"), MessageBoxButtons.OK, MessageBoxIcon.Information); }
         }
 
         private void ShowFallback()
@@ -232,7 +232,7 @@ namespace YTPlayer.Forms
             bool restoreFocus = ContainsFocus;
             _ready = false; _failed = true;
             if (_browser != null) { _browser.Visible = false; _browser.TabStop = false; }
-            _fallback.Text = "网页阅读组件暂不可用，以下为文本内容。" + Environment.NewLine + Environment.NewLine + _document?.PlainText;
+            _fallback.Text = L.F($"The web viewer is unavailable. A text version follows.{Environment.NewLine}{Environment.NewLine}{_document?.PlainText}");
             _fallback.Visible = true; _fallback.TabStop = true; _fallback.BringToFront();
             if (restoreFocus) _fallback.Focus();
         }

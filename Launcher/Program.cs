@@ -28,6 +28,7 @@ namespace YTPlayer.Launcher
         {
             try
             {
+                L.InitializeFromProfile(AppDomain.CurrentDomain.BaseDirectory);
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 ThemeManager.Initialize();
@@ -39,7 +40,7 @@ namespace YTPlayer.Launcher
 
                 if (!File.Exists(mainExe))
                 {
-                    ShowError("Main app not found:\r\n" + mainExe);
+                    ShowError(L.F($"YTPlayer main application not found.\r\n{mainExe}"));
                     return;
                 }
 
@@ -65,7 +66,7 @@ namespace YTPlayer.Launcher
                 Process? launchedProcess = Process.Start(startInfo);
                 if (launchedProcess == null)
                 {
-                    ShowError("启动主程序失败：Process.Start 返回空实例。");
+                    ShowError(L.T("Could not launch YTPlayer. Process.Start returned no process."));
                     WriteLauncherLog("主程序启动失败：Process.Start 返回 null。");
                     return;
                 }
@@ -81,7 +82,7 @@ namespace YTPlayer.Launcher
             catch (Exception ex)
             {
                 WriteLauncherLog($"启动异常：{ex}");
-                ShowError("Failed to launch YTPlayer.\r\n\r\n" + ex.Message);
+                ShowError(L.F($"YTPlayer failed to start.\r\n\r\n{ex.Message}"));
             }
         }
 
@@ -110,7 +111,7 @@ namespace YTPlayer.Launcher
             }
 
             DependencyInstallResult? result = null;
-            using (var dialog = new DependencyInstallDialog("正在准备运行环境", "正在下载并安装 .NET 10 桌面运行时，请稍候..."))
+            using (var dialog = new DependencyInstallDialog(L.T("Preparing the runtime"), L.T("Downloading and installing the .NET 10 Desktop Runtime…")))
             {
                 dialog.Shown += async (_, __) =>
                 {
@@ -121,7 +122,7 @@ namespace YTPlayer.Launcher
                     }
                     catch (Exception ex)
                     {
-                        result = new DependencyInstallResult(false, ex.Message ?? "安装失败。");
+                        result = new DependencyInstallResult(false, ex.Message ?? L.T("Installation failed."));
                     }
                     finally
                     {
@@ -135,8 +136,8 @@ namespace YTPlayer.Launcher
 
             if (result == null || !result.Success)
             {
-                string message = result?.ErrorMessage ?? "安装 .NET 运行时失败。";
-                ShowError("无法安装 .NET 运行时，应用无法启动。\r\n\r\n" + message);
+                string message = result?.ErrorMessage ?? L.T(".NET Runtime installation failed.");
+                ShowError(L.F($"YTPlayer cannot start because the .NET Runtime could not be installed.\r\n\r\n{message}"));
                 return false;
             }
 
@@ -159,8 +160,8 @@ namespace YTPlayer.Launcher
                 return true;
             }
 
-            string detected = foundVersion == null ? "未检测到有效桌面运行时" : $"检测到版本 {foundVersion}";
-            ShowError($"安装完成后仍未能解析可用的 .NET 运行环境（需求版本 >= {required}，{detected}）。应用无法启动。");
+            string detected = foundVersion == null ? L.T("No compatible desktop runtime detected") : L.F($"Detected version {foundVersion}");
+            ShowError(L.F($"YTPlayer cannot start after installation. It requires .NET Desktop Runtime {required} or later. {detected}."));
             return false;
         }
 
@@ -200,7 +201,7 @@ namespace YTPlayer.Launcher
                 };
             }
 
-            throw new FileNotFoundException("No valid app entry point found.", appExe);
+            throw new FileNotFoundException(L.T("No application entry point found."), appExe);
         }
 
         private static string BuildArgumentString(string[] args)

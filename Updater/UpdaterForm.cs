@@ -52,8 +52,8 @@ namespace YTPlayer.Updater
             UpdateLogPlaceholder();
 
             string formattedVersion = GetFormattedVersion();
-            headingLabel.Text = $"正在更新至 {formattedVersion}";
-            versionLabel.Text = $"目标版本：{formattedVersion}";
+            headingLabel.Text = L.F($"Updating to {formattedVersion}");
+            versionLabel.Text = L.F($"Target version: {formattedVersion}");
 
             string versionForAgent = string.IsNullOrWhiteSpace(_plan.DisplayVersion) ? "0.0.0" : _plan.DisplayVersion;
             _updateClient = new UpdateServiceClient(UpdateConstants.DefaultEndpoint, "YTPlayer.Updater", versionForAgent);
@@ -71,7 +71,7 @@ namespace YTPlayer.Updater
             {
                 _cts.Cancel();
                 cancelButton.Enabled = false;
-                AppendLog("正在取消，请稍候...");
+                AppendLog(L.T("Canceling…"));
                 e.Cancel = true;
                 return;
             }
@@ -96,13 +96,13 @@ namespace YTPlayer.Updater
         {
             _state = UpdaterState.Running;
             HideResumeOption();
-            cancelButton.Text = "取消";
+            cancelButton.Text = L.T("Cancel");
             cancelButton.Enabled = true;
             var token = _cts.Token;
 
             try
             {
-                AppendLog("开始更新流程");
+                AppendLog(L.T("Starting update"));
 
                 _downloadedPackagePath = await DownloadPackageAsync(token).ConfigureAwait(true);
                 string payloadRoot = await ExtractPackageAsync(token).ConfigureAwait(true);
@@ -115,12 +115,12 @@ namespace YTPlayer.Updater
             }
             catch (OperationCanceledException)
             {
-                AppendLog("更新已取消");
+                AppendLog(L.T("Update canceled"));
                 ShowCancelledState();
             }
             catch (Exception ex)
             {
-                AppendLog($"更新失败：{ex.Message}");
+                AppendLog(L.F($"Update failed. {ex.Message}"));
                 ShowFailedState(ex.Message);
             }
             finally
@@ -133,11 +133,11 @@ namespace YTPlayer.Updater
         {
             if (string.IsNullOrWhiteSpace(_plan.AssetDownloadUrl))
             {
-                throw new InvalidOperationException("更新计划缺少下载地址。");
+                throw new InvalidOperationException(L.T("The update plan is missing the download address."));
             }
 
-            UpdateStage("正在连接更新服务器...");
-            AppendLog("准备下载最新版本包");
+            UpdateStage(L.T("Connecting to the update server…"));
+            AppendLog(L.T("Preparing to download the latest version"));
 
             string fileName = string.IsNullOrWhiteSpace(_plan.AssetName) ? "YTPlayer-update.zip" : _plan.AssetName;
             string destinationPath = Path.Combine(_packageDirectory, fileName);
@@ -145,15 +145,15 @@ namespace YTPlayer.Updater
             var progress = new DownloadProgressReporter(new Progress<UpdateDownloadProgress>(ReportDownloadProgress));
             await _updateClient.DownloadAssetAsync(_plan.AssetDownloadUrl, destinationPath, progress, token).ConfigureAwait(true);
 
-            AppendLog("下载完成");
+            AppendLog(L.T("Download complete"));
             UpdateProgress(DownloadEnd);
             return destinationPath;
         }
 
         private async Task<string> ExtractPackageAsync(CancellationToken token)
         {
-            UpdateStage("正在解压更新包...");
-            AppendLog("正在解压文件");
+            UpdateStage(L.T("Extracting update package…"));
+            AppendLog(L.T("Extracting files"));
             UpdateProgress(DownloadEnd + 2);
 
             if (Directory.Exists(_extractionDirectory))
@@ -164,14 +164,14 @@ namespace YTPlayer.Updater
 
             if (string.IsNullOrEmpty(_downloadedPackagePath) || !File.Exists(_downloadedPackagePath))
             {
-                throw new FileNotFoundException("未找到下载的更新包", _downloadedPackagePath);
+                throw new FileNotFoundException(L.T("Downloaded update package not found"), _downloadedPackagePath);
             }
 
             await Task.Run(() => ZipFile.ExtractToDirectory(_downloadedPackagePath, _extractionDirectory), token).ConfigureAwait(true);
             UpdateProgress(ExtractEnd);
 
             string payloadRoot = ResolvePayloadRoot(_extractionDirectory);
-            AppendLog($"解压完成，文件数：{Directory.GetFiles(payloadRoot, "*", SearchOption.AllDirectories).Length}");
+            AppendLog(L.F($"Extraction complete. Files: {Directory.GetFiles(payloadRoot, "*", SearchOption.AllDirectories).Length}"));
             return payloadRoot;
         }
 
@@ -179,7 +179,7 @@ namespace YTPlayer.Updater
         {
             if (_options.MainProcessId <= 0)
             {
-                UpdateStage("等待主程序关闭...");
+                UpdateStage(L.T("Waiting for YTPlayer to close…"));
                 UpdateProgress(WaitEnd);
                 return;
             }
@@ -189,8 +189,8 @@ namespace YTPlayer.Updater
                 var process = Process.GetProcessById(_options.MainProcessId);
                 if (!process.HasExited)
                 {
-                    UpdateStage("正在请求主程序退出...");
-                    AppendLog("请求主程序退出");
+                    UpdateStage(L.T("Requesting YTPlayer to close…"));
+                    AppendLog(L.T("Requesting application exit"));
                     process.CloseMainWindow();
                     process.Refresh();
 
@@ -199,7 +199,7 @@ namespace YTPlayer.Updater
 
                     if (!completed || !process.HasExited)
                     {
-                        AppendLog("主程序未及时退出，尝试强制结束");
+                        AppendLog(L.T("YTPlayer did not exit in time. Trying to force it to close."));
                         process.Kill();
                         process.WaitForExit();
                     }
@@ -207,7 +207,7 @@ namespace YTPlayer.Updater
             }
             catch (ArgumentException)
             {
-                AppendLog("主程序已退出");
+                AppendLog(L.T("YTPlayer has closed"));
             }
 
             UpdateProgress(WaitEnd);
@@ -217,16 +217,16 @@ namespace YTPlayer.Updater
         {
             if (string.IsNullOrWhiteSpace(sourceRoot) || !Directory.Exists(sourceRoot))
             {
-                throw new InvalidOperationException("解压目录不存在");
+                throw new InvalidOperationException(L.T("Extraction folder not found"));
             }
 
             if (string.IsNullOrWhiteSpace(_options.TargetDirectory) || !Directory.Exists(_options.TargetDirectory))
             {
-                throw new DirectoryNotFoundException("安装目录不存在");
+                throw new DirectoryNotFoundException(L.T("Installation folder not found"));
             }
 
-            UpdateStage("正在部署新版本...");
-            AppendLog("开始复制文件");
+            UpdateStage(L.T("Installing new version…"));
+            AppendLog(L.T("Copying files"));
 
             var files = Directory.GetFiles(sourceRoot, "*", SearchOption.AllDirectories);
             int total = Math.Max(files.Length, 1);
@@ -250,7 +250,7 @@ namespace YTPlayer.Updater
                 UpdateProgress(value);
             }
 
-            AppendLog("文件复制完成");
+            AppendLog(L.T("File copy complete"));
             UpdateProgress(ApplyEnd);
 
             await Task.CompletedTask.ConfigureAwait(true);
@@ -259,12 +259,12 @@ namespace YTPlayer.Updater
         private async Task VerifyVersionAsync(CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
-            UpdateStage("正在验证版本...");
+            UpdateStage(L.T("Verifying version…"));
 
             string? expectedRaw = GetExpectedVersionString();
             if (string.IsNullOrWhiteSpace(expectedRaw))
             {
-                AppendLog("更新计划未指定目标版本，跳过验证");
+                AppendLog(L.T("No target version in update plan. Skipping verification."));
                 UpdateProgress(VerifyEnd);
                 return;
             }
@@ -274,17 +274,17 @@ namespace YTPlayer.Updater
 
             if (string.IsNullOrWhiteSpace(actual))
             {
-                AppendLog("无法解析已安装版本，跳过验证");
+                AppendLog(L.T("Cannot determine installed version. Skipping verification."));
                 UpdateProgress(VerifyEnd);
                 return;
             }
 
             if (!string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidOperationException($"版本验证失败：期望 {expected}，实际 {actual}");
+                throw new InvalidOperationException(L.F($"Version check failed. Expected {expected}, found {actual}."));
             }
 
-            AppendLog("版本验证通过");
+            AppendLog(L.T("Version verified"));
             UpdateProgress(VerifyEnd);
         }
 
@@ -338,13 +338,13 @@ namespace YTPlayer.Updater
                 Process? launched = Process.Start(startInfo);
                 if (launched == null)
                 {
-                    throw new InvalidOperationException("主程序启动返回空进程对象。");
+                    throw new InvalidOperationException(L.T("YTPlayer returned no process on startup."));
                 }
 
                 if (launchingLauncher)
                 {
                     ForegroundWindowHelper.TryGrantForegroundPermission(launched, AppendLog);
-                    AppendLog("已向启动链路授予前台激活权限，主程序窗口将由启动器接管激活。");
+                    AppendLog(L.T("Foreground activation granted. The launcher will activate the YTPlayer window."));
                 }
                 else
                 {
@@ -352,22 +352,22 @@ namespace YTPlayer.Updater
                         launched,
                         AppendLog,
                         timeoutMs: 6000);
-                    AppendLog(activated ? "已激活主程序窗口。" : "主程序窗口未能前台激活，更新流程将继续结束。");
+                    AppendLog(activated ? L.T("YTPlayer window activated.") : L.T("Could not bring YTPlayer to the foreground. Finishing the update."));
                 }
 
                 _mainRestarted = true;
                 if (reason == "legacy")
                 {
-                    AppendLog("已启动旧版本易听");
+                    AppendLog(L.T("Started the previous version of YTPlayer"));
                 }
                 else
                 {
-                    AppendLog("已启动新版本主程序");
+                    AppendLog(L.T("Started the new version of YTPlayer"));
                 }
             }
             catch (Exception ex)
             {
-                AppendLog($"重新启动主程序失败：{ex.Message}");
+                AppendLog(L.F($"Could not restart YTPlayer. {ex.Message}"));
             }
 
             await Task.CompletedTask.ConfigureAwait(true);
@@ -376,9 +376,9 @@ namespace YTPlayer.Updater
         private void CompleteSuccessfully()
         {
             _state = UpdaterState.Completed;
-            UpdateStage("更新完成，正在退出...");
-            AppendLog("更新流程完成");
-            cancelButton.Text = "关闭";
+            UpdateStage(L.T("Update complete. Closing…"));
+            AppendLog(L.T("Update complete"));
+            cancelButton.Text = L.T("Close");
             cancelButton.Enabled = true;
             HideResumeOption();
 
@@ -392,8 +392,8 @@ namespace YTPlayer.Updater
         private void ShowFailedState(string message)
         {
             _state = UpdaterState.Failed;
-            UpdateStage($"更新失败：{message}");
-            cancelButton.Text = "关闭";
+            UpdateStage(L.F($"Update failed. {message}"));
+            cancelButton.Text = L.T("Close");
             cancelButton.Enabled = true;
             EnableResumeOption();
         }
@@ -401,8 +401,8 @@ namespace YTPlayer.Updater
         private void ShowCancelledState()
         {
             _state = UpdaterState.Cancelled;
-            UpdateStage("更新已取消");
-            cancelButton.Text = "关闭";
+            UpdateStage(L.T("Update canceled"));
+            cancelButton.Text = L.T("Close");
             cancelButton.Enabled = true;
             EnableResumeOption();
         }
@@ -420,11 +420,11 @@ namespace YTPlayer.Updater
                 double percentValue = Math.Max(0, Math.Min(100, progress.Percentage.Value));
                 int value = DownloadStart + (int)(range * (percentValue / 100d));
                 UpdateProgress(value);
-                UpdateStage($"正在下载更新包 ({progress.ToHumanReadable()})");
+                UpdateStage(L.F($"Downloading update package ({progress.ToHumanReadable()})"));
             }
             else
             {
-                UpdateStage("正在下载更新包...");
+                UpdateStage(L.T("Downloading update package…"));
             }
         }
 
@@ -545,17 +545,17 @@ namespace YTPlayer.Updater
             }
 
             resumeButton.Enabled = false;
-            AppendLog("尝试重新启动易听...");
+            AppendLog(L.T("Restarting YTPlayer…"));
             await RelaunchMainIfNeededAsync("legacy").ConfigureAwait(true);
 
             if (_mainRestarted)
             {
-                AppendLog("易听已重新启动，您可以关闭此窗口。");
+                AppendLog(L.T("YTPlayer has restarted. You can close this window."));
                 SafeClose();
             }
             else
             {
-                AppendLog("重新启动失败，请检查日志后重试。");
+                AppendLog(L.T("Could not restart. Check the log and try again."));
                 resumeButton.Enabled = true;
             }
         }
@@ -641,7 +641,7 @@ namespace YTPlayer.Updater
             string launcherExe = Path.Combine(_options.TargetDirectory, "YTPlayer.exe");
             if (File.Exists(launcherExe))
             {
-                AppendLog("验证启动器元数据");
+                AppendLog(L.T("Verifying launcher metadata"));
                 string? launcherVersion = await ReadVersionFromFileAsync(launcherExe, token).ConfigureAwait(true);
                 if (!string.IsNullOrWhiteSpace(launcherVersion))
                 {
@@ -649,18 +649,18 @@ namespace YTPlayer.Updater
                 }
             }
 
-            AppendLog("尝试读取主程序元数据");
+            AppendLog(L.T("Reading application metadata"));
 
             if (string.IsNullOrWhiteSpace(_options.MainExecutablePath))
             {
-                AppendLog("主程序路径未知，无法验证版本");
+                AppendLog(L.T("Unknown application path. Cannot verify the version."));
                 return null;
             }
 
             string exePath = _options.MainExecutablePath;
             if (!File.Exists(exePath))
             {
-                AppendLog("主程序文件不存在，无法验证版本");
+                AppendLog(L.T("Application file missing. Cannot verify the version."));
                 return null;
             }
 
@@ -689,7 +689,7 @@ namespace YTPlayer.Updater
                 }
                 catch (Exception ex)
                 {
-                    AppendLog($"读取主程序版本失败：{ex.Message}");
+                    AppendLog(L.F($"Could not read the application version. {ex.Message}"));
                     return null;
                 }
             }, token).ConfigureAwait(true);
@@ -712,7 +712,7 @@ namespace YTPlayer.Updater
                 }
                 catch (Exception ex)
                 {
-                    AppendLog($"读取版本信息失败：{ex.Message}");
+                    AppendLog(L.F($"Could not read version information. {ex.Message}"));
                     return null;
                 }
             }, token).ConfigureAwait(true);
@@ -760,7 +760,7 @@ namespace YTPlayer.Updater
 
             if (string.IsNullOrWhiteSpace(label))
             {
-                return "最新版本";
+                return L.T("Latest version");
             }
 
             return label.StartsWith("v", StringComparison.OrdinalIgnoreCase) ? label : $"v{label}";

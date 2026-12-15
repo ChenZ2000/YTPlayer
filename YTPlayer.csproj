@@ -24,6 +24,8 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>
     <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
+    <!-- Keep debug symbols without deploying XML API documentation. -->
+    <AllowedReferenceRelatedFileExtensions>.pdb;.pri;.dll.config;.exe.config</AllowedReferenceRelatedFileExtensions>
   </PropertyGroup>
 
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
@@ -96,6 +98,9 @@
     <Compile Include="Program.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Utils\Localization.cs" />
+    <Compile Include="Forms\MainForm\MainForm.Language.cs" />
+    <Compile Include="Forms\MainForm\MainForm.ResultLanguage.cs" />
     <Compile Include="Utils\DialogLayout.cs" />
     <Compile Include="Utils\ReadOnlyTextBox.cs" />
     <Compile Include="Utils\SemanticDocument.cs" />
@@ -107,6 +112,7 @@
     <Compile Include="Utils\VolumeSaveScheduler.cs" />
     <Compile Include="Utils\ControlVisibilityObserver.cs" />
     <Compile Include="MainForm.Accessibility.cs" />
+    <Compile Include="Forms\MainForm\MainForm.FocusedResult.cs" />
     <Compile Include="Forms\MainForm\MainForm.Navigation.cs" />
     <Compile Include="Forms\MainForm\MainForm.NavigationFocus.cs" />
     <Compile Include="Forms\MainForm\MainForm.PersonalFm.cs" />
@@ -117,6 +123,9 @@
     <Compile Include="Forms\MainForm\MainForm.RecentRemoval.cs" />
     <Compile Include="Utils\ListRemovalSelection.cs" />
     <Compile Include="Forms\MainForm\MainForm.Search.cs" />
+    <Compile Include="Forms\SearchControls.cs" />
+    <Compile Include="Forms\MainForm\MainForm.Similar.cs" />
+    <Compile Include="Core\NeteaseApiClient\NeteaseApiClient.Similar.cs" />
     <Compile Include="Forms\MainForm\MainForm.Downloads.cs" />
     <Compile Include="Forms\MainForm\MainForm.Artists.cs" />
     <Compile Include="Forms\MainForm\MainForm.HomeContent.cs" />
@@ -127,6 +136,9 @@
     <Compile Include="Forms\MainForm\MainForm.LibraryState.cs" />
     <Compile Include="Forms\MainForm\MainForm.PlaybackCore.cs" />
     <Compile Include="Forms\MainForm\MainForm.LyricsLanguages.cs" />
+    <Compile Include="Forms\MainForm\MainForm.LyricTimeline.cs" />
+    <Compile Include="Forms\DesktopLyricsForm.cs" />
+    <Compile Include="Forms\MainForm\MainForm.DesktopLyrics.cs" />
     <Compile Include="Forms\MainForm\MainForm.ResultListRendering.cs" />
     <Compile Include="Forms\MainForm\MainForm.PlaylistsRendering.cs" />
     <Compile Include="Forms\MainForm\MainForm.ListItemsRendering.cs" />
@@ -205,6 +217,7 @@
     <Compile Include="Core\BassAudioEngine.cs" />
     <Compile Include="Core\SeekManager.cs" />
     <Compile Include="Core\ApplicationStorage.cs" />
+    <Compile Include="Core\StorageTransaction.cs" />
     <Compile Include="Core\ConfigManager.cs" />
     <Compile Include="Core\Exceptions\SongResourceNotFoundException.cs" />
     <Compile Include="Core\Exceptions\PaidAlbumNotPurchasedException.cs" />
@@ -223,6 +236,7 @@
     <Compile Include="Core\ListenTogether\ListenTogetherInvitation.cs" />
     <Compile Include="Core\ListenTogether\ListenTogetherSession.cs" />
     <Compile Include="Core\ListenTogether\ListenTogetherPlaybackApplier.cs" />
+    <Compile Include="Core\ListenTogether\ListenTogetherSyncHealth.cs" />
     <Compile Include="Core\NeteaseApiClient\NeteaseApiClient.ListenTogether.cs" />
     <Compile Include="Core\Playback\Cache\CacheHealthInfo.cs" />
     <Compile Include="Core\Playback\Cache\ChunkDownloadManager.cs" />
@@ -271,6 +285,7 @@
     <Compile Include="Utils\TaskExtensions.cs" />
     <Compile Include="Utils\TtsHelper.cs" />
     <Compile Include="Utils\AccessibilityPropertyService.cs" />
+    <Compile Include="Utils\AccessibilityAnnouncement.cs" />
     <Compile Include="Utils\DependencyInstaller.cs" />
     <Compile Include="Utils\ForegroundWindowHelper.cs" />
     <Compile Include="Utils\ThemeManager.cs" />
@@ -311,6 +326,8 @@
     <Compile Include="Models\UserAccountInfo.cs" />
     <Compile Include="Models\Auth\QrLoginModels.cs" />
     <Compile Include="Models\Download\DownloadTask.cs" />
+    <Compile Include="Models\Download\DownloadNamePart.cs" />
+    <Compile Include="Forms\Download\DownloadNameDialog.cs" />
     <Compile Include="Models\Download\DownloadStatus.cs" />
     <Compile Include="Models\Download\DownloadBatch.cs" />
     <Compile Include="Models\Download\ConflictResolution.cs" />
@@ -386,19 +403,17 @@
     </ProjectReference>
   </ItemGroup>
 
+  <Import Project="Languages\Resources.props" />
   <ItemGroup>
     <Content Include="libs\**\*.*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <TargetPath>libs\%(RecursiveDir)%(Filename)%(Extension)</TargetPath>
     </Content>
-    <Content Include="WeChatQRCode.jpg">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <TargetPath>libs\assets\WeChatQRCode.jpg</TargetPath>
-    </Content>
-    <Content Include="Icon.png">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <TargetPath>libs\assets\Icon.png</TargetPath>
-    </Content>
+    <EmbeddedResource Include="$(IconPngPath)" LogicalName="YTPlayer.Icon.png" />
+    <EmbeddedResource Include="WeChatQRCode.jpg" LogicalName="YTPlayer.WeChatQRCode.jpg" />
+    <EmbeddedResource Include="Languages\**\*.md" WithCulture="false">
+      <LogicalName>YTPlayer.Languages.$([System.String]::Copy('%(RecursiveDir)').Replace('\', '.').Replace('/', '.'))%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 
   <ItemGroup>
@@ -411,18 +426,11 @@
     <EmbeddedResource Include="Forms\Update\UpdateAvailablePromptDialog.resx">
       <DependentUpon>UpdateAvailablePromptDialog.cs</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Include="Docs\KeyboardShortcuts.md">
-      <LogicalName>YTPlayer.Docs.KeyboardShortcuts.md</LogicalName>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Docs\About.md">
-      <LogicalName>YTPlayer.Docs.About.md</LogicalName>
-    </EmbeddedResource>
     <EmbeddedResource Include="ThirdParty\afp\afp.js" />
     <EmbeddedResource Include="ThirdParty\afp\afp.wasm.js" />
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="App.config" />
     <None Include="version.txt" />
     <!-- Launcher exe is built by Launcher project into bin output. -->
   </ItemGroup>
@@ -484,18 +492,14 @@
   <Target Name="RelocateManagedDependencies" AfterTargets="CopyFilesToOutputDirectory">
     <MakeDir Directories="$(OutDir)libs" />
     <ItemGroup>
-      <ManagedDeps Include="$(OutDir)*.*"
-                   Exclude="$(OutDir)YTPlayer.exe;
-                            $(OutDir)YTPlayer.Updater.exe;
-                            $(OutDir)YTPlayer.Updater.exe.config;
-                            $(OutDir)account.json;
-                            $(OutDir)config.json;
-                            $(OutDir)Logs\**\*.*;
-                            $(OutDir)Downloads\**\*.*;
-                            $(OutDir)libs\**\*.*;
-                            $(OutDir)runtimes\**\*.*;
-                            $(OutDir)app.publish\**\*.*;
-                            $(OutDir)*.manifest" />
+      <!-- Only move build outputs. The launcher, user files and atomic saves
+           can coexist with a build in the same portable installation. -->
+      <RootDependency Include="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.DestinationSubDirectory)' == ''" />
+      <ManagedDeps Include="@(RootDependency->'$(OutDir)%(Filename)%(Extension)')" />
+      <ManagedDeps Include="$(OutDir)$(TargetFileName);$(OutDir)$(AssemblyName).deps.json;$(OutDir)$(AssemblyName).runtimeconfig.json" />
+      <ManagedDeps Include="$(OutDir)$(AssemblyName).exe" Condition="Exists('$(OutDir)$(AssemblyName).exe')" />
+      <ManagedDeps Include="$(OutDir)$(AssemblyName).pdb" Condition="Exists('$(OutDir)$(AssemblyName).pdb')" />
+      <ManagedDeps Include="$(OutDir)$(AssemblyName).runtimeconfig.dev.json" Condition="Exists('$(OutDir)$(AssemblyName).runtimeconfig.dev.json')" />
     </ItemGroup>
     <Copy SourceFiles="@(ManagedDeps)" DestinationFolder="$(OutDir)libs" SkipUnchangedFiles="true" Condition="'@(ManagedDeps)' != ''" />
     <Delete Files="@(ManagedDeps)" Condition="'@(ManagedDeps)' != ''" />
@@ -526,8 +530,6 @@
     <ItemGroup>
       <UpdaterSupportFiles Include="$(UpdaterOutputDir)Newtonsoft.Json.dll"
                             Condition="Exists('$(UpdaterOutputDir)Newtonsoft.Json.dll')" />
-      <UpdaterSupportFiles Include="$(UpdaterOutputDir)Newtonsoft.Json.xml"
-                            Condition="Exists('$(UpdaterOutputDir)Newtonsoft.Json.xml')" />
     </ItemGroup>
     <MakeDir Directories="$(OutDir)libs\updater" />
     <Copy SourceFiles="@(UpdaterSupportFiles)"

@@ -14,7 +14,6 @@ public partial class MainForm
 	private void DisplayPlaylists(List<PlaylistInfo> playlists, bool preserveSelection = false, string? viewSource = null, string? accessibleName = null, int startIndex = 1, bool showPagination = false, bool hasNextPage = false, bool announceHeader = true, bool suppressFocus = false, bool allowSelection = true)
 	{
 		MarkListViewLayoutDataChanged();
-		_listLoadingPlaceholderActive = false;
 		ConfigureListViewDefault();
 		UpdateSequenceStartIndex(startIndex);
 		int num = -1;
@@ -34,7 +33,7 @@ public partial class MainForm
 		ApplyPlaylistSubscriptionState(_currentPlaylists);
 		if (list == null || list.Count == 0)
 		{
-			ShowListRetryPlaceholderCore(viewSource, accessibleName, "歌单列表", announceHeader, suppressFocus: IsSearchViewSource(viewSource));
+			ShowListRetryPlaceholderCore(viewSource, accessibleName, L.T("Playlists"), announceHeader, suppressFocus: IsSearchViewSource(viewSource));
 			return;
 		}
 		resultListView.BeginUpdate();
@@ -50,9 +49,9 @@ public partial class MainForm
 				{
 					string.Empty,
 					FormatIndex(num2),
-					item.Name ?? "未知",
+					item.Name ?? L.T("Unknown"),
 					text,
-					(item.TrackCount > 0) ? $"{item.TrackCount} 首" : string.Empty,
+					(item.TrackCount > 0) ? L.F($"Songs: {item.TrackCount}") : string.Empty,
 					item.Description ?? string.Empty
 				});
 				listViewItem.Tag = item;
@@ -67,49 +66,49 @@ public partial class MainForm
 					ListViewItem listViewItem2 = resultListView.Items.Add(new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"上一页",
+						L.T("Previous page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
 						string.Empty
 					}));
 					listViewItem2.Tag = -2;
-					SetListViewItemPrimaryText(listViewItem2, "上一页");
+					SetListViewItemPrimaryText(listViewItem2, L.T("Previous page"));
 				}
 				if (hasNextPage)
 				{
 					ListViewItem listViewItem3 = resultListView.Items.Add(new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"下一页",
+						L.T("Next page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
 						string.Empty
 					}));
 					listViewItem3.Tag = -3;
-					SetListViewItemPrimaryText(listViewItem3, "下一页");
+					SetListViewItemPrimaryText(listViewItem3, L.T("Next page"));
 				}
 				if (startIndex > 1 || hasNextPage)
 				{
 					ListViewItem listViewItem4 = resultListView.Items.Add(new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"跳转",
+						L.T("Go to page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
 						string.Empty
 					}));
 					listViewItem4.Tag = -4;
-					SetListViewItemPrimaryText(listViewItem4, "跳转");
+					SetListViewItemPrimaryText(listViewItem4, L.T("Go to page"));
 				}
 			}
 			EndListViewUpdateAndRefreshAccessibility();
 			string text2 = accessibleName;
 			if (string.IsNullOrWhiteSpace(text2))
 			{
-				text2 = "歌单列表";
+				text2 = L.T("Playlists");
 			}
                         ApplyListViewContext(viewSource, text2, announceHeader);
 			if (!allowSelection || resultListView.Items.Count <= 0 || (suppressFocus && string.IsNullOrWhiteSpace(_pendingSongFocusId)) || IsListAutoFocusSuppressed)
@@ -160,11 +159,10 @@ public partial class MainForm
 		ApplyPlaylistSubscriptionState(_currentPlaylists);
 		if (list.Count == 0)
 		{
-			ShowListRetryPlaceholderCore(_currentViewSource, resultListView?.AccessibleName, "歌单列表", announceHeader: true, suppressFocus: IsSearchViewSource(_currentViewSource));
+			ShowListRetryPlaceholderCore(_currentViewSource, resultListView?.AccessibleName, L.T("Playlists"), announceHeader: true, suppressFocus: IsSearchViewSource(_currentViewSource));
 			return;
 		}
-		int focusedListViewIndex = GetFocusedListViewIndex();
-		bool shouldAnnounceFocusedRefresh = false;
+		var focusedBefore = CaptureFocusedResult();
 		resultListView.BeginUpdate();
 		int count = list.Count;
 		int count2 = resultListView.Items.Count;
@@ -176,29 +174,15 @@ public partial class MainForm
 				PlaylistInfo playlistInfo = list[i];
 				ListViewItem listViewItem = resultListView.Items[i];
 				EnsureSubItemCount(listViewItem, 6);
-				string beforeSpeech = null;
-				bool trackFocusedChange = !allowSelection && i == focusedListViewIndex;
-				if (trackFocusedChange)
-				{
-					beforeSpeech = BuildListViewItemSpeech(listViewItem);
-				}
 				listViewItem.SubItems[1].Text = FormatIndex(startIndex + i);
-				listViewItem.SubItems[2].Text = playlistInfo.Name ?? "未知";
+				listViewItem.SubItems[2].Text = playlistInfo.Name ?? L.T("Unknown");
 				listViewItem.SubItems[3].Text = (string.IsNullOrWhiteSpace(playlistInfo.Creator) ? string.Empty : playlistInfo.Creator);
-				listViewItem.SubItems[4].Text = ((playlistInfo.TrackCount > 0) ? $"{playlistInfo.TrackCount} 首" : string.Empty);
+				listViewItem.SubItems[4].Text = ((playlistInfo.TrackCount > 0) ? L.F($"Songs: {playlistInfo.TrackCount}") : string.Empty);
 				listViewItem.SubItems[5].Text = playlistInfo.Description ?? string.Empty;
 				listViewItem.Tag = playlistInfo;
 				SetListViewItemPrimaryText(listViewItem, listViewItem.SubItems[2].Text);
 				listViewItem.ForeColor = SystemColors.WindowText;
 				listViewItem.ToolTipText = null;
-				if (trackFocusedChange)
-				{
-					string afterSpeech = BuildListViewItemSpeech(listViewItem);
-					if (!string.Equals(beforeSpeech, afterSpeech, StringComparison.Ordinal))
-					{
-						shouldAnnounceFocusedRefresh = true;
-					}
-				}
 			}
 			for (int j = count2; j < count; j++)
 			{
@@ -207,9 +191,9 @@ public partial class MainForm
 				{
 					string.Empty,
 					FormatIndex(startIndex + j),
-					playlistInfo2.Name ?? "未知",
+					playlistInfo2.Name ?? L.T("Unknown"),
 					string.IsNullOrWhiteSpace(playlistInfo2.Creator) ? string.Empty : playlistInfo2.Creator,
-					(playlistInfo2.TrackCount > 0) ? $"{playlistInfo2.TrackCount} 首" : string.Empty,
+					(playlistInfo2.TrackCount > 0) ? L.F($"Songs: {playlistInfo2.TrackCount}") : string.Empty,
 					playlistInfo2.Description ?? string.Empty
 				})
 				{
@@ -229,7 +213,7 @@ public partial class MainForm
 					ListViewItem value2 = new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"上一页",
+						L.T("Previous page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
@@ -238,7 +222,7 @@ public partial class MainForm
 					{
 						Tag = -2
 					};
-					SetListViewItemPrimaryText(value2, "上一页");
+					SetListViewItemPrimaryText(value2, L.T("Previous page"));
 					resultListView.Items.Add(value2);
 				}
 				if (hasNextPage)
@@ -246,7 +230,7 @@ public partial class MainForm
 					ListViewItem value3 = new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"下一页",
+						L.T("Next page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
@@ -255,7 +239,7 @@ public partial class MainForm
 					{
 						Tag = -3
 					};
-					SetListViewItemPrimaryText(value3, "下一页");
+					SetListViewItemPrimaryText(value3, L.T("Next page"));
 					resultListView.Items.Add(value3);
 				}
 				if (hasPreviousPage || hasNextPage)
@@ -263,7 +247,7 @@ public partial class MainForm
 					ListViewItem value4 = new ListViewItem(new string[6]
 					{
 						string.Empty,
-						"跳转",
+						L.T("Go to page"),
 						string.Empty,
 						string.Empty,
 						string.Empty,
@@ -272,7 +256,7 @@ public partial class MainForm
 					{
 						Tag = -4
 					};
-					SetListViewItemPrimaryText(value4, "跳转");
+					SetListViewItemPrimaryText(value4, L.T("Go to page"));
 					resultListView.Items.Add(value4);
 				}
 			}
@@ -283,11 +267,7 @@ public partial class MainForm
 				fallbackIndex = ResolvePendingListFocusIndex(fallbackIndex);
 				EnsureListSelectionWithoutFocus(fallbackIndex);
 			}
-			TryAnnounceLoadingPlaceholderReplacement();
-			if (!allowSelection && shouldAnnounceFocusedRefresh)
-			{
-				QueueFocusedListViewItemRefreshAnnouncement(focusedListViewIndex);
-			}
+			FinishFocusedResultUpdate(focusedBefore);
 		}
 	}
 

@@ -96,6 +96,11 @@ namespace YTPlayer.Core.Download
         #region 私有字段
 
         private readonly object _queueLock = new object();
+
+        // Only called while holding _queueLock.
+        private HashSet<string> ReservedPaths() => _pendingQueue.Concat(_activeQueue)
+            .Select(task => task.DestinationPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         private readonly List<DownloadTask> _pendingQueue;      // 待下载队列
         private readonly List<DownloadTask> _activeQueue;       // 进行中队列
         private readonly List<DownloadTask> _completedQueue;    // 已完成队列
@@ -194,13 +199,15 @@ namespace YTPlayer.Core.Download
                 string filePath = DownloadFileHelper.BuildFilePath(
                     downloadDirectory,
                     song,
-                    quality);
+                    quality,
+                    parts: config.DownloadNameParts);
 
                 task.DestinationPath = filePath;
 
                 // 添加到待下载队列
                 lock (_queueLock)
                 {
+                    task.DestinationPath = DownloadFileHelper.AvailablePath(task.DestinationPath, ReservedPaths());
                     _pendingQueue.Add(task);
                 }
 
@@ -277,7 +284,8 @@ namespace YTPlayer.Core.Download
                             song,
                             quality,
                             trackNumber: trackNumber,
-                            subDirectory: subDirectory);
+                            subDirectory: subDirectory,
+                            parts: config.DownloadNameParts);
 
                         task.DestinationPath = filePath;
                         addedTasks.Add(task);
@@ -294,6 +302,12 @@ namespace YTPlayer.Core.Download
             {
                 lock (_queueLock)
                 {
+                    var reserved = ReservedPaths();
+                    foreach (var task in addedTasks)
+                    {
+                        task.DestinationPath = DownloadFileHelper.AvailablePath(task.DestinationPath, reserved);
+                        reserved.Add(task.DestinationPath);
+                    }
                     _pendingQueue.AddRange(addedTasks);
                 }
 
@@ -335,7 +349,7 @@ namespace YTPlayer.Core.Download
 
             try
             {
-                string filePath = DownloadFileHelper.BuildLyricFilePath(downloadDirectory, song);
+                string filePath = DownloadFileHelper.BuildLyricFilePath(downloadDirectory, song, config.DownloadNameParts);
                 var task = new DownloadTask
                 {
                     Song = song,
@@ -371,6 +385,7 @@ namespace YTPlayer.Core.Download
 
                 lock (_queueLock)
                 {
+                    task.DestinationPath = DownloadFileHelper.AvailablePath(task.DestinationPath, ReservedPaths());
                     _pendingQueue.Add(task);
                 }
 
@@ -960,7 +975,7 @@ namespace YTPlayer.Core.Download
             {
                 if (_apiClient == null)
                 {
-                    task.ErrorMessage = "下载管理器未初始化（API 客户端为空）";
+                    task.ErrorMessage = L.T("The download manager has no API client.");
                     return false;
                 }
 
@@ -981,13 +996,13 @@ namespace YTPlayer.Core.Download
                         return true;
                     }
 
-                    task.ErrorMessage = $"获取下载链接失败: {ex.Message}";
+                    task.ErrorMessage = L.F($"Could not retrieve download link. {ex.Message}");
                     DebugLogger.LogException("DownloadManager", ex, $"获取下载 URL 失败: {task.Song.Name}");
                     return false;
                 }
                 catch (global::YTPlayer.Core.PaidAlbumNotPurchasedException ex)
                 {
-                    task.ErrorMessage = $"获取下载链接失败: {ex.Message}";
+                    task.ErrorMessage = L.F($"Could not retrieve download link. {ex.Message}");
                     DebugLogger.LogException("DownloadManager", ex, $"付费数字专辑未购买: {task.Song.Name}");
                     return false;
                 }
@@ -998,7 +1013,7 @@ namespace YTPlayer.Core.Download
                         return true;
                     }
 
-                    task.ErrorMessage = $"获取下载链接失败: {ex.Message}";
+                    task.ErrorMessage = L.F($"Could not retrieve download link. {ex.Message}");
                     DebugLogger.LogException("DownloadManager", ex, $"获取下载 URL 失败: {task.Song.Name}");
                     return false;
                 }
@@ -1010,7 +1025,7 @@ namespace YTPlayer.Core.Download
                         return true;
                     }
 
-                    task.ErrorMessage = "无法获取下载链接";
+                    task.ErrorMessage = L.T("Could not retrieve download link");
                     return false;
                 }
 
@@ -1023,7 +1038,7 @@ namespace YTPlayer.Core.Download
                         return true;
                     }
 
-                    task.ErrorMessage = "歌曲下载链接为空（可能无版权或 VIP 专属）";
+                    task.ErrorMessage = L.T("No download link available. The song may be restricted or require VIP access.");
                     return false;
                 }
 
@@ -1054,7 +1069,7 @@ namespace YTPlayer.Core.Download
             }
             catch (Exception ex)
             {
-                task.ErrorMessage = $"获取下载链接失败: {ex.Message}";
+                task.ErrorMessage = L.F($"Could not retrieve download link. {ex.Message}");
                 DebugLogger.LogException("DownloadManager", ex, $"获取下载 URL 失败: {task.Song.Name}");
                 return false;
             }

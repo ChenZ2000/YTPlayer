@@ -38,7 +38,7 @@ namespace YTPlayer.Update
 
             if (string.IsNullOrWhiteSpace(label))
             {
-                return "最新版本";
+                return L.T("Latest version");
             }
 
             return label.StartsWith("v", StringComparison.OrdinalIgnoreCase) ? label : $"v{label}";
@@ -46,7 +46,7 @@ namespace YTPlayer.Update
 
         public static string FormatSize(long bytes)
         {
-            if (bytes <= 0) return "未知大小";
+            if (bytes <= 0) return L.T("Unknown size");
             string[] units = { "B", "KB", "MB", "GB" };
             double value = bytes;
             int unitIndex = 0;

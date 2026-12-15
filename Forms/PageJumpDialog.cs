@@ -30,7 +30,7 @@ namespace YTPlayer.Forms
         {
             _currentPage = Math.Max(1, currentPage);
             _maxPage = Math.Max(1, maxPage);
-            _cueText = $"当前 {_currentPage}/{_maxPage} 页";
+            _cueText = L.F($"Page {_currentPage} of {_maxPage}");
 
             InitializeComponent();
             ThemeManager.ApplyTheme(this);
@@ -39,7 +39,7 @@ namespace YTPlayer.Forms
         private void InitializeComponent()
         {
             SuspendLayout();
-            Text = "跳转";
+            Text = L.T("Go to page");
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -56,13 +56,13 @@ namespace YTPlayer.Forms
                 Size = new Size(340, 28),
                 TabIndex = 0
             };
-            _pageTextBox.AccessibleName = $"当前 {_currentPage}/{_maxPage} 页";
+            _pageTextBox.AccessibleName = L.F($"Page {_currentPage} of {_maxPage}");
             _pageTextBox.KeyDown += OnPageTextBoxKeyDown;
             _pageTextBox.HandleCreated += (_, _) => ApplyCueBanner();
 
             _jumpButton = new Button
             {
-                Text = "跳转(&J)",
+                Text = L.T("&Jump"),
                 Location = new Point(85, 85),
                 Size = new Size(80, 30),
                 TabIndex = 1
@@ -71,7 +71,7 @@ namespace YTPlayer.Forms
 
             _firstButton = new Button
             {
-                Text = "第一页(&F)",
+                Text = L.T("&First page"),
                 Location = new Point(175, 85),
                 Size = new Size(80, 30),
                 TabIndex = 2
@@ -80,7 +80,7 @@ namespace YTPlayer.Forms
 
             _lastButton = new Button
             {
-                Text = "最后一页(&L)",
+                Text = L.T("&Last page"),
                 Location = new Point(265, 85),
                 Size = new Size(80, 30),
                 TabIndex = 3
@@ -89,7 +89,7 @@ namespace YTPlayer.Forms
 
             _cancelButton = new Button
             {
-                Text = "取消(&C)",
+                Text = L.T("&Cancel"),
                 DialogResult = DialogResult.Cancel,
                 Location = new Point(15, 85),
                 Size = new Size(60, 30),
@@ -135,7 +135,7 @@ namespace YTPlayer.Forms
             string input = _pageTextBox.Text.Trim();
             if (string.IsNullOrWhiteSpace(input))
             {
-                MessageBox.Show("请输入要跳转的页码", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+                MessageBox.Show(L.T("Enter a page number."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
                 _pageTextBox.Focus();
                 return;
             }
@@ -143,7 +143,7 @@ namespace YTPlayer.Forms
             int page = ParsePageNumber(input);
             if (page < 1 || page > _maxPage)
             {
-                MessageBox.Show($"页码超出范围 (1-{_maxPage})", "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+                MessageBox.Show(L.F($"Page number out of range (1–{_maxPage})"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
                 _pageTextBox.SelectAll();
                 _pageTextBox.Focus();
                 return;

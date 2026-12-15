@@ -28,7 +28,7 @@ public partial class MainForm
 				ResetPendingListFocusIfViewChanged("user_liked_songs");
 			}
 			DebugLogListFocusState($"LoadUserLikedSongs: start preserve={preserveSelection} skipSave={skipSaveNavigation} pendingIndex={pendingIndex}", "user_liked_songs");
-			ViewLoadRequest request = new ViewLoadRequest("user_liked_songs", "喜欢的音乐", "正在加载喜欢的音乐...", !skipSaveNavigation, pendingIndex);
+			ViewLoadRequest request = new ViewLoadRequest("user_liked_songs", L.T("Liked songs"), L.T("Loading liked songs…"), !skipSaveNavigation, pendingIndex);
 			ViewLoadResult<(PlaylistInfo Playlist, List<SongInfo> Songs, string StatusText)?> loadResult = await RunViewLoadAsync(request, (CancellationToken token) => BuildPlaylistSkeletonViewDataAsync(async delegate(CancellationToken ct)
 			{
 				ct.ThrowIfCancellationRequested();
@@ -36,7 +36,7 @@ public partial class MainForm
 				ct.ThrowIfCancellationRequested();
 				if (userInfo == null || userInfo.UserId <= 0)
 				{
-					throw new InvalidOperationException("请先登录有效账号。");
+					throw new InvalidOperationException(L.T("Sign in with a valid account."));
 				}
 				_loggedInUserId = userInfo.UserId;
 				var (likedPlaylist, _) = await FetchUserPlaylistSummaryAsync(userInfo.UserId, ct).ConfigureAwait(continueOnCapturedContext: false);
@@ -56,14 +56,14 @@ public partial class MainForm
 					_userLikedPlaylist = likedPlaylist;
 				}
 				return likedPlaylist;
-			}, "user_liked_songs", token), "加载喜欢的音乐已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, "user_liked_songs", token), L.T("Canceled loading liked songs")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				(PlaylistInfo Playlist, List<SongInfo> Songs, string StatusText)? data = loadResult.Value;
 				if (!data.HasValue || data.Value.Playlist == null)
 				{
-					MessageBox.Show("未找到喜欢的音乐歌单或歌单为空。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-					UpdateStatusBar("未找到喜欢的音乐");
+					MessageBox.Show(L.T("Your Liked Songs playlist is empty or unavailable."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+					UpdateStatusBar(L.T("No liked songs found"));
 					return;
 				}
 				(PlaylistInfo Playlist, List<SongInfo> Songs, string StatusText) viewData = data.Value;
@@ -81,11 +81,11 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (!TryHandleOperationCancelled(ex3, "加载喜欢的音乐已取消"))
+			if (!TryHandleOperationCancelled(ex3, L.T("Canceled loading liked songs")))
 			{
 				Debug.WriteLine($"[LoadUserLikedSongs] 异常: {ex3}");
-				MessageBox.Show("加载喜欢的音乐失败: " + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("加载喜欢的音乐失败");
+				MessageBox.Show(L.F($"Could not load liked songs. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not load liked songs"));
 			}
 		}
 	}
@@ -142,18 +142,18 @@ public partial class MainForm
 			_userPlaylistsLoadMoreInFlight = false;
 			_userPlaylistsProactiveLoadRunning = false;
 			int proactiveGeneration = ++_userPlaylistsProactiveLoadGeneration;
-			ViewLoadRequest request = new ViewLoadRequest("user_playlists", "创建和收藏的歌单", "正在加载创建和收藏的歌单...", cancelActiveNavigation: true, pendingIndex);
+			ViewLoadRequest request = new ViewLoadRequest("user_playlists", L.T("Created and saved playlists"), L.T("Loading created and saved playlists…"), cancelActiveNavigation: true, pendingIndex);
 			ViewLoadResult<(List<PlaylistInfo> Items, int NextOffset, int TotalCount, bool HasMore, long UserId)?> loadResult = await RunViewLoadAsync(request, (Func<CancellationToken, Task<(List<PlaylistInfo>, int, int, bool, long)?>>)async delegate(CancellationToken token)
 			{
 				UserAccountInfo userInfo = await _apiClient.GetUserAccountAsync().ConfigureAwait(continueOnCapturedContext: false);
 				token.ThrowIfCancellationRequested();
 				if (userInfo == null || userInfo.UserId <= 0)
 				{
-					throw new InvalidOperationException("请先登录网易云账号。");
+					throw new InvalidOperationException(L.T("Sign in to your NetEase account first."));
 				}
 				_loggedInUserId = userInfo.UserId;
 				return await FetchUserPlaylistsPageAsync(userInfo.UserId, 0, token).ConfigureAwait(continueOnCapturedContext: false);
-			}, "加载创建和收藏的歌单已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Canceled loading created and saved playlists")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				(List<PlaylistInfo> Items, int NextOffset, int TotalCount, bool HasMore, long UserId)? data = loadResult.Value;
@@ -168,8 +168,8 @@ public partial class MainForm
 				{
 					if (!data.HasValue || !data.Value.HasMore)
 					{
-						MessageBox.Show("您还没有创建或收藏歌单。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-						UpdateStatusBar("暂无歌单");
+						MessageBox.Show(L.T("You have not created or saved any playlists yet."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+						UpdateStatusBar(L.T("No playlists"));
 					}
 					else
 					{
@@ -190,7 +190,7 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (TryHandleOperationCancelled(ex3, "加载创建和收藏的歌单已取消"))
+			if (TryHandleOperationCancelled(ex3, L.T("Canceled loading created and saved playlists")))
 			{
 				return;
 			}
@@ -218,17 +218,17 @@ public partial class MainForm
 	{
 		if (loadedCount <= 0)
 		{
-			return hasMore ? "正在加载创建和收藏的歌单..." : "暂无歌单";
+			return hasMore ? L.T("Loading created and saved playlists…") : L.T("No playlists");
 		}
 		if (totalCount > loadedCount)
 		{
-			return $"创建和收藏的歌单：已加载 {loadedCount}/{totalCount} 个";
+			return L.F($"Created and saved playlists: {loadedCount} of {totalCount} loaded");
 		}
 		if (hasMore)
 		{
-			return $"创建和收藏的歌单：已加载 {loadedCount} 个，正在自动加载更多";
+			return L.F($"Created and saved playlists: {loadedCount} loaded. Loading more…");
 		}
-		return $"创建和收藏的歌单：{loadedCount} 个";
+		return L.F($"Created and saved playlists: {loadedCount}");
 	}
 
 	private void StartUserPlaylistsProactiveExpansion(int generation)
@@ -293,7 +293,7 @@ public partial class MainForm
 		bool applied = false;
 		try
 		{
-			UpdateStatusBar("正在自动加载更多歌单...");
+			UpdateStatusBar(L.T("Loading more playlists…"));
 			var page = await FetchUserPlaylistsPageAsync(userId, offset, viewToken).ConfigureAwait(continueOnCapturedContext: false);
 			List<PlaylistInfo> merged = CloneList(_currentPlaylists);
 			HashSet<string> seen = new HashSet<string>(merged.Where((PlaylistInfo p) => p != null && !string.IsNullOrWhiteSpace(p.Id)).Select((PlaylistInfo p) => p.Id), StringComparer.OrdinalIgnoreCase);
@@ -328,14 +328,14 @@ public partial class MainForm
 		}
 		catch (Exception ex)
 		{
-			if (!TryHandleOperationCancelled(ex, "加载创建和收藏的歌单已取消"))
+			if (!TryHandleOperationCancelled(ex, L.T("Canceled loading created and saved playlists")))
 			{
 				Debug.WriteLine($"[LoadUserPlaylists] 自动加载更多失败: {ex}");
 				await ExecuteOnUiThreadAsync(delegate
 				{
 					if (!viewToken.IsCancellationRequested && string.Equals(_currentViewSource, "user_playlists", StringComparison.OrdinalIgnoreCase))
 					{
-						UpdateStatusBar("加载更多歌单失败，请稍后刷新重试");
+						UpdateStatusBar(L.T("Could not load more playlists. Refresh to retry."));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}
@@ -377,11 +377,11 @@ public partial class MainForm
 			_userAlbumsLoadMoreInFlight = false;
 			_userAlbumsProactiveLoadRunning = false;
 			int proactiveGeneration = ++_userAlbumsProactiveLoadGeneration;
-			ViewLoadRequest request = new ViewLoadRequest("user_albums", "收藏的专辑", "正在加载收藏的专辑...", cancelActiveNavigation: true, pendingIndex);
+			ViewLoadRequest request = new ViewLoadRequest("user_albums", L.T("Saved albums"), L.T("Loading saved albums…"), cancelActiveNavigation: true, pendingIndex);
 			ViewLoadResult<(List<AlbumInfo> Items, int NextOffset, int TotalCount, bool HasMore)?> loadResult = await RunViewLoadAsync(request, (Func<CancellationToken, Task<(List<AlbumInfo>, int, int, bool)?>>)async delegate(CancellationToken token)
 			{
 				return await FetchUserAlbumsPageAsync(0, token).ConfigureAwait(continueOnCapturedContext: false);
-			}, "加载收藏的专辑已取消").ConfigureAwait(continueOnCapturedContext: true);
+			}, L.T("Canceled loading saved albums")).ConfigureAwait(continueOnCapturedContext: true);
 			if (!loadResult.IsCanceled)
 			{
 				(List<AlbumInfo> Items, int NextOffset, int TotalCount, bool HasMore)? data = loadResult.Value;
@@ -395,8 +395,8 @@ public partial class MainForm
 				{
 					if (!data.HasValue || !data.Value.HasMore)
 					{
-						MessageBox.Show("您还没有收藏专辑。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-						UpdateStatusBar("暂无收藏的专辑");
+						MessageBox.Show(L.T("You have no saved albums yet."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+						UpdateStatusBar(L.T("No saved albums"));
 					}
 					else
 					{
@@ -416,7 +416,7 @@ public partial class MainForm
 		{
 			Exception ex2 = ex;
 			Exception ex3 = ex2;
-			if (TryHandleOperationCancelled(ex3, "加载收藏的专辑已取消"))
+			if (TryHandleOperationCancelled(ex3, L.T("Canceled loading saved albums")))
 			{
 				return;
 			}
@@ -441,17 +441,17 @@ public partial class MainForm
 	{
 		if (loadedCount <= 0)
 		{
-			return hasMore ? "正在加载收藏的专辑..." : "暂无收藏的专辑";
+			return hasMore ? L.T("Loading saved albums…") : L.T("No saved albums");
 		}
 		if (totalCount > loadedCount)
 		{
-			return $"收藏的专辑：已加载 {loadedCount}/{totalCount} 张";
+			return L.F($"Saved albums: {loadedCount} of {totalCount} loaded");
 		}
 		if (hasMore)
 		{
-			return $"收藏的专辑：已加载 {loadedCount} 张，正在自动加载更多";
+			return L.F($"Saved albums: {loadedCount} loaded. Loading more…");
 		}
-		return $"收藏的专辑：{loadedCount} 张";
+		return L.F($"Saved albums: {loadedCount}");
 	}
 
 	private void StartUserAlbumsProactiveExpansion(int generation)
@@ -511,7 +511,7 @@ public partial class MainForm
 		bool applied = false;
 		try
 		{
-			UpdateStatusBar("正在自动加载更多收藏专辑...");
+			UpdateStatusBar(L.T("Loading more saved albums…"));
 			var page = await FetchUserAlbumsPageAsync(offset, viewToken).ConfigureAwait(continueOnCapturedContext: false);
 			List<AlbumInfo> merged = CloneList(_currentAlbums);
 			HashSet<string> seen = new HashSet<string>(merged.Where((AlbumInfo a) => a != null && !string.IsNullOrWhiteSpace(a.Id)).Select((AlbumInfo a) => a.Id), StringComparer.OrdinalIgnoreCase);
@@ -544,14 +544,14 @@ public partial class MainForm
 		}
 		catch (Exception ex)
 		{
-			if (!TryHandleOperationCancelled(ex, "加载收藏的专辑已取消"))
+			if (!TryHandleOperationCancelled(ex, L.T("Canceled loading saved albums")))
 			{
 				Debug.WriteLine($"[LoadUserAlbums] 自动加载更多失败: {ex}");
 				await ExecuteOnUiThreadAsync(delegate
 				{
 					if (!viewToken.IsCancellationRequested && string.Equals(_currentViewSource, "user_albums", StringComparison.OrdinalIgnoreCase))
 					{
-						UpdateStatusBar("加载更多收藏专辑失败，请稍后刷新重试");
+						UpdateStatusBar(L.T("Could not load more saved albums. Refresh to retry."));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}

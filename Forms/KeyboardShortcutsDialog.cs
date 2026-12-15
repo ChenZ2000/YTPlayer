@@ -81,7 +81,7 @@ namespace YTPlayer.Forms
 
             if (fallbackButton is null)
             {
-                var button = CreateButton(ButtonSpec.Close("关闭"));
+                var button = CreateButton(ButtonSpec.Close(L.T("Close")));
                 buttonPanel.Controls.Add(button);
                 acceptButton = button;
                 fallbackButton = button;
@@ -128,7 +128,7 @@ namespace YTPlayer.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"无法打开链接：{ex.Message}", "错误",
+                MessageBox.Show(L.F($"Could not open this link. {ex.Message}"), L.T("Error"),
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
@@ -161,21 +161,21 @@ namespace YTPlayer.Forms
             {
                 try
                 {
-                    var markdown = DocumentationLoader.ReadMarkdown("Docs.KeyboardShortcuts.md");
+                    var markdown = DocumentationLoader.ReadMarkdown("KeyboardShortcuts.md");
                     return Parse(markdown);
                 }
                 catch (Exception ex)
                 {
-                    var fallbackGroup = new ShortcutGroup("文档状态", new[]
+                    var fallbackGroup = new ShortcutGroup(L.T("Document status"), new[]
                     {
-                        new ShortcutEntry("请检查 Docs/KeyboardShortcuts.md 是否存在。", "-", ex.Message)
+                        new ShortcutEntry(L.T("Built-in shortcut guide unavailable"), "-", ex.Message)
                     });
 
                     return new ShortcutDocument(
-                        "快捷键",
-                        "无法加载快捷键文档，列出了错误详情以便快速处理。",
+                        L.T("Keyboard shortcuts"),
+                        L.T("Could not load keyboard shortcuts. See details below."),
                         new[] { fallbackGroup },
-                        new[] { ButtonSpec.Close("关闭") });
+                        new[] { ButtonSpec.Close(L.T("Close")) });
                 }
             }
 
@@ -184,8 +184,8 @@ namespace YTPlayer.Forms
                 var builder = new SemanticDocumentBuilder(WindowTitle).Paragraph(Tip);
                 foreach (var group in Groups)
                 {
-                    builder.Heading(group.Name).Table(group.Name + "快捷键",
-                        new[] { "功能", "快捷键", "说明" },
+                    builder.Heading(group.Name).Table(L.F($"{group.Name} keyboard shortcuts"),
+                        new[] { L.T("Action"), L.T("Keyboard shortcuts"), L.T("Description") },
                         group.Entries.Select(entry => new[] { entry.Action, entry.Shortcut, entry.Description }), keyboardColumn: 1);
                 }
                 return builder.Build();
@@ -193,7 +193,7 @@ namespace YTPlayer.Forms
 
             private static ShortcutDocument Parse(string markdown)
             {
-                var title = "快捷键";
+                var title = L.T("Keyboard shortcuts");
                 var tipBuilder = new StringBuilder();
                 var groups = new List<ShortcutGroup>();
                 var buttons = new List<ButtonSpec>();
@@ -264,16 +264,16 @@ namespace YTPlayer.Forms
 
                 if (groups.Count == 0)
                 {
-                    var fallback = new ShortcutGroup("快捷方式", new List<ShortcutEntry>
+                    var fallback = new ShortcutGroup(L.T("Shortcut"), new List<ShortcutEntry>
                     {
-                        new ShortcutEntry("暂无数据", "-", "Docs/KeyboardShortcuts.md 中没有任何条目。")
+                        new ShortcutEntry(L.T("No data"), "-", L.T("The built-in shortcut guide is empty."))
                     });
                     groups.Add(fallback);
                 }
 
                 if (buttons.Count == 0)
                 {
-                    buttons.Add(ButtonSpec.Close("关闭"));
+                    buttons.Add(ButtonSpec.Close(L.T("Close")));
                 }
 
                 return new ShortcutDocument(title, tipBuilder.ToString(), groups, buttons);

@@ -92,8 +92,8 @@ namespace YTPlayer
             {
                 DebugLogger.LogException("Program", ex, "Main 函数顶层异常");
                 MessageBox.Show(
-                    $"应用程序启动失败:\n\n{ex.Message}\n\n详细信息已记录到日志文件。",
-                    "严重错误",
+                    L.F($"YTPlayer could not start.\n\n{ex.Message}\n\nSee the log file for details."),
+                    L.T("Critical error"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
@@ -114,6 +114,7 @@ namespace YTPlayer
             {
                 var configManager = ConfigManager.Instance;
                 var config = configManager.Load();
+                L.Initialize(config.UiLanguage);
 
                 // 检查登录状态并设置默认音质
                 // 如果未登录且配置的音质不可用，降级到"极高音质"
@@ -292,8 +293,8 @@ namespace YTPlayer
             if (e.IsTerminating)
             {
                 MessageBox.Show(
-                    $"应用程序遇到致命错误即将崩溃:\n\n{ex?.Message ?? e.ExceptionObject?.ToString()}\n\n日志已保存。",
-                    "致命错误",
+                    L.F($"A fatal error has occurred. YTPlayer will close.\n\n{ex?.Message ?? e.ExceptionObject?.ToString()}\n\nThe log has been saved."),
+                    L.T("Fatal error"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
@@ -307,8 +308,8 @@ namespace YTPlayer
             DebugLogger.LogException("ThreadException", e.Exception, "UI线程异常");
 
             var result = MessageBox.Show(
-                $"应用程序遇到错误:\n\n{e.Exception.Message}\n\n详细信息已记录到日志。\n\n是否继续运行？",
-                "错误",
+                L.F($"YTPlayer encountered an error.\n\n{e.Exception.Message}\n\nDetails are in the log.\n\nKeep running?"),
+                L.T("Error"),
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Error);
 

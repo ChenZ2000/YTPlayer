@@ -16,10 +16,8 @@
 /artifacts*/
 /artifacts-*
 /reports/
-# Only application-embedded help documents belong in version control.
-/Docs/*
-!/Docs/About.md
-!/Docs/KeyboardShortcuts.md
+# Local notes stay in Docs. Embedded help is tracked under Languages/<locale>/.
+/Docs/
 /NetA/
 account.json
 account.json.bak
@@ -205,7 +203,7 @@ CodeCoverage/
 # AI-related documentation and tools
 .claude/
 
-# Ignore all markdown files in root directory except README.md
+# Keep only the public README and changelog at the repository root.
 /*.md
 !README.md
 !changelog.md

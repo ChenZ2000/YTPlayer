@@ -24,7 +24,7 @@ namespace YTPlayer.Forms.Download
         private const int NavigationBurstThresholdMs = 120;
         private const int LiveUpdateFlushIntervalMs = 120;
         private const int LiveUpdateMaxPerPass = 96;
-        private const string LoadingPlaceholderText = "正在加载 ...";
+        private static string LoadingPlaceholderText => L.T("Loading…", "list placeholder");
         private static readonly MethodInfo? AccessibilityNotifyClientsMethod = typeof(Control).GetMethod(
             "AccessibilityNotifyClients",
             BindingFlags.Instance | BindingFlags.NonPublic,
@@ -81,7 +81,7 @@ namespace YTPlayer.Forms.Download
         /// </summary>
         /// <param name="items">项目列表（显示文本）</param>
         /// <param name="title">对话框标题</param>
-        public BatchDownloadDialog(List<string> items, string title = "批量下载")
+        public BatchDownloadDialog(List<string> items, string? title = null)
         {
             InitializeComponent();
             ThemeManager.ApplyTheme(this);
@@ -91,7 +91,7 @@ namespace YTPlayer.Forms.Download
             SelectedIndices = new List<int>();
 
             KeyPreview = true;
-            Text = title;
+            Text = title ?? L.T("Batch download");
 
             checkedListBox.KeyPress += CheckedListBox_KeyPress;
             checkedListBox.KeyDown += CheckedListBox_KeyDown;
@@ -137,7 +137,7 @@ namespace YTPlayer.Forms.Download
 
             if (SelectedIndices.Count == 0)
             {
-                MessageBox.Show("请至少选择一项", "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(L.T("Select at least one item."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -1264,29 +1264,8 @@ namespace YTPlayer.Forms.Download
                 return;
             }
 
-            _accessibilityAnnouncementLabel.Text = speech;
-            _accessibilityAnnouncementLabel.AccessibleName = speech;
-            _accessibilityAnnouncementLabel.AccessibleDescription = speech;
-
-            try
-            {
-                _accessibilityAnnouncementLabel.AccessibilityObject.RaiseAutomationNotification(
-                    AutomationNotificationKind.Other,
-                    AutomationNotificationProcessing.CurrentThenMostRecent,
-                    speech);
-            }
-            catch
-            {
-            }
-
-            try
-            {
-                AccessibilityNotifyClientsMethod?.Invoke(_accessibilityAnnouncementLabel, new object[] { AccessibleEvents.NameChange, -1 });
-                AccessibilityNotifyClientsMethod?.Invoke(_accessibilityAnnouncementLabel, new object[] { AccessibleEvents.ValueChange, -1 });
-            }
-            catch
-            {
-            }
+            AccessibilityAnnouncement.Raise(_accessibilityAnnouncementLabel, speech,
+                AutomationNotificationProcessing.CurrentThenMostRecent);
         }
 
         private void EnsureAccessibilityAnnouncementLabel()
@@ -1559,7 +1538,7 @@ namespace YTPlayer.Forms.Download
         {
             int checkedCount = checkedListBox.CheckedItems.Count;
             int totalCount = checkedListBox.Items.Count;
-            lblInfo.Text = $"已选择 {checkedCount}/{totalCount} 项";
+            lblInfo.Text = L.F($"{checkedCount} of {totalCount} selected");
         }
 
         #endregion

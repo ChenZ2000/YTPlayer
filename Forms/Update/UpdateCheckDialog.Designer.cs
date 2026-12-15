@@ -39,7 +39,7 @@ namespace YTPlayer.Forms
             this.titleLabel.Name = "titleLabel";
             this.titleLabel.Size = new System.Drawing.Size(112, 27);
             this.titleLabel.TabIndex = 0;
-            this.titleLabel.Text = "检查更新";
+            this.titleLabel.Text = L.T("Check for updates");
             // 
             // currentVersionLabel
             // 
@@ -48,7 +48,7 @@ namespace YTPlayer.Forms
             this.currentVersionLabel.Name = "currentVersionLabel";
             this.currentVersionLabel.Size = new System.Drawing.Size(125, 20);
             this.currentVersionLabel.TabIndex = 1;
-            this.currentVersionLabel.Text = "当前版本：v0.0.0";
+            this.currentVersionLabel.Text = L.T("Current version: v0.0.0");
             // 
             // latestVersionLabel
             // 
@@ -57,7 +57,7 @@ namespace YTPlayer.Forms
             this.latestVersionLabel.Name = "latestVersionLabel";
             this.latestVersionLabel.Size = new System.Drawing.Size(125, 20);
             this.latestVersionLabel.TabIndex = 2;
-            this.latestVersionLabel.Text = "最新版本：--";
+            this.latestVersionLabel.Text = L.T("Latest version: --");
             // 
             // assetLabel
             // 
@@ -66,7 +66,7 @@ namespace YTPlayer.Forms
             this.assetLabel.Name = "assetLabel";
             this.assetLabel.Size = new System.Drawing.Size(102, 20);
             this.assetLabel.TabIndex = 3;
-            this.assetLabel.Text = "更新包：--";
+            this.assetLabel.Text = L.T("Update package: --");
             // 
             // statusLabel
             // 
@@ -75,7 +75,7 @@ namespace YTPlayer.Forms
             this.statusLabel.Name = "statusLabel";
             this.statusLabel.Size = new System.Drawing.Size(540, 24);
             this.statusLabel.TabIndex = 4;
-            this.statusLabel.Text = "正在检查更新...";
+            this.statusLabel.Text = L.T("Checking for updates…");
             // 
             // progressBar
             // 
@@ -93,7 +93,7 @@ namespace YTPlayer.Forms
             this.resultLabel.Name = "resultLabel";
             this.resultLabel.Size = new System.Drawing.Size(86, 20);
             this.resultLabel.TabIndex = 6;
-            this.resultLabel.Text = "检查结果：";
+            this.resultLabel.Text = L.T("Check result:");
             // 
             // resultView
             // 
@@ -121,7 +121,7 @@ namespace YTPlayer.Forms
             this.updateButton.Name = "updateButton";
             this.updateButton.Size = new System.Drawing.Size(97, 32);
             this.updateButton.TabIndex = 0;
-            this.updateButton.Text = "立即更新";
+            this.updateButton.Text = L.T("Update now");
             this.updateButton.UseVisualStyleBackColor = true;
             this.updateButton.Visible = false;
             this.updateButton.Click += new System.EventHandler(this.updateButton_Click);
@@ -132,7 +132,7 @@ namespace YTPlayer.Forms
             this.retryButton.Name = "retryButton";
             this.retryButton.Size = new System.Drawing.Size(97, 32);
             this.retryButton.TabIndex = 1;
-            this.retryButton.Text = "重试";
+            this.retryButton.Text = L.T("Retry");
             this.retryButton.UseVisualStyleBackColor = true;
             this.retryButton.Visible = false;
             this.retryButton.Click += new System.EventHandler(this.retryButton_Click);
@@ -144,7 +144,7 @@ namespace YTPlayer.Forms
             this.cancelButton.Name = "cancelButton";
             this.cancelButton.Size = new System.Drawing.Size(97, 32);
             this.cancelButton.TabIndex = 2;
-            this.cancelButton.Text = "取消";
+            this.cancelButton.Text = L.T("Cancel");
             this.cancelButton.UseVisualStyleBackColor = true;
             this.cancelButton.Click += new System.EventHandler(this.cancelButton_Click);
             // 
@@ -173,7 +173,7 @@ namespace YTPlayer.Forms
             this.Name = "UpdateCheckDialog";
             this.ShowInTaskbar = false;
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
-            this.Text = "检查更新";
+            this.Text = L.T("Check for updates");
             this.buttonPanel.ResumeLayout(false);
             this.ResumeLayout(false);
             this.PerformLayout();

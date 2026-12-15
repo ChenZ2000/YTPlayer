@@ -85,16 +85,16 @@ namespace YTPlayer.Forms
         {
             _treeMenu = new ContextMenuStrip();
 
-            var copyItem = new ToolStripMenuItem("复制");
+            var copyItem = new ToolStripMenuItem(L.T("Copy")) { Name = "copy" };
             copyItem.Click += (_, _) => CopySelectedNode();
 
-            var replyItem = new ToolStripMenuItem("回复");
+            var replyItem = new ToolStripMenuItem(L.T("Reply")) { Name = "reply" };
             replyItem.Click += (_, _) => ReplyToSelectedNode();
 
-            var deleteItem = new ToolStripMenuItem("删除(&R)") { ShortcutKeyDisplayString = "Delete" };
+            var deleteItem = new ToolStripMenuItem(L.T("Delete (&R)")) { Name = "delete", ShortcutKeyDisplayString = "Delete" };
             deleteItem.Click += async (_, _) => await DeleteSelectedCommentAsync();
 
-            var refreshItem = new ToolStripMenuItem("刷新");
+            var refreshItem = new ToolStripMenuItem(L.T("Refresh")) { Name = "refresh" };
             refreshItem.Click += async (_, _) => await RefreshCommentsAsync();
 
             _treeMenu.Items.AddRange(new ToolStripItem[]
@@ -345,18 +345,18 @@ namespace YTPlayer.Forms
             {
                 if (item is ToolStripMenuItem menuItem)
                 {
-                    switch (menuItem.Text)
+                    switch (menuItem.Name)
                     {
-                        case "复制":
+                        case "copy":
                             menuItem.Enabled = _commentTree.SelectedNode != null;
                             break;
-                        case "回复":
+                        case "reply":
                             menuItem.Enabled = hasComment;
                             break;
-                        case "删除(&R)":
+                        case "delete":
                             menuItem.Enabled = canDelete;
                             break;
-                        case "刷新":
+                        case "refresh":
                             menuItem.Enabled = true;
                             break;
                     }

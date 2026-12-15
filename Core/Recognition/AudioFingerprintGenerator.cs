@@ -33,11 +33,11 @@ namespace YTPlayer.Core.Recognition
             ObjectDisposedException.ThrowIf(_disposed, this);
             cancellationToken.ThrowIfCancellationRequested();
             if (pcmData == null || pcmData.Length == 0 || pcmData.Length % 2 != 0)
-                throw new ArgumentException("PCM 数据必须是完整的 16 位采样。", nameof(pcmData));
+                throw new ArgumentException(L.T("PCM data must contain complete 16-bit samples."), nameof(pcmData));
             if (sampleRate != 8000 || channels != 1)
-                throw new ArgumentException("指纹生成器要求 8000Hz 单声道 PCM 数据。");
+                throw new ArgumentException(L.T("The fingerprint generator requires 8000 Hz mono PCM data."));
             if (pcmData.Length > MaximumWindowSeconds * 16000)
-                throw new ArgumentException("单次指纹最多支持 9 秒音频，请使用连续重叠窗口。", nameof(pcmData));
+                throw new ArgumentException(L.T("A fingerprint supports up to 9 seconds of audio. Use consecutive overlapping segments."), nameof(pcmData));
 
             await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
@@ -57,7 +57,7 @@ namespace YTPlayer.Core.Recognition
                         var result = await pending.WaitAsync(deadline.Token).ConfigureAwait(false);
                         deadline.Token.ThrowIfCancellationRequested();
                         string output = result?.ToString() ?? "";
-                        if (string.IsNullOrWhiteSpace(output)) throw new InvalidOperationException("指纹生成返回空结果。");
+                        if (string.IsNullOrWhiteSpace(output)) throw new InvalidOperationException(L.T("The fingerprint generator returned no data."));
                         _ = Convert.FromBase64String(output);
                         return output;
                     }, deadline.Token).ConfigureAwait(false);
@@ -65,7 +65,7 @@ namespace YTPlayer.Core.Recognition
                 catch (Exception) when (cancellationToken.IsCancellationRequested)
                 { throw new OperationCanceledException(cancellationToken); }
                 catch (Exception) when (deadline.IsCancellationRequested)
-                { throw new TimeoutException("音频指纹生成超时，请重试。"); }
+                { throw new TimeoutException(L.T("Audio fingerprint generation timed out. Try again.")); }
             }
             finally { _gate.Release(); }
         }
@@ -192,7 +192,7 @@ namespace YTPlayer.Core.Recognition
             var match = Regex.Match(wasmJs, @"WASM_BINARY\s*=\s*""(?<b64>[A-Za-z0-9+/=]+)""");
             if (!match.Success)
             {
-                throw new InvalidOperationException("无法从 afp.wasm.js 提取 WASM_BINARY");
+                throw new InvalidOperationException(L.T("Cannot extract WASM_BINARY from afp.wasm.js"));
             }
             return match.Groups["b64"].Value;
         }
@@ -205,13 +205,13 @@ namespace YTPlayer.Core.Recognition
 
             if (string.IsNullOrEmpty(fullName))
             {
-                throw new FileNotFoundException($"找不到嵌入资源 {resourcePath}");
+                throw new FileNotFoundException(L.F($"Embedded resource not found: {resourcePath}"));
             }
 
             using var stream = asm.GetManifestResourceStream(fullName);
             if (stream == null)
             {
-                throw new FileNotFoundException($"无法读取嵌入资源 {resourcePath}");
+                throw new FileNotFoundException(L.F($"Cannot read embedded resource {resourcePath}"));
             }
 
             using var reader = new StreamReader(stream);

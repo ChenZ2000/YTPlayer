@@ -1555,7 +1555,7 @@ namespace YTPlayer.Core.Playback.Cache
 
             try
             {
-                if (_sequentialFailure != null) throw new System.IO.IOException("Audio download exhausted its recovery budget", _sequentialFailure);
+                if (_sequentialFailure != null) throw new System.IO.IOException(L.T("Audio download failed after repeated attempts"), _sequentialFailure);
                 PrioritizeDestination(position);
                 EnsureActiveDownload();
                 await EnsurePositionAsync(position, linkedCts.Token, allowRangeRescue: true).ConfigureAwait(false);
@@ -1570,7 +1570,7 @@ namespace YTPlayer.Core.Playback.Cache
                 {
                     await Task.Delay(HealthPollDelayMs, linkedCts.Token).ConfigureAwait(false);
 
-                    if (_sequentialFailure != null) throw new System.IO.IOException("Audio download exhausted its recovery budget", _sequentialFailure);
+                    if (_sequentialFailure != null) throw new System.IO.IOException(L.T("Audio download failed after repeated attempts"), _sequentialFailure);
                     // Retry after each poll and merge newly prepared pre-cache chunks.
                     CheckAndMergePreCache(position);
                     PrioritizeDestination(position);

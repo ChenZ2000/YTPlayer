@@ -15,21 +15,21 @@ namespace YTPlayer.Forms
 {
     public partial class LoginForm
     {
-        private readonly TabPage _phoneTab = new TabPage("手机号登录") { Name = "phoneTabPage", AutoScroll = true };
-        private readonly TabPage _weChatTab = new TabPage("微信登录") { Name = "weChatTabPage" };
-        private readonly TextBox _countryCode = new TextBox { Text = "86", MaxLength = 4, AccessibleName = "国家区号，不含加号", Dock = DockStyle.Fill };
-        private readonly TextBox _phone = new TextBox { MaxLength = 15, AccessibleName = "手机号", Dock = DockStyle.Fill };
-        private readonly TextBox _captcha = new TextBox { MaxLength = 8, AccessibleName = "短信验证码", Dock = DockStyle.Fill };
-        private readonly Button _sendCaptcha = new Button { Text = "获取验证码(&S)", AutoSize = true, TabIndex = 6 };
-        private readonly Button _phoneSubmit = new Button { Text = "登录(&L)", AutoSize = true, TabIndex = 7 };
-        private readonly Label _phoneStatus = new Label { Text = "输入手机号，获取短信验证码后登录。", AutoSize = true, AccessibleRole = AccessibleRole.StaticText };
+        private readonly TabPage _phoneTab = new TabPage(L.T("Phone")) { Name = "phoneTabPage", AutoScroll = true };
+        private readonly TabPage _weChatTab = new TabPage(L.T("WeChat")) { Name = "weChatTabPage" };
+        private readonly TextBox _countryCode = new TextBox { Text = "86", MaxLength = 4, AccessibleName = L.T("Country code without the plus sign"), Dock = DockStyle.Fill };
+        private readonly TextBox _phone = new TextBox { MaxLength = 15, AccessibleName = L.T("Phone number"), Dock = DockStyle.Fill };
+        private readonly TextBox _captcha = new TextBox { MaxLength = 8, AccessibleName = L.T("SMS code"), Dock = DockStyle.Fill };
+        private readonly Button _sendCaptcha = new Button { Text = L.T("&Send code"), AutoSize = true, TabIndex = 6 };
+        private readonly Button _phoneSubmit = new Button { Text = L.T("Sign in (&L)"), AutoSize = true, TabIndex = 7 };
+        private readonly Label _phoneStatus = new Label { Text = L.T("Enter your phone number and request a code to sign in."), AutoSize = true, AccessibleRole = AccessibleRole.StaticText };
         private readonly PictureBox _weChatPicture = new PictureBox { Size = new Size(280, 280), SizeMode = PictureBoxSizeMode.Zoom,
-            AccessibleName = "微信登录二维码，请用手机微信扫一扫", TabStop = false };
-        private const string WeChatIdleMessage = "点击“加载微信登录二维码”开始微信登录。";
+            AccessibleName = L.T("Sign-in QR code. Scan with WeChat on your phone."), TabStop = false };
+        private static string WeChatIdleMessage => L.T("Select “Load WeChat QR code” to sign in.");
         private readonly Label _weChatStatus = new Label { Text = WeChatIdleMessage, AutoSize = true,
             AccessibleRole = AccessibleRole.StaticText, TabIndex = 1 };
-        private readonly Button _refreshWeChat = new Button { Text = "加载微信登录二维码(&L)",
-            AccessibleName = "加载微信登录二维码", AutoSize = true, TabIndex = 0 };
+        private readonly Button _refreshWeChat = new Button { Text = L.T("&Load WeChat QR code"),
+            AccessibleName = L.T("Load WeChat QR code"), AutoSize = true, TabIndex = 0 };
         private CancellationTokenSource? _interactiveCancellation;
         private readonly System.Windows.Forms.Timer _smsTimer = new System.Windows.Forms.Timer { Interval = 1000 };
         private const int SmsCooldownSeconds = 60;
@@ -45,9 +45,9 @@ namespace YTPlayer.Forms
             var phoneLayout = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(24), ColumnCount = 2 };
             phoneLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             phoneLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            AddPhoneField(phoneLayout, "国家区号(&C)", _countryCode, 0);
-            AddPhoneField(phoneLayout, "手机号(&P)", _phone, 1);
-            AddPhoneField(phoneLayout, "短信验证码(&V)", _captcha, 2);
+            AddPhoneField(phoneLayout, L.T("&Country code"), _countryCode, 0);
+            AddPhoneField(phoneLayout, L.T("&Phone number"), _phone, 1);
+            AddPhoneField(phoneLayout, L.T("Verification code (&V)"), _captcha, 2);
             phoneLayout.Controls.Add(_sendCaptcha, 1, 3);
             phoneLayout.Controls.Add(_phoneSubmit, 1, 4);
             phoneLayout.Controls.Add(_phoneStatus, 0, 5); phoneLayout.SetColumnSpan(_phoneStatus, 2);
@@ -97,15 +97,15 @@ namespace YTPlayer.Forms
             if (label.Text == message) return;
             label.Text = message;
             label.AccessibleName = message;
-            label.AccessibilityObject.RaiseAutomationNotification(AutomationNotificationKind.Other,
-                important ? AutomationNotificationProcessing.ImportantMostRecent : AutomationNotificationProcessing.MostRecent, message);
+            AccessibilityAnnouncement.TryNotify(this, message, important
+                ? AutomationNotificationProcessing.ImportantMostRecent : AutomationNotificationProcessing.MostRecent);
         }
 
         private void ResetWeChatView()
         {
             _weChatLoading = false;
-            _refreshWeChat.Text = "加载微信登录二维码(&L)";
-            _refreshWeChat.AccessibleName = "加载微信登录二维码";
+            _refreshWeChat.Text = L.T("&Load WeChat QR code");
+            _refreshWeChat.AccessibleName = L.T("Load WeChat QR code");
             _refreshWeChat.Enabled = true;
             _weChatPicture.Image?.Dispose(); _weChatPicture.Image = null;
             _weChatPicture.Visible = false;
@@ -126,7 +126,7 @@ namespace YTPlayer.Forms
         {
             int seconds = GetSmsRemainingSeconds();
             _sendCaptcha.Enabled = !_phoneBusy && seconds == 0;
-            _sendCaptcha.Text = seconds == 0 ? "获取验证码(&S)" : $"{seconds}秒后重新获取";
+            _sendCaptcha.Text = seconds == 0 ? L.T("&Send code") : L.F($"Resend in {seconds}s");
             if (seconds == 0) _smsTimer.Stop();
         }
 
@@ -151,16 +151,16 @@ namespace YTPlayer.Forms
                 // Reserve the cooldown before dispatch: a timed-out send may still have delivered an SMS.
                 _smsCooldownStartedAt = Stopwatch.GetTimestamp(); _smsTimer.Start();
                 UpdateSmsCountdown();
-                SetLoginStatus(_phoneStatus, "正在发送短信验证码…");
+                SetLoginStatus(_phoneStatus, L.T("Sending SMS code…"));
                 await _apiClient.SendCaptchaAsync(_phone.Text.Trim(), _countryCode.Text.Trim(), token);
                 if (!CanUpdateInteractive(token)) return;
-                SetLoginStatus(_phoneStatus, "验证码已发送，请输入短信验证码。");
+                SetLoginStatus(_phoneStatus, L.T("Enter the code we sent by text."));
                 _captcha.Focus();
             }
             catch (ArgumentException ex)
             { if (CanUpdateInteractive(token)) { _smsCooldownStartedAt = null; SetLoginStatus(_phoneStatus, ex.Message); } }
             catch (OperationCanceledException)
-            { if (CanUpdateInteractive(token)) SetLoginStatus(_phoneStatus, "发送超时，短信可能已发出，请检查手机；稍后可重新获取。"); }
+            { if (CanUpdateInteractive(token)) SetLoginStatus(_phoneStatus, L.T("Request timed out. Check your phone for the code before requesting another one.")); }
             catch (Exception ex)
             { if (CanUpdateInteractive(token)) SetLoginStatus(_phoneStatus, ex.Message); }
             finally
@@ -174,14 +174,14 @@ namespace YTPlayer.Forms
             try
             {
                 SetPhoneBusy(true);
-                SetLoginStatus(_phoneStatus, "正在验证手机号登录…");
+                SetLoginStatus(_phoneStatus, L.T("Verifying phone sign-in…"));
                 var result = await _apiClient.LoginByCaptchaAsync(_phone.Text.Trim(), _captcha.Text.Trim(), _countryCode.Text.Trim(), token);
                 if (!CanUpdateInteractive(token)) return;
-                if (result.Code != 200) { SetLoginStatus(_phoneStatus, result.Message ?? "登录失败，请重试。"); return; }
+                if (result.Code != 200) { SetLoginStatus(_phoneStatus, result.Message ?? L.T("Sign-in failed. Try again.")); return; }
                 await FinishInteractiveLoginAsync(result);
             }
             catch (OperationCanceledException)
-            { if (CanUpdateInteractive(token)) SetLoginStatus(_phoneStatus, "登录请求超时，请稍后重试。"); }
+            { if (CanUpdateInteractive(token)) SetLoginStatus(_phoneStatus, L.T("Sign-in timed out. Try again later.")); }
             catch (Exception ex)
             { if (CanUpdateInteractive(token)) SetLoginStatus(_phoneStatus, ex.Message); }
             finally { if (!IsDisposed && !Disposing) SetPhoneBusy(false); }
@@ -197,7 +197,7 @@ namespace YTPlayer.Forms
                 _refreshWeChat.Enabled = false;
                 _weChatPicture.Image?.Dispose(); _weChatPicture.Image = null;
                 _weChatPicture.Visible = false;
-                SetLoginStatus(_weChatStatus, "正在加载微信登录二维码", important: true);
+                SetLoginStatus(_weChatStatus, L.T("Loading WeChat QR code"), important: true);
                 // Let the UI process the notification before starting the login environment.
                 await Task.Yield();
                 token.ThrowIfCancellationRequested();
@@ -208,10 +208,10 @@ namespace YTPlayer.Forms
                 using (var source = Image.FromStream(stream)) _weChatPicture.Image = new Bitmap(source);
                 _weChatPicture.Visible = true;
                 _weChatLoading = false;
-                _refreshWeChat.Text = "刷新微信登录二维码(&R)";
-                _refreshWeChat.AccessibleName = "刷新微信登录二维码";
+                _refreshWeChat.Text = L.T("&Refresh WeChat QR code");
+                _refreshWeChat.AccessibleName = L.T("Refresh WeChat QR code");
                 _refreshWeChat.Enabled = true;
-                SetLoginStatus(_weChatStatus, "请使用手机微信扫一扫，并在微信中确认登录。");
+                SetLoginStatus(_weChatStatus, L.T("Scan the code with WeChat on your phone, then confirm sign-in."));
                 int failures = 0;
                 while (CanUpdateInteractive(token))
                 {
@@ -219,32 +219,32 @@ namespace YTPlayer.Forms
                     WeChatLoginPollResult poll;
                     try { poll = await _apiClient.PollWeChatLoginAsync(session, token); failures = 0; }
                     catch (HttpRequestException) when (++failures < 3)
-                    { if (CanUpdateInteractive(token)) SetLoginStatus(_weChatStatus, "网络暂时中断，正在重新检查微信扫码状态…"); continue; }
+                    { if (CanUpdateInteractive(token)) SetLoginStatus(_weChatStatus, L.T("Connection interrupted. Checking WeChat scan status again…")); continue; }
                     catch (OperationCanceledException) when (!token.IsCancellationRequested && ++failures < 3)
                     { continue; }
                     if (!CanUpdateInteractive(token)) return;
                     switch (poll.Status)
                     {
                         case WeChatLoginStatus.WaitingForScan:
-                            SetLoginStatus(_weChatStatus, "等待微信扫码。"); break;
+                            SetLoginStatus(_weChatStatus, L.T("Waiting for a WeChat scan…")); break;
                         case WeChatLoginStatus.AwaitingConfirmation:
-                            SetLoginStatus(_weChatStatus, "已扫码，请在微信中确认登录。"); break;
+                            SetLoginStatus(_weChatStatus, L.T("QR code scanned. Confirm in WeChat.")); break;
                         case WeChatLoginStatus.Authorized:
-                            if (poll.Login == null) throw new InvalidOperationException("微信登录凭据未通过验证。");
+                            if (poll.Login == null) throw new InvalidOperationException(L.T("WeChat sign-in credentials could not be verified."));
                             await FinishInteractiveLoginAsync(poll.Login); return;
                         case WeChatLoginStatus.Denied:
-                            SetLoginStatus(_weChatStatus, "已在微信中取消登录，请刷新二维码后重试。"); return;
+                            SetLoginStatus(_weChatStatus, L.T("Sign-in was canceled in WeChat. Refresh the QR code and try again.")); return;
                         case WeChatLoginStatus.Expired:
-                            SetLoginStatus(_weChatStatus, "微信二维码已过期，请刷新二维码。"); return;
+                            SetLoginStatus(_weChatStatus, L.T("WeChat QR code expired. Refresh to try again.")); return;
                         default:
-                            SetLoginStatus(_weChatStatus, "微信扫码服务暂不可用，请刷新重试（" + poll.Code + "）。"); return;
+                            SetLoginStatus(_weChatStatus, L.F($"WeChat scanning is unavailable. Refresh and try again ({poll.Code}).")); return;
                     }
                 }
             }
             catch (OperationCanceledException)
-            { if (CanUpdateInteractive(token)) SetLoginStatus(_weChatStatus, "微信请求超时，请刷新二维码。"); }
+            { if (CanUpdateInteractive(token)) SetLoginStatus(_weChatStatus, L.T("WeChat request timed out. Refresh the QR code.")); }
             catch (Exception ex)
-            { if (CanUpdateInteractive(token)) SetLoginStatus(_weChatStatus, "微信登录失败：" + ex.Message); }
+            { if (CanUpdateInteractive(token)) SetLoginStatus(_weChatStatus, L.F($"WeChat sign-in failed. {ex.Message}")); }
             finally
             {
                 if (CanUpdateInteractive(token)) { _weChatLoading = false; _refreshWeChat.Enabled = true; }
@@ -259,7 +259,7 @@ namespace YTPlayer.Forms
             await _apiClient.CompleteLoginAsync(result);
             if (IsDisposed || Disposing) return;
             await CompleteLoginAsync(new LoginSuccessEventArgs { Cookie = result.Cookie ?? "", UserId = result.UserId ?? "",
-                Nickname = result.Nickname ?? "网易云用户", AvatarUrl = result.AvatarUrl ?? "", VipType = result.VipType });
+                Nickname = result.Nickname ?? L.T("NetEase Cloud Music user"), AvatarUrl = result.AvatarUrl ?? "", VipType = result.VipType });
         }
 
         private void DisposeInteractiveLogin()

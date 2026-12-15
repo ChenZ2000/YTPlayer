@@ -34,21 +34,18 @@ public partial class MainForm
 		instance.TaskFailed += OnCloudUploadTaskFailed;
 	}
 
-	internal void OpenDownloadDirectory_Click(object? sender, EventArgs e)
+	internal void OpenDownloadDirectory_Click(object? sender, EventArgs e) => DownloadDirectory.Open(this);
+
+	private void OpenDownloadNameDialog(object? sender, EventArgs e)
 	{
 		try
 		{
-			ConfigModel configModel = _configManager.Load();
-			string fullDownloadPath = ConfigManager.GetFullDownloadPath(configModel.DownloadDirectory);
-			if (!Directory.Exists(fullDownloadPath))
-			{
-				Directory.CreateDirectory(fullDownloadPath);
-			}
-			Process.Start("explorer.exe", fullDownloadPath);
+			using var dialog = new DownloadNameDialog();
+			dialog.ShowDialog(this);
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("无法打开下载目录：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			MessageBox.Show(this, L.F($"Could not open download filename settings. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
 		}
 	}
 
@@ -59,19 +56,19 @@ public partial class MainForm
 			ConfigModel configModel = _configManager.Load();
 			string fullDownloadPath = ConfigManager.GetFullDownloadPath(configModel.DownloadDirectory);
 			using FolderBrowserDialog folderBrowserDialog = new FolderBrowserDialog();
-			folderBrowserDialog.Description = "选择下载目录";
+			folderBrowserDialog.Description = L.T("Select download folder");
 			folderBrowserDialog.SelectedPath = fullDownloadPath;
 			if (folderBrowserDialog.ShowDialog() == DialogResult.OK)
 			{
 				string text = (configModel.DownloadDirectory = folderBrowserDialog.SelectedPath);
 				string text2 = text;
 				_configManager.Save(configModel);
-				MessageBox.Show("下载目录已更改为：\n" + text2, "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				MessageBox.Show(L.F($"Download folder changed to\n{text2}"), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			}
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("更改下载目录失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			MessageBox.Show(L.F($"Could not change the download folder. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 		}
 	}
 
@@ -100,7 +97,7 @@ public partial class MainForm
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("无法打开下载管理器：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			MessageBox.Show(L.F($"Could not open the transfer manager. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 		}
 	}
 
@@ -129,26 +126,26 @@ public partial class MainForm
 		SongInfo song = GetSelectedSongFromContextMenu(sender);
 		if (song == null)
 		{
-			ShowContextSongMissingMessage("下载的歌曲");
+			ShowContextSongMissingMessage(L.T("to download"));
 			return;
 		}
 		try
 		{
 			QualityLevel quality = GetCurrentQuality();
 			string sourceList = GetCurrentViewName();
-			NotifyTransferTaskAdded("正在添加下载任务...");
+			NotifyTransferTaskAdded(L.T("Queuing download…"));
 			if (await _downloadManager.AddSongDownloadAsync(song, quality, sourceList) != null)
 			{
-				NotifyTransferTaskAdded("已添加下载任务：" + song.Name + " - " + song.Artist);
+				NotifyTransferTaskAdded(L.F($"Download queued: {song.Name} - {song.Artist}"));
 			}
 			else
 			{
-				MessageBox.Show("添加下载任务失败", "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				MessageBox.Show(L.T("Could not add download"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("下载失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			MessageBox.Show(L.F($"Download failed. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 		}
 	}
 
@@ -157,7 +154,7 @@ public partial class MainForm
 		SongInfo song = GetSelectedSongFromContextMenu(sender);
 		if (song == null || string.IsNullOrWhiteSpace(song.Id))
 		{
-			ShowContextSongMissingMessage("下载歌词的歌曲");
+			ShowContextSongMissingMessage(L.T("to download lyrics for"));
 			return;
 		}
 		try
@@ -165,24 +162,24 @@ public partial class MainForm
 			var lyricContext = await _apiClient.GetResolvedLyricsAsync(song.Id);
 			if (lyricContext == null || string.IsNullOrWhiteSpace(lyricContext.ExportLyricContent))
 			{
-				MessageBox.Show("该歌曲没有歌词", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				MessageBox.Show(L.T("No lyrics available for this song"), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 				return;
 			}
 			CacheLoadedLyricsContext(lyricContext);
 			string sourceList = GetCurrentViewName();
-			NotifyTransferTaskAdded("正在添加歌词下载任务...");
+			NotifyTransferTaskAdded(L.T("Queuing lyrics download…"));
 			if (await _downloadManager.AddLyricDownloadAsync(song, sourceList, lyricContext.ExportLyricContent) != null)
 			{
-				NotifyTransferTaskAdded("已添加歌词下载任务：" + song.Name + " - " + song.Artist);
+				NotifyTransferTaskAdded(L.F($"Lyrics download queued: {song.Name} - {song.Artist}"));
 			}
 			else
 			{
-				MessageBox.Show("歌词下载任务创建失败", "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				MessageBox.Show(L.T("Could not add lyrics download"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("下载歌词失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			MessageBox.Show(L.F($"Could not download lyrics. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 		}
 	}
 
@@ -190,7 +187,7 @@ public partial class MainForm
 	{
 		if (_currentSongs == null || _currentSongs.Count == 0)
 		{
-			MessageBox.Show("当前列表为空", "提示", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+			MessageBox.Show(L.T("This list is empty"), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 			return;
 		}
 		checked
@@ -202,11 +199,11 @@ public partial class MainForm
 				SongDialogLoadState state = new SongDialogLoadState(new List<SongInfo>(_currentSongs ?? new List<SongInfo>()));
 				if (state.Songs.Count == 0)
 				{
-					MessageBox.Show("当前列表中没有可下载的歌曲", "提示", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+					MessageBox.Show(L.T("No songs in this list are available for download"), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 					return;
 				}
 				List<string> displayNames = state.Songs.Select(BuildSongDownloadDisplayText).ToList();
-				BatchDownloadDialog dialog = new BatchDownloadDialog(displayNames, "批量下载 - " + viewName);
+				BatchDownloadDialog dialog = new BatchDownloadDialog(displayNames, L.F($"Batch download - {viewName}"));
 				using CancellationTokenSource syncCts = new CancellationTokenSource();
 				Task syncTask = SyncBatchDialogWithCurrentSongsAsync(dialog, state.Songs, viewSource, syncCts.Token);
 				DialogResult result = dialog.ShowDialog();
@@ -234,18 +231,18 @@ public partial class MainForm
 				var (selectedSongs, originalIndices, missingCount) = await ResolveSelectedSongsFromStateAsync(state, selectedIndices, viewSource, CancellationToken.None);
 				if (selectedSongs.Count == 0)
 				{
-					MessageBox.Show("选中的条目仍在加载中，请稍后重试。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+					MessageBox.Show(L.T("The selected items are still loading. Try again later."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 					return;
 				}
 				QualityLevel quality = GetCurrentQuality();
-				NotifyTransferTaskAdded("正在添加批量下载任务...");
+				NotifyTransferTaskAdded(L.T("Queuing batch downloads…"));
 				int addedCount = (await _downloadManager.AddBatchDownloadAsync(selectedSongs, quality, viewName, viewName, originalIndices)).Count;
-				string suffix = (missingCount > 0) ? $"（{missingCount} 项尚未加载，已跳过）" : string.Empty;
-				NotifyTransferTaskAdded($"已添加 {addedCount}/{selectedSongs.Count} 个下载任务{suffix}");
+				string suffix = (missingCount > 0) ? L.F($" (items skipped while loading: {missingCount})") : string.Empty;
+				NotifyTransferTaskAdded(L.F($"Downloads queued: {addedCount} of {selectedSongs.Count}{suffix}"));
 			}
 			catch (Exception ex)
 			{
-				MessageBox.Show("批量下载失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				MessageBox.Show(L.F($"Batch download failed. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
 		}
 	}
@@ -263,7 +260,7 @@ public partial class MainForm
 			{
 				if (string.IsNullOrWhiteSpace(playlist.Id))
 				{
-					MessageBox.Show("歌单 ID 无效，无法下载。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+					MessageBox.Show(L.T("Cannot download a playlist with an invalid ID."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 					return;
 				}
 				string viewSource = "playlist:" + playlist.Id;
@@ -300,7 +297,7 @@ public partial class MainForm
 				int totalCount = Math.Max(playlistSeed.TrackCount, knownSongs.Count);
 				if (totalCount <= 0)
 				{
-					MessageBox.Show("无法获取歌单歌曲列表或歌单为空", "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					MessageBox.Show(L.T("The playlist is empty or its tracks could not be retrieved."), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					return;
 				}
 				SongDialogLoadState state = new SongDialogLoadState(BuildPlaceholderSongBuffer(totalCount, viewSource));
@@ -308,9 +305,9 @@ public partial class MainForm
 				{
 					state.Songs[i] = MergeSongFields(state.Songs[i], knownSongs[i], viewSource);
 				}
-				string playlistName = string.IsNullOrWhiteSpace(playlistSeed.Name) ? (string.IsNullOrWhiteSpace(playlist.Name) ? $"歌单_{playlist.Id}" : playlist.Name) : playlistSeed.Name;
+				string playlistName = string.IsNullOrWhiteSpace(playlistSeed.Name) ? (string.IsNullOrWhiteSpace(playlist.Name) ? L.F($"Playlist_{playlist.Id}") : playlist.Name) : playlistSeed.Name;
 				List<string> displayNames = state.Songs.Select(BuildSongDownloadDisplayText).ToList();
-				BatchDownloadDialog dialog = new BatchDownloadDialog(displayNames, "下载歌单 - " + playlistName);
+				BatchDownloadDialog dialog = new BatchDownloadDialog(displayNames, L.F($"Download playlist - {playlistName}"));
 				using CancellationTokenSource enrichCts = new CancellationTokenSource();
 				Task enrichTask = EnrichSongDialogByOrderedIdsAsync(viewSource, state, dialog, (CancellationToken ct) => FetchPlaylistTrackIdsAsync(playlist.Id, ct), (List<string> ids, CancellationToken ct) => FetchPlaylistSongsByIdsBatchAsync(ids, ct), enrichCts.Token);
 				DialogResult result = dialog.ShowDialog();
@@ -338,18 +335,18 @@ public partial class MainForm
 				var (selectedSongs, originalIndices, missingCount) = await ResolveSelectedSongsFromStateAsync(state, selectedIndices, viewSource, CancellationToken.None);
 				if (selectedSongs.Count == 0)
 				{
-					MessageBox.Show("选中的条目仍在加载中，请稍后重试。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+					MessageBox.Show(L.T("The selected items are still loading. Try again later."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 					return;
 				}
 				QualityLevel quality = GetCurrentQuality();
-				NotifyTransferTaskAdded("正在添加歌单下载任务...");
+				NotifyTransferTaskAdded(L.T("Queuing playlist downloads…"));
 				int addedCount = (await _downloadManager.AddBatchDownloadAsync(selectedSongs, quality, playlistName, playlistName, originalIndices)).Count;
-				string suffix = (missingCount > 0) ? $"（{missingCount} 项尚未加载，已跳过）" : string.Empty;
-				NotifyTransferTaskAdded($"已添加 {addedCount}/{selectedSongs.Count} 个下载任务，歌单：{playlistName}{suffix}");
+				string suffix = (missingCount > 0) ? L.F($" (items skipped while loading: {missingCount})") : string.Empty;
+				NotifyTransferTaskAdded(L.F($"Downloads queued: {addedCount} of {selectedSongs.Count}. Playlist: {playlistName}{suffix}"));
 			}
 			catch (Exception ex)
 			{
-				MessageBox.Show("下载歌单失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				MessageBox.Show(L.F($"Playlist download failed. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
 		}
 	}
@@ -367,7 +364,7 @@ public partial class MainForm
 			{
 				if (string.IsNullOrWhiteSpace(album.Id))
 				{
-					MessageBox.Show("专辑 ID 无效，无法下载。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+					MessageBox.Show(L.T("Cannot download an album with an invalid ID."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 					return;
 				}
 				string albumId = album.Id;
@@ -409,7 +406,7 @@ public partial class MainForm
 				int totalCount = Math.Max(albumSeed.TrackCount, knownSongs.Count);
 				if (totalCount <= 0)
 				{
-					MessageBox.Show("无法获取专辑歌曲列表或专辑为空", "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					MessageBox.Show(L.T("The album is empty or its tracks could not be retrieved."), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					return;
 				}
 				SongDialogLoadState state = new SongDialogLoadState(BuildPlaceholderSongBuffer(totalCount, viewSource));
@@ -417,11 +414,11 @@ public partial class MainForm
 				{
 					state.Songs[i] = MergeSongFields(state.Songs[i], knownSongs[i], viewSource);
 				}
-				string albumName = string.IsNullOrWhiteSpace(albumSeed.Name) ? (string.IsNullOrWhiteSpace(album.Name) ? $"专辑_{albumId}" : album.Name) : albumSeed.Name;
+				string albumName = string.IsNullOrWhiteSpace(albumSeed.Name) ? (string.IsNullOrWhiteSpace(album.Name) ? L.F($"Album_{albumId}") : album.Name) : albumSeed.Name;
 				string albumArtist = string.IsNullOrWhiteSpace(albumSeed.Artist) ? album.Artist : albumSeed.Artist;
 				string albumFolderName = string.IsNullOrWhiteSpace(albumArtist) ? albumName : (albumName + " - " + albumArtist);
 				List<string> displayNames = state.Songs.Select(BuildSongDownloadDisplayText).ToList();
-				BatchDownloadDialog dialog = new BatchDownloadDialog(displayNames, "下载专辑 - " + albumName);
+				BatchDownloadDialog dialog = new BatchDownloadDialog(displayNames, L.F($"Download album - {albumName}"));
 				using CancellationTokenSource enrichCts = new CancellationTokenSource();
 				Task enrichTask = EnrichSongDialogByOrderedIdsAsync(viewSource, state, dialog, (CancellationToken ct) => _apiClient.GetAlbumSongIdsAsync(albumId, ct), (List<string> ids, CancellationToken ct) => _apiClient.GetSongsByIdsAsync(ids, ct), enrichCts.Token);
 				DialogResult result = dialog.ShowDialog();
@@ -449,18 +446,18 @@ public partial class MainForm
 				var (selectedSongs, originalIndices, missingCount) = await ResolveSelectedSongsFromStateAsync(state, selectedIndices, viewSource, CancellationToken.None);
 				if (selectedSongs.Count == 0)
 				{
-					MessageBox.Show("选中的条目仍在加载中，请稍后重试。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+					MessageBox.Show(L.T("The selected items are still loading. Try again later."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 					return;
 				}
 				QualityLevel quality = GetCurrentQuality();
-				NotifyTransferTaskAdded("正在添加专辑下载任务...");
+				NotifyTransferTaskAdded(L.T("Queuing album downloads…"));
 				List<DownloadTask> tasks = await _downloadManager.AddBatchDownloadAsync(selectedSongs, quality, albumFolderName, albumFolderName, originalIndices);
-				string suffix = (missingCount > 0) ? $"（{missingCount} 项尚未加载，已跳过）" : string.Empty;
-				NotifyTransferTaskAdded($"已添加 {tasks.Count}/{selectedSongs.Count} 个下载任务，专辑：{albumFolderName}{suffix}");
+				string suffix = (missingCount > 0) ? L.F($" (items skipped while loading: {missingCount})") : string.Empty;
+				NotifyTransferTaskAdded(L.F($"Downloads queued: {tasks.Count} of {selectedSongs.Count}. Album: {albumFolderName}{suffix}"));
 			}
 			catch (Exception ex)
 			{
-				MessageBox.Show("下载专辑失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				MessageBox.Show(L.F($"Album download failed. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
 		}
 	}
@@ -470,14 +467,14 @@ public partial class MainForm
 		PodcastRadioInfo podcast = GetSelectedPodcastFromContextMenu(sender);
 		if (podcast == null || podcast.Id <= 0)
 		{
-			MessageBox.Show("请选择要下载的播客。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Select a podcast to download."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
 		checked
 		{
 			try
 			{
-				string safeName = (string.IsNullOrWhiteSpace(podcast.Name) ? $"播客_{podcast.Id}" : podcast.Name);
+				string safeName = (string.IsNullOrWhiteSpace(podcast.Name) ? L.F($"Podcast_{podcast.Id}") : podcast.Name);
 				string viewSource = "podcast:" + podcast.Id.ToString(CultureInfo.InvariantCulture);
 				int initialTotal = Math.Max(0, podcast.ProgramCount);
 				List<SongInfo> seedSongs = BuildPlaceholderSongBuffer(initialTotal, viewSource);
@@ -485,7 +482,7 @@ public partial class MainForm
 				EnsureTitleBufferSize(seedTitles, initialTotal);
 				PodcastDialogLoadState state = new PodcastDialogLoadState(seedSongs, seedTitles, initialTotal);
 				List<string> displayNames = new List<string>(state.Titles);
-				BatchDownloadDialog dialog = new BatchDownloadDialog(displayNames, "下载播客 - " + safeName);
+				BatchDownloadDialog dialog = new BatchDownloadDialog(displayNames, L.F($"Download podcast - {safeName}"));
 				using CancellationTokenSource enrichCts = new CancellationTokenSource();
 				Task enrichTask = EnrichPodcastDialogAsync(podcast.Id, viewSource, state, dialog, enrichCts.Token);
 				DialogResult result = dialog.ShowDialog();
@@ -528,18 +525,18 @@ public partial class MainForm
 				}
 				if (selectedSongs.Count == 0)
 				{
-					MessageBox.Show("选中的节目仍在加载中或缺少可下载音频信息，请稍后重试。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+					MessageBox.Show(L.T("Selected episodes are still loading or missing audio details. Try again later."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 					return;
 				}
 				QualityLevel quality = GetCurrentQuality();
-				NotifyTransferTaskAdded("正在添加播客下载任务...");
-				int addedCount = (await _downloadManager.AddBatchDownloadAsync(selectedSongs, quality, "播客 - " + safeName, safeName, originalIndices)).Count;
-				string suffix = (missingCount > 0) ? $"（{missingCount} 项尚未加载，已跳过）" : string.Empty;
-				NotifyTransferTaskAdded($"已添加 {addedCount}/{selectedSongs.Count} 个下载任务，播客：{safeName}{suffix}");
+				NotifyTransferTaskAdded(L.T("Queuing podcast downloads…"));
+				int addedCount = (await _downloadManager.AddBatchDownloadAsync(selectedSongs, quality, L.F($"Podcast - {safeName}"), safeName, originalIndices)).Count;
+				string suffix = (missingCount > 0) ? L.F($" (items skipped while loading: {missingCount})") : string.Empty;
+				NotifyTransferTaskAdded(L.F($"Downloads queued: {addedCount} of {selectedSongs.Count}. Podcast: {safeName}{suffix}"));
 			}
 			catch (Exception ex)
 			{
-				MessageBox.Show("下载播客失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				MessageBox.Show(L.F($"Podcast download failed. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
 		}
 	}
@@ -557,7 +554,7 @@ public partial class MainForm
 		{
 			return resultListView.AccessibleName.Trim();
 		}
-		return "下载";
+		return L.T("Download");
 	}
 
 	private sealed class SongDialogLoadState
@@ -594,10 +591,10 @@ public partial class MainForm
 	{
 		if (song == null || IsPlaceholderSong(song))
 		{
-			return "正在加载 ...";
+			return L.T("Loading…", "list placeholder");
 		}
 
-		string name = string.IsNullOrWhiteSpace(song.Name) ? "未知歌曲" : song.Name.Trim();
+		string name = string.IsNullOrWhiteSpace(song.Name) ? L.T("Unknown song") : song.Name.Trim();
 		string artist = string.IsNullOrWhiteSpace(song.Artist) ? string.Empty : song.Artist.Trim();
 		return string.IsNullOrWhiteSpace(artist) ? name : (name + " - " + artist);
 	}
@@ -606,7 +603,7 @@ public partial class MainForm
 	{
 		if (episode == null)
 		{
-			return "正在加载 ...";
+			return L.T("Loading…", "list placeholder");
 		}
 
 		string meta = string.Empty;
@@ -632,7 +629,7 @@ public partial class MainForm
 			hostLabel = string.IsNullOrWhiteSpace(hostLabel) ? episode.DjName : (hostLabel + " / " + episode.DjName);
 		}
 
-		string line = string.IsNullOrWhiteSpace(episode.Name) ? "未命名节目" : episode.Name;
+		string line = string.IsNullOrWhiteSpace(episode.Name) ? L.T("Untitled episode") : episode.Name;
 		if (!string.IsNullOrWhiteSpace(meta))
 		{
 			line = line + " (" + meta + ")";
@@ -692,7 +689,7 @@ public partial class MainForm
 
 		for (int i = titles.Count; i < target; i++)
 		{
-			titles.Add("正在加载 ...");
+			titles.Add(L.T("Loading…", "list placeholder"));
 		}
 	}
 
@@ -1236,7 +1233,7 @@ public partial class MainForm
 			{
 				string categoryId = listItem.CategoryId;
 				string categoryName = listItem.CategoryName ?? listItem.CategoryId;
-				NotifyTransferTaskAdded("正在添加分类下载任务...");
+				NotifyTransferTaskAdded(L.T("Queuing category downloads…"));
 				QualityLevel quality = GetCurrentQuality();
 				int totalTasks;
 				switch (categoryId)
@@ -1247,12 +1244,12 @@ public partial class MainForm
 						UserAccountInfo userInfo = await _apiClient.GetUserAccountAsync();
 						if (userInfo == null || userInfo.UserId <= 0)
 						{
-							throw new Exception("获取用户信息失败");
+							throw new Exception(L.T("Could not get account information"));
 						}
 						List<string> likedIds = await _apiClient.GetUserLikedSongsAsync(userInfo.UserId);
 						if (likedIds == null || likedIds.Count == 0)
 						{
-							throw new Exception("您还没有喜欢的歌曲");
+							throw new Exception(L.T("You have no liked songs yet"));
 						}
 						List<SongInfo> allSongs = new List<SongInfo>();
 						for (int i = 0; i < likedIds.Count; i = checked(i + 100))
@@ -1273,7 +1270,7 @@ public partial class MainForm
 						List<SongInfo> songs = await _apiClient.GetDailyRecommendSongsAsync();
 						if (songs == null || songs.Count == 0)
 						{
-							throw new Exception("获取每日推荐歌曲失败");
+							throw new Exception(L.T("Could not get daily song recommendations"));
 						}
 						return songs;
 					}, quality);
@@ -1284,7 +1281,7 @@ public partial class MainForm
 						List<SongInfo> songs = await _apiClient.GetPersonalizedNewSongsAsync(20);
 						if (songs == null || songs.Count == 0)
 						{
-							throw new Exception("获取推荐新歌失败");
+							throw new Exception(L.T("Could not get recommended new songs"));
 						}
 						return songs;
 					}, quality);
@@ -1294,7 +1291,7 @@ public partial class MainForm
 					{
 						if (string.IsNullOrEmpty(_accountState?.UserId))
 						{
-							throw new Exception("请先登录");
+							throw new Exception(L.T("Sign in first"));
 						}
 						long userId = long.Parse(_accountState.UserId);
 						const int pageSize = 1000;
@@ -1319,7 +1316,7 @@ public partial class MainForm
 						}
 						if (playlists == null || playlists.Count == 0)
 						{
-							throw new Exception("您还没有歌单");
+							throw new Exception(L.T("You have no playlists yet"));
 						}
 						return playlists;
 					}, quality);
@@ -1330,7 +1327,7 @@ public partial class MainForm
 						List<PlaylistInfo> toplists = await _apiClient.GetToplistAsync();
 						if (toplists == null || toplists.Count == 0)
 						{
-							throw new Exception("获取排行榜失败");
+							throw new Exception(L.T("Could not retrieve charts"));
 						}
 						return toplists;
 					}, quality);
@@ -1341,7 +1338,7 @@ public partial class MainForm
 						List<PlaylistInfo> playlists = await _apiClient.GetDailyRecommendPlaylistsAsync();
 						if (playlists == null || playlists.Count == 0)
 						{
-							throw new Exception("获取每日推荐歌单失败");
+							throw new Exception(L.T("Could not get daily playlist recommendations"));
 						}
 						return playlists;
 					}, quality);
@@ -1352,7 +1349,7 @@ public partial class MainForm
 						List<PlaylistInfo> playlists = await _apiClient.GetPersonalizedPlaylistsAsync();
 						if (playlists == null || playlists.Count == 0)
 						{
-							throw new Exception("获取推荐歌单失败");
+							throw new Exception(L.T("Could not get recommended playlists"));
 						}
 						return playlists;
 					}, quality);
@@ -1383,7 +1380,7 @@ public partial class MainForm
 						}
 						if (albums == null || albums.Count == 0)
 						{
-							throw new Exception("您还没有收藏专辑");
+							throw new Exception(L.T("You have no saved albums yet"));
 						}
 						return albums;
 					}, quality);
@@ -1395,15 +1392,15 @@ public partial class MainForm
 						{
 							Type = ListItemType.Category,
 							CategoryId = "daily_recommend_songs",
-							CategoryName = "每日推荐歌曲",
-							CategoryDescription = "根据您的听歌习惯推荐的歌曲"
+							CategoryName = L.T("Daily song recommendations"),
+							CategoryDescription = L.T("Songs based on your listening history")
 						},
 						new ListItemInfo
 						{
 							Type = ListItemType.Category,
 							CategoryId = "daily_recommend_playlists",
-							CategoryName = "每日推荐歌单",
-							CategoryDescription = "根据您的听歌习惯推荐的歌单"
+							CategoryName = L.T("Daily playlist recommendations"),
+							CategoryDescription = L.T("Playlists based on your listening history")
 						}
 					}, quality);
 					return;
@@ -1414,15 +1411,15 @@ public partial class MainForm
 						{
 							Type = ListItemType.Category,
 							CategoryId = "personalized_playlists",
-							CategoryName = "推荐歌单",
-							CategoryDescription = "根据您的听歌习惯推荐的歌单"
+							CategoryName = L.T("Recommended playlists"),
+							CategoryDescription = L.T("Playlists based on your listening history")
 						},
 						new ListItemInfo
 						{
 							Type = ListItemType.Category,
 							CategoryId = "personalized_newsongs",
-							CategoryName = "推荐新歌",
-							CategoryDescription = "最新发行的歌曲推荐"
+							CategoryName = L.T("Recommended new songs"),
+							CategoryDescription = L.T("Recommended new releases")
 						}
 					}, quality);
 					return;
@@ -1433,15 +1430,15 @@ public partial class MainForm
 						{
 							Type = ListItemType.Category,
 							CategoryId = "user_play_record_week",
-							CategoryName = "周榜单",
-							CategoryDescription = "最近一周的听歌排行"
+							CategoryName = L.T("Weekly chart"),
+							CategoryDescription = L.T("Your most-played songs this week")
 						},
 						new ListItemInfo
 						{
 							Type = ListItemType.Category,
 							CategoryId = "user_play_record_all",
-							CategoryName = "全部时间",
-							CategoryDescription = "所有时间的听歌排行"
+							CategoryName = L.T("All time"),
+							CategoryDescription = L.T("Your most-played songs of all time")
 						}
 					}, quality);
 					return;
@@ -1451,12 +1448,12 @@ public partial class MainForm
 						UserAccountInfo userInfo = await _apiClient.GetUserAccountAsync();
 						if (userInfo == null || userInfo.UserId <= 0)
 						{
-							throw new Exception("获取用户信息失败");
+							throw new Exception(L.T("Could not get account information"));
 						}
 						List<(SongInfo song, int playCount)> playRecords = await _apiClient.GetUserPlayRecordAsync(userInfo.UserId, 1);
 						if (playRecords == null || playRecords.Count == 0)
 						{
-							throw new Exception("暂无周榜单听歌记录");
+							throw new Exception(L.T("No weekly listening history"));
 						}
 						return playRecords.Select(((SongInfo song, int playCount) r) => r.song).ToList();
 					}, quality);
@@ -1467,12 +1464,12 @@ public partial class MainForm
 						UserAccountInfo userInfo = await _apiClient.GetUserAccountAsync();
 						if (userInfo == null || userInfo.UserId <= 0)
 						{
-							throw new Exception("获取用户信息失败");
+							throw new Exception(L.T("Could not get account information"));
 						}
 						List<(SongInfo song, int playCount)> playRecords = await _apiClient.GetUserPlayRecordAsync(userInfo.UserId);
 						if (playRecords == null || playRecords.Count == 0)
 						{
-							throw new Exception("暂无全部时间听歌记录");
+							throw new Exception(L.T("No all-time listening history"));
 						}
 						return playRecords.Select(((SongInfo song, int playCount) r) => r.song).ToList();
 					}, quality);
@@ -1483,7 +1480,7 @@ public partial class MainForm
 						List<PlaylistInfo> playlists = await FetchHighQualityPlaylistsForDownloadAsync();
 						if (playlists == null || playlists.Count == 0)
 						{
-							throw new Exception("\u83B7\u53D6\u7CBE\u54C1\u6B4C\u5355\u5931\u8D25");
+							throw new Exception(L.T("Could not get featured playlists"));
 						}
 						return playlists;
 					}, quality);
@@ -1495,36 +1492,36 @@ public partial class MainForm
 						{
 							Type = ListItemType.Category,
 							CategoryId = "new_songs_all",
-							CategoryName = "全部",
-							CategoryDescription = "全部地区新歌"
+							CategoryName = L.T("All"),
+							CategoryDescription = L.T("New songs from all regions")
 						},
 						new ListItemInfo
 						{
 							Type = ListItemType.Category,
 							CategoryId = "new_songs_chinese",
-							CategoryName = "华语",
-							CategoryDescription = "华语新歌"
+							CategoryName = L.T("Chinese", "music category"),
+							CategoryDescription = L.T("New Chinese songs")
 						},
 						new ListItemInfo
 						{
 							Type = ListItemType.Category,
 							CategoryId = "new_songs_western",
-							CategoryName = "欧美",
-							CategoryDescription = "欧美新歌"
+							CategoryName = L.T("Western"),
+							CategoryDescription = L.T("New Western songs")
 						},
 						new ListItemInfo
 						{
 							Type = ListItemType.Category,
 							CategoryId = "new_songs_japan",
-							CategoryName = "日本",
-							CategoryDescription = "日本新歌"
+							CategoryName = L.T("Japanese", "music category"),
+							CategoryDescription = L.T("New Japanese songs")
 						},
 						new ListItemInfo
 						{
 							Type = ListItemType.Category,
 							CategoryId = "new_songs_korea",
-							CategoryName = "韩国",
-							CategoryDescription = "韩国新歌"
+							CategoryName = L.T("Korean", "music category"),
+							CategoryDescription = L.T("New Korean songs")
 						}
 					}, quality);
 					return;
@@ -1534,7 +1531,7 @@ public partial class MainForm
 						List<SongInfo> songs = await _apiClient.GetNewSongsAsync();
 						if (songs == null || songs.Count == 0)
 						{
-							throw new Exception("获取全部新歌失败");
+							throw new Exception(L.T("Could not get new songs from all regions"));
 						}
 						return songs;
 					}, quality);
@@ -1545,7 +1542,7 @@ public partial class MainForm
 						List<SongInfo> songs = await _apiClient.GetNewSongsAsync(7);
 						if (songs == null || songs.Count == 0)
 						{
-							throw new Exception("获取华语新歌失败");
+							throw new Exception(L.T("Could not get new Chinese songs"));
 						}
 						return songs;
 					}, quality);
@@ -1556,7 +1553,7 @@ public partial class MainForm
 						List<SongInfo> songs = await _apiClient.GetNewSongsAsync(96);
 						if (songs == null || songs.Count == 0)
 						{
-							throw new Exception("获取欧美新歌失败");
+							throw new Exception(L.T("Could not get new Western songs"));
 						}
 						return songs;
 					}, quality);
@@ -1567,7 +1564,7 @@ public partial class MainForm
 						List<SongInfo> songs = await _apiClient.GetNewSongsAsync(8);
 						if (songs == null || songs.Count == 0)
 						{
-							throw new Exception("获取日本新歌失败");
+							throw new Exception(L.T("Could not get new Japanese songs"));
 						}
 						return songs;
 					}, quality);
@@ -1578,7 +1575,7 @@ public partial class MainForm
 						List<SongInfo> songs = await _apiClient.GetNewSongsAsync(16);
 						if (songs == null || songs.Count == 0)
 						{
-							throw new Exception("获取韩国新歌失败");
+							throw new Exception(L.T("Could not get new Korean songs"));
 						}
 						return songs;
 					}, quality);
@@ -1589,7 +1586,7 @@ public partial class MainForm
 						List<PlaylistInfo> playlists = await _apiClient.GetRecentPlaylistsAsync();
 						if (playlists == null || playlists.Count == 0)
 						{
-							throw new Exception("暂无最近播放的歌单");
+							throw new Exception(L.T("No recently played playlists"));
 						}
 						return playlists;
 					}, quality);
@@ -1600,7 +1597,7 @@ public partial class MainForm
 						List<AlbumInfo> albums = await _apiClient.GetRecentAlbumsAsync();
 						if (albums == null || albums.Count == 0)
 						{
-							throw new Exception("暂无最近播放的专辑");
+							throw new Exception(L.T("No recently played albums"));
 						}
 						return albums;
 					}, quality);
@@ -1612,7 +1609,7 @@ public partial class MainForm
 					await DownloadMixedCategory(categoryName, delegate
 					{
 						List<ListItemInfo> list = new List<ListItemInfo>();
-						string[] array = new string[10] { "华语", "流行", "摇滚", "民谣", "电子", "轻音乐", "影视原声", "ACG", "怀旧", "治愈" };
+						string[] array = new string[10] { L.T("Chinese", "music category"), L.T("Pop"), L.T("Rock"), L.T("Folk"), L.T("Electronic"), L.T("Easy listening"), L.T("Soundtracks"), "ACG", L.T("Nostalgia"), L.T("Relaxation") };
 						string[] array2 = array;
 						string[] array3 = array2;
 						foreach (string text in array3)
@@ -1622,7 +1619,7 @@ public partial class MainForm
 								Type = ListItemType.Category,
 								CategoryId = "playlist_cat_" + text,
 								CategoryName = text,
-								CategoryDescription = text + "歌单"
+								CategoryDescription = L.F($"{text} playlists")
 							});
 						}
 						return list;
@@ -1634,7 +1631,7 @@ public partial class MainForm
 						List<AlbumInfo> albums = await _apiClient.GetNewAlbumsAsync();
 						if (albums == null || albums.Count == 0)
 						{
-							throw new Exception("暂无新碟上架");
+							throw new Exception(L.T("No new albums"));
 						}
 						return albums;
 					}, quality);
@@ -1645,7 +1642,7 @@ public partial class MainForm
 						List<SongInfo> songs = await _apiClient.GetRecentPlayedSongsAsync();
 						if (songs == null || songs.Count == 0)
 						{
-							throw new Exception("暂无最近播放记录");
+							throw new Exception(L.T("No recently played items"));
 						}
 						return songs;
 					}, quality);
@@ -1659,18 +1656,18 @@ public partial class MainForm
 							var (playlists, _, _) = await _apiClient.GetPlaylistsByCategoryAsync(catName);
 							if (playlists == null || playlists.Count == 0)
 							{
-								throw new Exception("获取" + catName + "歌单失败");
+								throw new Exception(L.F($"Could not retrieve {catName} playlists"));
 							}
 							return playlists;
 						}, quality);
 						break;
 					}
-					MessageBox.Show("暂不支持下载该分类: " + categoryName, "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+					MessageBox.Show(L.F($"Downloads are not available for this category: {categoryName}"), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					return;
 				}
 				if (totalTasks > 0)
 				{
-					NotifyTransferTaskAdded($"已添加 {totalTasks} 个下载任务，分类：{categoryName}");
+					NotifyTransferTaskAdded(L.F($"Downloads queued: {totalTasks}. Category: {categoryName}"));
 				}
 			}
 			finally
@@ -1680,7 +1677,7 @@ public partial class MainForm
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("下载分类失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			MessageBox.Show(L.F($"Category download failed. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 		}
 	}
 
@@ -1745,7 +1742,7 @@ public partial class MainForm
 					SongInfo song = songs[i];
 					displayNames.Add($"{song.Name} - {song.Artist}");
 				}
-				BatchDownloadDialog dialog = new BatchDownloadDialog(displayNames, "下载分类 - " + categoryName);
+				BatchDownloadDialog dialog = new BatchDownloadDialog(displayNames, L.F($"Download category - {categoryName}"));
 				if (dialog.ShowDialog() != DialogResult.OK || dialog.SelectedIndices.Count == 0)
 				{
 					return 0;
@@ -1771,7 +1768,7 @@ public partial class MainForm
 		if (showDialog)
 		{
 			List<string> displayNames = playlists.Select((PlaylistInfo p) => p.Name).ToList();
-			BatchDownloadDialog dialog = new BatchDownloadDialog(displayNames, "下载分类 - " + categoryName);
+			BatchDownloadDialog dialog = new BatchDownloadDialog(displayNames, L.F($"Download category - {categoryName}"));
 			if (dialog.ShowDialog() != DialogResult.OK || dialog.SelectedIndices.Count == 0)
 			{
 				return 0;
@@ -1806,7 +1803,7 @@ public partial class MainForm
 		if (showDialog)
 		{
 			List<string> displayNames = albums.Select((AlbumInfo a) => a.Name + " - " + a.Artist).ToList();
-			BatchDownloadDialog dialog = new BatchDownloadDialog(displayNames, "下载分类 - " + categoryName);
+			BatchDownloadDialog dialog = new BatchDownloadDialog(displayNames, L.F($"Download category - {categoryName}"));
 			if (dialog.ShowDialog() != DialogResult.OK || dialog.SelectedIndices.Count == 0)
 			{
 				return 0;
@@ -1840,11 +1837,11 @@ public partial class MainForm
 		List<ListItemInfo> subCategories = getSubCategoriesFunc();
 		if (subCategories == null || subCategories.Count == 0)
 		{
-			MessageBox.Show("该分类下没有可用的子分类", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("No subcategories available"), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return;
 		}
-		List<string> displayNames = subCategories.Select((ListItemInfo item) => item.CategoryName ?? item.CategoryId ?? "未命名分类").ToList();
-		BatchDownloadDialog dialog = new BatchDownloadDialog(displayNames, "下载分类 - " + categoryName);
+		List<string> displayNames = subCategories.Select((ListItemInfo item) => item.CategoryName ?? item.CategoryId ?? L.T("Untitled category")).ToList();
+		BatchDownloadDialog dialog = new BatchDownloadDialog(displayNames, L.F($"Download category - {categoryName}"));
 		if (dialog.ShowDialog() != DialogResult.OK || dialog.SelectedIndices.Count == 0)
 		{
 			return;
@@ -1870,7 +1867,7 @@ public partial class MainForm
 							List<SongInfo> songs = await _apiClient.GetDailyRecommendSongsAsync();
 							if (songs == null || songs.Count == 0)
 							{
-								throw new Exception("获取每日推荐歌曲失败");
+								throw new Exception(L.T("Could not get daily song recommendations"));
 							}
 							return songs;
 						}, quality, categoryName, showDialog: false);
@@ -1881,7 +1878,7 @@ public partial class MainForm
 							List<SongInfo> songs = await _apiClient.GetPersonalizedNewSongsAsync(20);
 							if (songs == null || songs.Count == 0)
 							{
-								throw new Exception("获取推荐新歌失败");
+								throw new Exception(L.T("Could not get recommended new songs"));
 							}
 							return songs;
 						}, quality, categoryName, showDialog: false);
@@ -1892,7 +1889,7 @@ public partial class MainForm
 							List<PlaylistInfo> playlists = await _apiClient.GetDailyRecommendPlaylistsAsync();
 							if (playlists == null || playlists.Count == 0)
 							{
-								throw new Exception("获取每日推荐歌单失败");
+								throw new Exception(L.T("Could not get daily playlist recommendations"));
 							}
 							return playlists;
 						}, quality, categoryName, showDialog: false);
@@ -1903,7 +1900,7 @@ public partial class MainForm
 							List<PlaylistInfo> playlists = await _apiClient.GetPersonalizedPlaylistsAsync();
 							if (playlists == null || playlists.Count == 0)
 							{
-								throw new Exception("获取推荐歌单失败");
+								throw new Exception(L.T("Could not get recommended playlists"));
 							}
 							return playlists;
 						}, quality, categoryName, showDialog: false);
@@ -1914,12 +1911,12 @@ public partial class MainForm
 							UserAccountInfo userInfo = await _apiClient.GetUserAccountAsync();
 							if (userInfo == null || userInfo.UserId <= 0)
 							{
-								throw new Exception("获取用户信息失败");
+								throw new Exception(L.T("Could not get account information"));
 							}
 							List<(SongInfo song, int playCount)> playRecords = await _apiClient.GetUserPlayRecordAsync(userInfo.UserId, 1);
 							if (playRecords == null || playRecords.Count == 0)
 							{
-								throw new Exception("暂无周榜单听歌记录");
+								throw new Exception(L.T("No weekly listening history"));
 							}
 							return playRecords.Select(((SongInfo song, int playCount) r) => r.song).ToList();
 						}, quality, categoryName, showDialog: false);
@@ -1930,12 +1927,12 @@ public partial class MainForm
 							UserAccountInfo userInfo = await _apiClient.GetUserAccountAsync();
 							if (userInfo == null || userInfo.UserId <= 0)
 							{
-								throw new Exception("获取用户信息失败");
+								throw new Exception(L.T("Could not get account information"));
 							}
 							List<(SongInfo song, int playCount)> playRecords = await _apiClient.GetUserPlayRecordAsync(userInfo.UserId);
 							if (playRecords == null || playRecords.Count == 0)
 							{
-								throw new Exception("暂无全部时间听歌记录");
+								throw new Exception(L.T("No all-time listening history"));
 							}
 							return playRecords.Select(((SongInfo song, int playCount) r) => r.song).ToList();
 						}, quality, categoryName, showDialog: false);
@@ -1946,7 +1943,7 @@ public partial class MainForm
 							List<SongInfo> songs = await _apiClient.GetNewSongsAsync();
 							if (songs == null || songs.Count == 0)
 							{
-								throw new Exception("获取全部新歌失败");
+								throw new Exception(L.T("Could not get new songs from all regions"));
 							}
 							return songs;
 						}, quality, categoryName, showDialog: false);
@@ -1957,7 +1954,7 @@ public partial class MainForm
 							List<SongInfo> songs = await _apiClient.GetNewSongsAsync(7);
 							if (songs == null || songs.Count == 0)
 							{
-								throw new Exception("获取华语新歌失败");
+								throw new Exception(L.T("Could not get new Chinese songs"));
 							}
 							return songs;
 						}, quality, categoryName, showDialog: false);
@@ -1968,7 +1965,7 @@ public partial class MainForm
 							List<SongInfo> songs = await _apiClient.GetNewSongsAsync(96);
 							if (songs == null || songs.Count == 0)
 							{
-								throw new Exception("获取欧美新歌失败");
+								throw new Exception(L.T("Could not get new Western songs"));
 							}
 							return songs;
 						}, quality, categoryName, showDialog: false);
@@ -1979,7 +1976,7 @@ public partial class MainForm
 							List<SongInfo> songs = await _apiClient.GetNewSongsAsync(8);
 							if (songs == null || songs.Count == 0)
 							{
-								throw new Exception("获取日本新歌失败");
+								throw new Exception(L.T("Could not get new Japanese songs"));
 							}
 							return songs;
 						}, quality, categoryName, showDialog: false);
@@ -1990,7 +1987,7 @@ public partial class MainForm
 							List<SongInfo> songs = await _apiClient.GetNewSongsAsync(16);
 							if (songs == null || songs.Count == 0)
 							{
-								throw new Exception("获取韩国新歌失败");
+								throw new Exception(L.T("Could not get new Korean songs"));
 							}
 							return songs;
 						}, quality, categoryName, showDialog: false);
@@ -2004,13 +2001,13 @@ public partial class MainForm
 								var (playlists, _, _) = await _apiClient.GetPlaylistsByCategoryAsync(catName);
 								if (playlists == null || playlists.Count == 0)
 								{
-									throw new Exception("获取" + catName + "歌单失败");
+									throw new Exception(L.F($"Could not retrieve {catName} playlists"));
 								}
 								return playlists;
 							}, quality, categoryName, showDialog: false);
 							break;
 						}
-						MessageBox.Show("暂不支持下载该子分类: " + subCategoryName, "提示", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+						MessageBox.Show(L.F($"Downloads are not available for this subcategory: {subCategoryName}"), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 						goto end_IL_0237;
 					}
 					totalTasks = checked(totalTasks + taskCount);
@@ -2018,12 +2015,12 @@ public partial class MainForm
 				}
 				catch (Exception ex)
 				{
-					MessageBox.Show("下载子分类 '" + subCategoryName + "' 失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					MessageBox.Show(L.F($"Could not download the subcategory “{subCategoryName}”. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				}
 			}
 			if (totalTasks > 0)
 			{
-				NotifyTransferTaskAdded($"已添加 {totalTasks} 个下载任务，分类：{categoryName}");
+				NotifyTransferTaskAdded(L.F($"Downloads queued: {totalTasks}. Category: {categoryName}"));
 			}
 		}
 		finally
@@ -2040,14 +2037,14 @@ public partial class MainForm
 			{
 				if (resultListView.Items.Count == 0)
 				{
-					MessageBox.Show("当前列表为空", "提示", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+					MessageBox.Show(L.T("This list is empty"), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 					return;
 				}
 				bool isPlaylistView = resultListView.Items.Count > 0 && resultListView.Items[0].Tag is PlaylistInfo;
 				bool isAlbumView = resultListView.Items.Count > 0 && resultListView.Items[0].Tag is AlbumInfo;
 				if (!isPlaylistView && !isAlbumView)
 				{
-					MessageBox.Show("当前视图不是歌单或专辑列表", "提示", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+					MessageBox.Show(L.T("Open a list of playlists or albums first."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 					return;
 				}
 				List<string> displayNames = new List<string>();
@@ -2070,11 +2067,11 @@ public partial class MainForm
 				}
 				if (items.Count == 0)
 				{
-					MessageBox.Show("当前列表中没有可下载的歌单或专辑", "提示", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+					MessageBox.Show(L.T("There are no downloadable playlists or albums in this list."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 					return;
 				}
 				string viewName = GetCurrentViewName();
-				BatchDownloadDialog dialog = new BatchDownloadDialog(displayNames, "批量下载 - " + viewName);
+				BatchDownloadDialog dialog = new BatchDownloadDialog(displayNames, L.F($"Batch download - {viewName}"));
 				if (dialog.ShowDialog() != DialogResult.OK)
 				{
 					return;
@@ -2089,7 +2086,7 @@ public partial class MainForm
 				try
 				{
 					QualityLevel quality = GetCurrentQuality();
-					NotifyTransferTaskAdded("正在添加批量下载任务...");
+					NotifyTransferTaskAdded(L.T("Queuing batch downloads…"));
 					int totalTasks = 0;
 					foreach (int index in selectedIndices)
 					{
@@ -2118,7 +2115,7 @@ public partial class MainForm
 					}
 					if (totalTasks > 0)
 					{
-						NotifyTransferTaskAdded($"已添加 {totalTasks} 个下载任务");
+						NotifyTransferTaskAdded(L.F($"Downloads queued: {totalTasks}"));
 					}
 				}
 				finally
@@ -2130,7 +2127,7 @@ public partial class MainForm
 			{
 				Exception ex2 = ex;
 				Exception ex3 = ex2;
-				MessageBox.Show("批量下载失败：" + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				MessageBox.Show(L.F($"Batch download failed. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
 		}
 	}
@@ -2181,7 +2178,7 @@ public partial class MainForm
 		{
 			if (!IsUserLoggedIn())
 			{
-				MessageBox.Show("请先登录后再访问云盘", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				MessageBox.Show(L.T("Sign in to access your cloud drive."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			}
 			else
 			{
@@ -2214,7 +2211,7 @@ public partial class MainForm
 						CacheCurrentCloudSelection();
 					}
 					_isHomePage = false;
-					ViewLoadRequest request = new ViewLoadRequest("user_cloud", "云盘歌曲", "正在加载云盘歌曲...", cancelActiveNavigation: true, pendingIndex);
+					ViewLoadRequest request = new ViewLoadRequest("user_cloud", L.T("Cloud songs"), L.T("Loading cloud songs…"), cancelActiveNavigation: true, pendingIndex);
 					ViewLoadResult<CloudPageViewData?> loadResult = await RunViewLoadAsync(request, async delegate(CancellationToken token)
 					{
 						const int offset = 0;
@@ -2222,15 +2219,15 @@ public partial class MainForm
 						{
 							SafeInvoke(delegate
 							{
-								UpdateStatusBar($"加载云盘失败，正在重试（第 {attempt} 次）...");
+								UpdateStatusBar(L.F($"Could not load the cloud drive. Retrying (attempt {attempt})…"));
 							});
 						}).ConfigureAwait(continueOnCapturedContext: true);
 						return (pageResult == null) ? new CloudPageViewData(new List<SongInfo>(), hasMore: false, 0, 0L, 0L, offset) : new CloudPageViewData(pageResult.Songs ?? new List<SongInfo>(), pageResult.HasMore, pageResult.TotalCount, pageResult.UsedSize, pageResult.MaxSize, offset);
-					}, "加载云盘已取消");
+					}, L.T("Canceled loading your cloud drive"));
 					if (!loadResult.IsCanceled)
 					{
 						CloudPageViewData data = loadResult.Value ?? new CloudPageViewData(new List<SongInfo>(), hasMore: false, 0, 0L, 0L, Math.Max(0, (_cloudPage - 1) * 50));
-						if (TryHandlePaginationEmptyResult(paginationKey, data.Offset, CloudPageSize, data.TotalCount, data.Songs?.Count ?? 0, data.HasMore, "user_cloud", "云盘歌曲"))
+						if (TryHandlePaginationEmptyResult(paginationKey, data.Offset, CloudPageSize, data.TotalCount, data.Songs?.Count ?? 0, data.HasMore, "user_cloud", L.T("Cloud songs")))
 						{
 							return;
 						}
@@ -2241,7 +2238,7 @@ public partial class MainForm
 						_currentPage = 1;
 						_maxPage = 1;
 						_hasNextSearchPage = false;
-						DisplaySongs(data.Songs, showPagination: false, hasNextPage: false, 1, preserveSelection, "user_cloud", "云盘歌曲", skipAvailabilityCheck: true);
+						DisplaySongs(data.Songs, showPagination: false, hasNextPage: false, 1, preserveSelection, "user_cloud", L.T("Cloud songs"), skipAvailabilityCheck: true);
 						RestoreCloudSelection();
 						UpdateStatusBar(BuildCloudStatusText(data.Songs.Count, data.HasMore));
 						if (data.HasMore && data.Songs != null && data.Songs.Count > 0)
@@ -2256,13 +2253,13 @@ public partial class MainForm
 					Exception ex3 = ex2;
 					string paginationKey = BuildCloudPaginationKey();
 					int offset = Math.Max(0, (_cloudPage - 1) * CloudPageSize);
-					if (TryHandlePaginationOffsetError(ex3, paginationKey, offset, CloudPageSize, "user_cloud", "云盘歌曲"))
+					if (TryHandlePaginationOffsetError(ex3, paginationKey, offset, CloudPageSize, "user_cloud", L.T("Cloud songs")))
 					{
 						return;
 					}
 					Debug.WriteLine($"[Cloud] 加载云盘失败: {ex3}");
-					MessageBox.Show("加载云盘失败: " + ex3.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					UpdateStatusBar("加载云盘失败");
+					MessageBox.Show(L.F($"Could not load the cloud drive. {ex3.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					UpdateStatusBar(L.T("Could not load cloud drive"));
 				}
 				finally
 				{
@@ -2296,7 +2293,7 @@ public partial class MainForm
 					{
 						SafeInvoke(delegate
 						{
-							UpdateStatusBar($"加载云盘失败，正在重试（第 {attempt} 次）...");
+							UpdateStatusBar(L.F($"Could not load the cloud drive. Retrying (attempt {attempt})…"));
 						});
 					}).ConfigureAwait(continueOnCapturedContext: false);
 					viewToken.ThrowIfCancellationRequested();
@@ -2339,14 +2336,14 @@ public partial class MainForm
 		}
 		catch (Exception ex)
 		{
-			if (!TryHandleOperationCancelled(ex, "加载云盘已取消"))
+			if (!TryHandleOperationCancelled(ex, L.T("Canceled loading your cloud drive")))
 			{
 				Debug.WriteLine($"[Cloud] 自动加载更多云盘歌曲失败: {ex}");
 				await ExecuteOnUiThreadAsync(delegate
 				{
 					if (!viewToken.IsCancellationRequested && string.Equals(_currentViewSource, "user_cloud", StringComparison.OrdinalIgnoreCase))
 					{
-						UpdateStatusBar("加载更多云盘歌曲失败，请稍后刷新重试");
+						UpdateStatusBar(L.T("Could not load more cloud songs. Refresh to retry."));
 					}
 				}).ConfigureAwait(continueOnCapturedContext: false);
 			}
@@ -2356,13 +2353,13 @@ public partial class MainForm
 	private string BuildCloudStatusText(int currentCount, bool hasMore = false)
 	{
 		string value = FormatSize(_cloudUsedSize);
-		string value2 = ((_cloudMaxSize > 0) ? FormatSize(_cloudMaxSize) : "未知");
-		string countText = (_cloudTotalCount > currentCount) ? $"已加载 {currentCount} / {_cloudTotalCount} 首" : $"{currentCount} 首";
+		string value2 = ((_cloudMaxSize > 0) ? FormatSize(_cloudMaxSize) : L.T("Unknown"));
+		string countText = (_cloudTotalCount > currentCount) ? L.F($"Loaded {currentCount} of {_cloudTotalCount} songs") : L.F($"Songs: {currentCount}");
 		if (hasMore)
 		{
-			countText += "，正在自动加载更多";
+			countText += L.T(". Loading more…");
 		}
-		return $"云盘 - {countText}，已用 {value} / {value2}";
+		return L.F($"Cloud drive - {countText}. Storage used: {value} of {value2}");
 	}
 
 	private static string FormatSize(long bytes)
@@ -2393,25 +2390,25 @@ public partial class MainForm
 		}
 		if (!IsUserLoggedIn())
 		{
-			MessageBox.Show("请先登录后再上传云盘歌曲", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("Sign in to upload songs to your cloud drive."), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return Task.CompletedTask;
 		}
 		string[] array = filePaths.Where((string path) => !string.IsNullOrWhiteSpace(path) && File.Exists(path)).Distinct<string>(StringComparer.OrdinalIgnoreCase).ToArray();
 		if (array.Length == 0)
 		{
-			MessageBox.Show("未找到可上传的音频文件", "提示", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			MessageBox.Show(L.T("No audio files available to upload"), L.T("Information"), MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			return Task.CompletedTask;
 		}
 		UploadManager instance = UploadManager.Instance;
-		NotifyTransferTaskAdded("正在添加上传任务...");
-		List<UploadTask> list = instance.AddBatchUploadTasks(array, "云盘");
+		NotifyTransferTaskAdded(L.T("Adding uploads…"));
+		List<UploadTask> list = instance.AddBatchUploadTasks(array, L.T("Cloud drive"));
 		if (list.Count > 0)
 		{
-			NotifyTransferTaskAdded($"已添加 {list.Count} 个上传任务到传输管理器");
+			NotifyTransferTaskAdded(L.F($"Uploads queued: {list.Count}"));
 		}
 		else
 		{
-			UpdateStatusBar("未添加上传任务");
+			UpdateStatusBar(L.T("No uploads added"));
 		}
 		return Task.CompletedTask;
 	}
@@ -2424,11 +2421,11 @@ public partial class MainForm
 		long accountId = GetCurrentUserId();
 		string requestKey = $"{accountId}:cloud:{song.CloudSongId}";
 		if (_pendingListRemovals.Contains(requestKey)) return;
-		if (MessageBox.Show("确定要从云盘删除歌曲：\n" + song.Name + " - " + song.Artist, "确认删除", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+		if (MessageBox.Show(L.F($"Delete this song from your cloud drive?\n{song.Name} - {song.Artist}"), L.T("Confirm deletion"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
 		if (!_pendingListRemovals.Add(requestKey)) return;
 		try
 		{
-			AnnounceStatusBarMessage("正在删除云盘歌曲...");
+			AnnounceStatusBarMessage(L.T("Deleting cloud song…"));
 			if (await _apiClient.DeleteCloudSongsAsync(new string[] { song.CloudSongId }))
 			{
 				if (accountId != GetCurrentUserId()) return;
@@ -2446,18 +2443,18 @@ public partial class MainForm
 						LoadRemainingCloudSongsAsync(new List<SongInfo>(_currentSongs), _currentSongs.Count, _cloudTotalCount, _cloudUsedSize, _cloudMaxSize)
 							.SafeFireAndForget("cloud loading after removal");
 				}
-				AnnounceStatusBarMessage("云盘歌曲已删除");
+				AnnounceStatusBarMessage(L.T("Cloud song deleted"));
 			}
 			else
 			{
-				MessageBox.Show("删除云盘歌曲失败，请稍后重试。", "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				UpdateStatusBar("删除云盘歌曲失败");
+				MessageBox.Show(L.T("Could not delete the cloud song. Try again later."), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				UpdateStatusBar(L.T("Could not delete cloud song"));
 			}
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("删除云盘歌曲失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			UpdateStatusBar("删除云盘歌曲失败");
+			MessageBox.Show(L.F($"Could not delete cloud song. {ex.Message}"), L.T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			UpdateStatusBar(L.T("Could not delete cloud song"));
 		}
 		finally { _pendingListRemovals.Remove(requestKey); }
 	}
@@ -2575,7 +2572,7 @@ public partial class MainForm
 		using OpenFileDialog dialog = new OpenFileDialog
 		{
 			Multiselect = true,
-			Filter = "音频文件|*.mp3;*.flac;*.wav;*.m4a;*.ogg;*.ape;*.wma|所有文件|*.*"
+			Filter = L.T("Audio files|*.mp3;*.flac;*.wav;*.m4a;*.ogg;*.ape;*.wma|All files|*.*")
 		};
 		int num;
 		if (dialog.ShowDialog(this) == DialogResult.OK)
@@ -2631,9 +2628,9 @@ public partial class MainForm
 			if (!(_lastNotifiedUploadFailureTaskId == task.TaskId))
 			{
 				_lastNotifiedUploadFailureTaskId = task.TaskId;
-				string text = ((!string.IsNullOrWhiteSpace(task.ErrorMessage)) ? task.ErrorMessage : ((!string.IsNullOrWhiteSpace(task.StageMessage)) ? task.StageMessage : "未知错误"));
-				UpdateStatusBar("云盘上传失败：" + text);
-				MessageBox.Show("云盘上传失败：" + text + "\n\n文件：" + task.FileName, "云盘上传失败", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				string text = ((!string.IsNullOrWhiteSpace(task.ErrorMessage)) ? task.ErrorMessage : ((!string.IsNullOrWhiteSpace(task.StageMessage)) ? task.StageMessage : L.T("Unknown error")));
+				UpdateStatusBar(L.F($"Cloud upload failed. {text}"));
+				MessageBox.Show(L.F($"Cloud upload failed. {text}\n\nFile: {task.FileName}"), L.T("Cloud upload failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
 		});
 	}

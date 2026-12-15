@@ -17,7 +17,7 @@ namespace YTPlayer.Forms
     public partial class AddToPlaylistDialog : Form
     {
         private const int MaxConcurrentPlaylistChecks = 8;
-        private const string ListLoadingPlaceholderText = "正在加载歌单...";
+        private static string ListLoadingPlaceholderText => L.T("Loading playlist…");
         private static readonly TimeSpan ContainmentCacheTtl = TimeSpan.FromMinutes(3);
         private static readonly TimeSpan IncompleteContainmentCacheTtl = TimeSpan.FromSeconds(20);
         private static readonly object ContainmentCacheLock = new object();
@@ -78,9 +78,9 @@ namespace YTPlayer.Forms
 
             public override string ToString()
             {
-                string name = string.IsNullOrWhiteSpace(Playlist.Name) ? $"歌单 {Playlist.Id}" : Playlist.Name;
+                string name = string.IsNullOrWhiteSpace(Playlist.Name) ? L.F($"Playlist {Playlist.Id}") : Playlist.Name;
                 int count = Playlist.TrackCount;
-                return count > 0 ? $"{name}（{count} 首）" : name;
+                return count > 0 ? L.F($"{name} (songs: {count})") : name;
             }
         }
 
@@ -160,7 +160,7 @@ namespace YTPlayer.Forms
             {
                 if (_userId <= 0)
                 {
-                    const string message = "无法获取当前账号信息，请重新登录后重试。";
+                    string message = L.T("Could not get your account details. Sign in again and retry.");
                     loadingLabel.Text = message;
                     loadingLabel.Visible = true;
                     ShowPlaceholderEntry(message);
@@ -181,7 +181,7 @@ namespace YTPlayer.Forms
 
                 if (_playlists.Count == 0)
                 {
-                    const string message = "未找到您创建的歌单，请先创建一个歌单。";
+                    string message = L.T("You have no playlists of your own. Create one first.");
                     loadingLabel.Text = message;
                     loadingLabel.Visible = true;
                     ShowPlaceholderEntry(message);
@@ -199,10 +199,10 @@ namespace YTPlayer.Forms
             {
                 if (!IsDisposed)
                 {
-                    loadingLabel.Text = "加载歌单失败，请稍后重试。";
+                    loadingLabel.Text = L.T("Could not load playlists. Try again later.");
                     loadingLabel.Visible = true;
-                    ShowPlaceholderEntry("加载歌单失败，请稍后重试。");
-                    MessageBox.Show(this, $"加载歌单失败: {ex.Message}", "错误",
+                    ShowPlaceholderEntry(L.T("Could not load playlists. Try again later."));
+                    MessageBox.Show(this, L.F($"Could not load the playlist. {ex.Message}"), L.T("Error"),
                         MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
@@ -239,7 +239,7 @@ namespace YTPlayer.Forms
 
             if (candidates.Count == 0)
             {
-                const string message = "未找到可用歌单。";
+                string message = L.T("No playlists available.");
                 loadingLabel.Text = message;
                 loadingLabel.Visible = true;
                 ShowPlaceholderEntry(message);
@@ -247,14 +247,14 @@ namespace YTPlayer.Forms
                 return;
             }
 
-            ShowPlaceholderEntry("正在检查歌单...");
+            ShowPlaceholderEntry(L.T("Checking playlists…"));
             int total = candidates.Count;
             int finished = 0;
             int addable = 0;
             var evaluations = new PlaylistEvaluation[total];
             var hasEvaluations = new bool[total];
 
-            loadingLabel.Text = $"正在检查歌单... (0/{total})";
+            loadingLabel.Text = L.F($"Checking playlists… (0/{total})");
             loadingLabel.Visible = true;
 
             using var semaphore = new SemaphoreSlim(MaxConcurrentPlaylistChecks);
@@ -292,7 +292,7 @@ namespace YTPlayer.Forms
                     addable++;
                 }
 
-                loadingLabel.Text = $"正在检查歌单... ({finished}/{total})，可添加 {addable} 个";
+                loadingLabel.Text = L.F($"Checking playlists… ({finished}/{total}). Available: {addable}");
             }
 
             _suppressItemCheckUpdate = true;
@@ -336,7 +336,7 @@ namespace YTPlayer.Forms
 
             if (playlistCheckedListBox.Items.Count == 0)
             {
-                const string message = "所有歌单均已包含该歌曲，可新建歌单。";
+                string message = L.T("This song is already in all your playlists. Try creating a new playlist.");
                 loadingLabel.Text = message;
                 loadingLabel.Visible = true;
                 ShowPlaceholderEntry(message);
@@ -551,7 +551,7 @@ namespace YTPlayer.Forms
         {
             int total = GetSelectablePlaylistItemCount();
             int selected = GetCheckedSelectablePlaylistCount();
-            selectionInfoLabel.Text = $"已选择 {selected}/{total} 项";
+            selectionInfoLabel.Text = L.F($"{selected} of {total} selected");
             confirmButton.Enabled = selected > 0;
         }
 
@@ -645,25 +645,25 @@ namespace YTPlayer.Forms
             }
 
             var existingIds = CaptureCurrentPlaylistIds();
-            SetLoadingState("正在创建歌单...", keepListFocusable: false);
+            SetLoadingState(L.T("Creating playlist…"), keepListFocusable: false);
 
             try
             {
                 var verifiedPlaylist = await CreatePlaylistWithVerificationAsync(trimmedName, existingIds);
                 if (verifiedPlaylist != null && !string.IsNullOrWhiteSpace(verifiedPlaylist.Id))
                 {
-                    MessageBox.Show(this, $"歌单 \"{verifiedPlaylist.Name}\" 创建成功，已自动勾选。", "成功",
+                    MessageBox.Show(this, L.F($"Created and selected the playlist “{verifiedPlaylist.Name}”."), L.T("Success"),
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                     await LoadPlaylistsAsync(verifiedPlaylist.Id);
                     return;
                 }
 
-                MessageBox.Show(this, "新建歌单失败，请稍后重试。", "错误",
+                MessageBox.Show(this, L.T("Could not create a playlist. Try again later."), L.T("Error"),
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, $"新建歌单失败: {ex.Message}", "错误",
+                MessageBox.Show(this, L.F($"Could not create a playlist. {ex.Message}"), L.T("Error"),
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
 
@@ -691,7 +691,7 @@ namespace YTPlayer.Forms
 
             if (SelectedPlaylistIds.Count == 0)
             {
-                MessageBox.Show(this, "请至少选择一个歌单。", "提示",
+                MessageBox.Show(this, L.T("Select at least one playlist."), L.T("Information"),
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }

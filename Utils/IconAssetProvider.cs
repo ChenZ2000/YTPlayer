@@ -1,6 +1,5 @@
 using System;
 using System.Drawing;
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -8,21 +7,11 @@ namespace YTPlayer.Utils
 {
     internal static class IconAssetProvider
     {
-        private const string RootEnvVar = "YTPLAYER_ROOT";
-        private const string RootMarkerName = "YTPlayer.exe";
-        private const string IconRelativePath = "libs\\assets\\Icon.png";
-
         private static readonly object IconLock = new object();
         private static Icon? _cachedIcon;
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool DestroyIcon(IntPtr hIcon);
-
-        public static string ResolveIconPngPath()
-        {
-            string root = ResolveApplicationRoot();
-            return Path.Combine(root, IconRelativePath);
-        }
 
         public static Icon GetAppIcon()
         {
@@ -33,7 +22,7 @@ namespace YTPlayer.Utils
                     return _cachedIcon;
                 }
 
-                _cachedIcon = LoadIconFromPng(ResolveIconPngPath()) ?? SystemIcons.Application;
+                _cachedIcon = LoadIconFromPng() ?? SystemIcons.Application;
                 return _cachedIcon;
             }
         }
@@ -56,17 +45,14 @@ namespace YTPlayer.Utils
             }
         }
 
-        private static Icon? LoadIconFromPng(string pngPath)
+        private static Icon? LoadIconFromPng()
         {
-            if (string.IsNullOrWhiteSpace(pngPath) || !File.Exists(pngPath))
-            {
-                return null;
-            }
-
             IntPtr hIcon = IntPtr.Zero;
             try
             {
-                using Image source = Image.FromFile(pngPath);
+                using var stream = typeof(IconAssetProvider).Assembly.GetManifestResourceStream("YTPlayer.Icon.png");
+                if (stream == null) return null;
+                using Image source = Image.FromStream(stream);
                 int targetSize = ResolveTargetSize(source);
                 using Bitmap bitmap = new Bitmap(source, new Size(targetSize, targetSize));
                 hIcon = bitmap.GetHicon();
@@ -110,50 +96,6 @@ namespace YTPlayer.Utils
             }
 
             return 32;
-        }
-
-        private static string ResolveApplicationRoot()
-        {
-            try
-            {
-                string? fromEnv = Environment.GetEnvironmentVariable(RootEnvVar);
-                if (!string.IsNullOrWhiteSpace(fromEnv) && Directory.Exists(fromEnv))
-                {
-                    return Path.GetFullPath(fromEnv);
-                }
-            }
-            catch
-            {
-            }
-
-            try
-            {
-                string baseDir = AppDomain.CurrentDomain.BaseDirectory ?? Environment.CurrentDirectory;
-                string candidate = Path.GetFullPath(baseDir);
-
-                if (File.Exists(Path.Combine(candidate, RootMarkerName)))
-                {
-                    return candidate;
-                }
-
-                string trimmed = candidate.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                string leaf = Path.GetFileName(trimmed);
-                if (string.Equals(leaf, "libs", StringComparison.OrdinalIgnoreCase))
-                {
-                    string? parent = Path.GetDirectoryName(trimmed);
-                    if (!string.IsNullOrWhiteSpace(parent) &&
-                        File.Exists(Path.Combine(parent, RootMarkerName)))
-                    {
-                        return parent;
-                    }
-                }
-
-                return candidate;
-            }
-            catch
-            {
-                return Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory ?? Environment.CurrentDirectory);
-            }
         }
     }
 }

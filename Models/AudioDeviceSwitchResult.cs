@@ -25,6 +25,6 @@ namespace YTPlayer.Models
             new AudioDeviceSwitchResult(true, true, null, device);
 
         public static AudioDeviceSwitchResult Failure(string message) =>
-            new AudioDeviceSwitchResult(false, false, string.IsNullOrWhiteSpace(message) ? "输出设备切换失败" : message, null);
+            new AudioDeviceSwitchResult(false, false, string.IsNullOrWhiteSpace(message) ? L.T("Could not switch output device") : message, null);
     }
 }
