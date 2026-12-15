@@ -1,3 +1,13 @@
+# 首次启动跟随系统语言，精简便携包目录
+v2.9.1
+
+- **首次启动自动选择语言**　易听会根据 Windows 显示语言初始化界面，并将选择写入 `config.json`。中文系统使用简体中文，其他系统目前使用英文。更新时保留已有语言设置。若从 2.9.0 升级后仍显示英文，可选择 **File and actions → Language → 简体中文**，立即生效并自动保存。
+- **便携包更简洁**　全新解压后，根目录只有 `YTPlayer.exe` 和 `libs`。启动器配置、更新器、调试符号和运行日志均放在 `libs` 中。便携模式下，`config.json` 和 `account.json` 仍保存在启动器旁。
+- **按需创建下载目录**　首次下载或选择“打开下载目录”时才创建文件夹。升级会保留原有下载目录和文件。
+- **兼容旧版更新**　可直接在 2.9.0 中选择 **帮助 → 检查更新** 升级。新版更新器只复制运行所需的文件，更新完成后自动重启易听。发布包按构建清单打包，排除本机配置、账号和日志。
+
+**English**　On first launch, YTPlayer uses Simplified Chinese for Chinese Windows display languages and English otherwise. Updates keep your saved language. The portable ZIP now contains just `YTPlayer.exe` and `libs` at the top level. Your settings, account and downloads stay in place. To upgrade from 2.9.0, choose **Help → Check for updates**.
+
 # 桌面歌词、相似推荐与中英文界面
 v2.9.0
 

@@ -28,11 +28,6 @@ namespace YTPlayer.Utils
         public static string LibsDirectory => Path.Combine(ApplicationRootDirectory, "libs");
 
         /// <summary>
-        /// runtimes 目录的完整路径（可能不存在）。
-        /// </summary>
-        public static string RuntimesDirectory => Path.Combine(ApplicationRootDirectory, "runtimes");
-
-        /// <summary>
         /// 优先在 libs 下查找指定文件名，找不到则回退到根目录。
         /// 返回的可能是不存在的路径，调用方自行判断。
         /// </summary>

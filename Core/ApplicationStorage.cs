@@ -118,7 +118,9 @@ namespace YTPlayer.Core
             }
         }
 
-        internal static string ModeFilePath => Path.Combine(PortableDataDirectory, StoragePointerFileName);
+        internal static string ModeFilePath => Path.Combine(PathHelper.LibsDirectory, StoragePointerFileName);
+
+        internal static string LegacyModeFilePath => Path.Combine(PortableDataDirectory, StoragePointerFileName);
 
         internal static ApplicationStorageMode CurrentMode
         {
@@ -157,10 +159,8 @@ namespace YTPlayer.Core
                 string modeFilePath = ModeFilePath;
                 if (mode == ApplicationStorageMode.Portable)
                 {
-                    if (File.Exists(modeFilePath))
-                    {
-                        File.Delete(modeFilePath);
-                    }
+                    if (File.Exists(LegacyModeFilePath)) File.Delete(LegacyModeFilePath);
+                    if (File.Exists(modeFilePath)) File.Delete(modeFilePath);
 
                     return;
                 }
@@ -182,6 +182,7 @@ namespace YTPlayer.Core
                 };
 
                 StorageTransaction.WriteJson(modeFilePath, JObject.FromObject(pointer));
+                if (File.Exists(LegacyModeFilePath)) File.Delete(LegacyModeFilePath);
             }
         }
 
@@ -215,7 +216,7 @@ namespace YTPlayer.Core
 
             try
             {
-                string modeFilePath = ModeFilePath;
+                string modeFilePath = File.Exists(ModeFilePath) ? ModeFilePath : LegacyModeFilePath;
                 if (File.Exists(modeFilePath))
                 {
                     var pointer = StorageTransaction.ReadObject(modeFilePath).ToObject<StoragePointer>();
@@ -226,6 +227,17 @@ namespace YTPlayer.Core
                         _currentDataDirectory = string.IsNullOrWhiteSpace(pointer.UserDataDirectory)
                             ? CurrentUserDataDirectory
                             : Path.GetFullPath(pointer.UserDataDirectory);
+
+                        // Older installations keep the pointer beside the launcher.
+                        // A read-only install must still use the selected profile.
+                        if (modeFilePath == LegacyModeFilePath && Directory.Exists(PathHelper.LibsDirectory))
+                        {
+                            try { File.Move(modeFilePath, ModeFilePath); }
+                            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"[ApplicationStorage] {ex.Message}");
+                            }
+                        }
                     }
                 }
             }
@@ -454,7 +466,8 @@ namespace YTPlayer.Core
         {
             var paths = new List<string>
             {
-                ApplicationStorage.ModeFilePath
+                ApplicationStorage.ModeFilePath,
+                ApplicationStorage.LegacyModeFilePath
             };
 
             foreach (string fileName in ManagedFileNames)

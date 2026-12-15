@@ -92,7 +92,14 @@ namespace YTPlayer.Core
         // A failed backup must abort recovery, never destroy the original.
         internal static void BackupCorruptedFile(string path)
         {
-            string copy = Path.Combine(Path.GetDirectoryName(path)!,
+            string directory = Path.GetDirectoryName(path)!;
+            if (Path.TrimEndingDirectorySeparator(directory).Equals(
+                Path.TrimEndingDirectorySeparator(ApplicationStorage.PortableDataDirectory), StringComparison.OrdinalIgnoreCase))
+            {
+                directory = Utils.PathHelper.LibsDirectory;
+                Directory.CreateDirectory(directory);
+            }
+            string copy = Path.Combine(directory,
                 $"{Path.GetFileNameWithoutExtension(path)}.corrupted.{DateTime.UtcNow:yyyyMMddHHmmss}.{Guid.NewGuid():N}.json");
             File.Copy(path, copy, overwrite: false);
         }

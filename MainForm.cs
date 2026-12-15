@@ -3057,7 +3057,7 @@ public partial class MainForm : Form
 
                 try
                 {
-                        string dumpDirectory = Path.Combine(PathHelper.ApplicationRootDirectory, "Logs", "Dumps");
+                        string dumpDirectory = PathHelper.LibsDirectory;
                         Directory.CreateDirectory(dumpDirectory);
                         string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss_fff");
 
@@ -10840,156 +10840,56 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		{
 			return false;
 		}
-                try
-                {
-                        string baseDirectory = Utils.PathHelper.ApplicationRootDirectory;
-                        string installRoot = ResolveUpdateRootDirectory(baseDirectory);
-
-                        string updaterPath = Path.Combine(installRoot, "YTPlayer.Updater.exe");
-                        if (!File.Exists(updaterPath) && !string.Equals(installRoot, baseDirectory, StringComparison.OrdinalIgnoreCase))
-                        {
-                                updaterPath = Path.Combine(baseDirectory, "YTPlayer.Updater.exe");
-                        }
-
-                        if (!File.Exists(updaterPath))
-                        {
-                                MessageBox.Show(this, L.T("YTPlayer.Updater.exe was not found. Repair or reinstall YTPlayer."), L.T("Update failed"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-                                return false;
-                        }
-
-                        string text2 = CreateUpdateSessionDirectory();
-                        string text3 = Path.Combine(text2, Path.GetFileName(updaterPath));
-                        File.Copy(updaterPath, text3, overwrite: true);
-
-                        // Prefer the configuration paired with this executable; the helper also supports legacy libs layouts.
-                        CopyUpdaterDependency(updaterPath + ".config", text2);
-                        string text4 = Path.Combine(text2, "libs");
-                        CopyUpdaterDependency("Newtonsoft.Json.dll", text4);
-                        CopyUpdaterDependency("Newtonsoft.Json.xml", text4);
-                        CopyUpdaterLibDirectory(text4, installRoot);
-
-                        string text5 = Path.Combine(text2, "update-plan.json");
-                        plan.SaveTo(text5);
-                        string text6 = SerializeCommandLineArguments();
-                        StringBuilder stringBuilder = new StringBuilder();
-                        stringBuilder.Append("--plan \"" + text5 + "\" ");
-                        stringBuilder.Append("--target \"" + installRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + "\" ");
-                        string currentExe = Process.GetCurrentProcess().MainModule?.FileName ?? Path.Combine(baseDirectory, "YTPlayer.exe");
-                        stringBuilder.Append("--main \"" + currentExe + "\" ");
-                        stringBuilder.Append($"--pid {Process.GetCurrentProcess().Id} ");
-                        if (!string.IsNullOrEmpty(text6))
-                        {
-                                stringBuilder.Append("--main-args \"" + text6 + "\" ");
-                        }
-                        ProcessStartInfo startInfo = new ProcessStartInfo
-                        {
-                                FileName = text3,
-                                Arguments = stringBuilder.ToString(),
-                                UseShellExecute = false,
-                                WorkingDirectory = text2
-                        };
-                        startInfo.EnvironmentVariables["YTPLAYER_ROOT"] = installRoot;
-                        startInfo.EnvironmentVariables["YTPLAYER_TARGET"] = installRoot;
-                        Process process = Process.Start(startInfo);
-                        if (process == null)
-                        {
-                                throw new InvalidOperationException(L.T("Could not start the updater."));
-                        }
-                        _isApplicationExitRequested = true;
-                        string planVersionLabel = GetPlanVersionLabel(plan);
-                        UpdateStatusBar(L.F($"Preparing to update to {planVersionLabel}"));
-                        Task.Run(async delegate
-                        {
-                                await Task.Delay(300).ConfigureAwait(false);
-                                SafeInvoke(delegate
-                                {
-                                        Close();
-                                });
-                        });
-                        return true;
-                }
-                catch (Exception ex)
-                {
-                        MessageBox.Show(this, L.F($"Could not start the updater. {ex.Message}"), L.T("Update failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
-                        return false;
-                }
-        }
-
-        private static string ResolveUpdateRootDirectory(string baseDirectory)
-        {
-                if (string.IsNullOrWhiteSpace(baseDirectory))
-                {
-                        return baseDirectory;
-                }
-                try
-                {
-                        string trimmed = baseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                        string leaf = Path.GetFileName(trimmed);
-                        if (string.Equals(leaf, "libs", StringComparison.OrdinalIgnoreCase))
-                        {
-                                string? parent = Path.GetDirectoryName(trimmed);
-                                if (!string.IsNullOrWhiteSpace(parent))
-                                {
-                                        return parent;
-                                }
-                        }
-                }
-                catch
-                {
-                }
-                return baseDirectory;
-        }
-
-	private static string CreateUpdateSessionDirectory()
-	{
-		string path = Path.Combine(Path.GetTempPath(), "YTPlayerUpdater");
-		string text = Path.Combine(path, $"{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid():N}");
-		Directory.CreateDirectory(text);
-		return text;
-	}
-
-	private static void CopyUpdaterDependency(string sourceFileOrName, string destinationDirectory)
-	{
-		string text = sourceFileOrName;
-		if (!File.Exists(text))
+		try
 		{
-			text = PathHelper.ResolveFromLibsOrBase(Path.GetFileName(sourceFileOrName));
-		}
-		if (!File.Exists(text))
-		{
-			Debug.WriteLine("[Updater] 依赖未找到: " + sourceFileOrName);
-			return;
-		}
-		Directory.CreateDirectory(destinationDirectory);
-		string destFileName = Path.Combine(destinationDirectory, Path.GetFileName(text));
-		File.Copy(text, destFileName, overwrite: true);
-	}
+			string installRoot = PathHelper.ApplicationRootDirectory;
+			string session = Path.Combine(Path.GetTempPath(), "YTPlayerUpdater", $"{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid():N}");
+			string? updaterPath = UpdaterPayload.Stage(installRoot, session);
+			if (updaterPath == null)
+			{
+				MessageBox.Show(this, L.T("YTPlayer.Updater.exe was not found. Repair or reinstall YTPlayer."), L.T("Update failed"), MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+				return false;
+			}
 
-        private static void CopyUpdaterLibDirectory(string destinationLibs, string sourceRoot)
-        {
-                try
-                {
-                        string text = Path.Combine(sourceRoot, "libs");
-                        if (!Directory.Exists(text))
-                        {
-                                text = Path.Combine(Utils.PathHelper.ApplicationRootDirectory, "libs");
-                        }
-                        if (Directory.Exists(text))
-                        {
-                                string[] files = Directory.GetFiles(text, "*.*", SearchOption.AllDirectories);
-                                foreach (string text2 in files)
-                                {
-                                        string path = text2.Substring(text.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                                        string text3 = Path.Combine(destinationLibs, path);
-                                        Directory.CreateDirectory(Path.GetDirectoryName(text3));
-                                        File.Copy(text2, text3, overwrite: true);
-                                }
-                        }
-                }
-                catch (Exception ex)
-                {
-                        Debug.WriteLine("[Updater] 复制 libs 目录失败: " + ex.Message);
-                }
+			string planFile = Path.Combine(session, UpdateConstants.DefaultPlanFileName);
+			plan.SaveTo(planFile);
+			var startInfo = new ProcessStartInfo
+			{
+				FileName = updaterPath,
+				UseShellExecute = false,
+				WorkingDirectory = session,
+				ArgumentList =
+				{
+					"--plan", planFile,
+					"--target", Path.TrimEndingDirectorySeparator(installRoot),
+					"--main", Environment.ProcessPath ?? Path.Combine(installRoot, "YTPlayer.exe"),
+					"--pid", Environment.ProcessId.ToString()
+				}
+			};
+			string arguments = SerializeCommandLineArguments();
+			if (!string.IsNullOrEmpty(arguments))
+			{
+				startInfo.ArgumentList.Add("--main-args");
+				startInfo.ArgumentList.Add(arguments);
+			}
+			startInfo.EnvironmentVariables["YTPLAYER_ROOT"] = installRoot;
+			startInfo.EnvironmentVariables["YTPLAYER_TARGET"] = installRoot;
+			using Process process = Process.Start(startInfo) ?? throw new InvalidOperationException(L.T("Could not start the updater."));
+			_isApplicationExitRequested = true;
+			string planVersionLabel = GetPlanVersionLabel(plan);
+			UpdateStatusBar(L.F($"Preparing to update to {planVersionLabel}"));
+			Task.Run(async delegate
+			{
+				await Task.Delay(300).ConfigureAwait(false);
+				SafeInvoke(Close);
+			});
+			return true;
+		}
+		catch (Exception ex)
+		{
+			MessageBox.Show(this, L.F($"Could not start the updater. {ex.Message}"), L.T("Update failed"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			return false;
+		}
 	}
 
 	private static string SerializeCommandLineArguments()

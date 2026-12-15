@@ -198,9 +198,14 @@ namespace YTPlayer.Core
                     var follow = disk.GetValue(nameof(ConfigModel.FocusFollowPlayback), StringComparison.OrdinalIgnoreCase);
                     bool repairFollow = follow?.Type != JTokenType.Boolean;
                     if (repairFollow) follow?.Parent?.Remove();
+                    // A model initializer supplies the display language when absent.
+                    // Persist it once even if all other settings are already valid.
+                    var language = disk.GetValue(nameof(ConfigModel.UiLanguage), StringComparison.OrdinalIgnoreCase);
+                    bool missingLanguage = language?.Type != JTokenType.String;
+                    if (missingLanguage) language?.Parent?.Remove();
                     var source = NormalizeLyricOutput(disk);
                     config = source.ToObject<ConfigModel>() ?? throw new JsonReaderException(L.T("Settings are empty."));
-                    if (ValidateAndFixConfig(config) || repairFollow || !ReferenceEquals(source, disk))
+                    if (ValidateAndFixConfig(config) || repairFollow || missingLanguage || !ReferenceEquals(source, disk))
                         Persist(config, disk, null);
                     else
                         _snapshots.Add(config, JObject.FromObject(config));
@@ -363,6 +368,12 @@ namespace YTPlayer.Core
 
             bool changed = false;
 
+            if (string.IsNullOrWhiteSpace(config.UiLanguage))
+            {
+                config.UiLanguage = L.SystemLanguage;
+                changed = true;
+            }
+
             if (!Enum.IsDefined(config.LyricOutputMode))
             {
                 config.LyricOutputMode = LyricOutputMode.InApp;
@@ -447,20 +458,7 @@ namespace YTPlayer.Core
                 changed = true;
             }
 
-            // 尝试创建下载目录（如果失败，不重置配置，让用户自己处理）
-            try
-            {
-                string fullPath = GetFullDownloadPath(config.DownloadDirectory);
-                if (!Directory.Exists(fullPath))
-                {
-                    Directory.CreateDirectory(fullPath);
-                }
-            }
-            catch (Exception ex)
-            {
-                // 记录警告但不重置配置
-                System.Diagnostics.Debug.WriteLine($"[ConfigManager] 无法创建下载目录: {ex.Message}");
-            }
+            // 下载或主动打开目录时才创建，加载配置不应产生空目录。
 
             // Note: Cookies and LoginVipType are now managed by AccountState, not ConfigModel
             // Note: Device fingerprint fields (DeviceId, SDeviceId, etc.) are now managed by AccountState

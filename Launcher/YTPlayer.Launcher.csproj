@@ -92,6 +92,18 @@
 
   <Import Project="..\Languages\Resources.props" />
 
+  <!-- Route the two SDK sidecars to libs before the copy tasks run. The
+       launcher itself stays at the portable root, even on incremental builds. -->
+  <Target Name="SetLauncherSupportPaths" BeforeTargets="_CopyAppConfigFile">
+    <ItemGroup>
+      <AppConfigWithTargetPath>
+        <TargetPath>libs\$(TargetFileName).config</TargetPath>
+      </AppConfigWithTargetPath>
+      <_DebugSymbolsOutputPath Remove="@(_DebugSymbolsOutputPath)" />
+      <_DebugSymbolsOutputPath Include="@(_DebugSymbolsIntermediatePath->'$(OutDir)libs\%(Filename)%(Extension)')" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="CleanGeneratedVersionInfo" BeforeTargets="Clean">
     <Delete Files="Properties\VersionInfo.g.cs" Condition="Exists('Properties\VersionInfo.g.cs')" />
   </Target>

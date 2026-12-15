@@ -27,7 +27,8 @@
 - Change Personal FM mode | Context menu → Recommendation mode | Choose Default, Familiar, Explore, Puzzle or one of 42 presets. YTPlayer saves your choice and adds new songs without interrupting playback or moving focus.
 
 ### Menus and information
-- Change language | File and actions → Language | Choose English or Simplified Chinese. YTPlayer applies and saves your choice without interrupting playback.
+- Change language | File and actions → Language | YTPlayer uses your Windows display language on first launch. Choose English or Simplified Chinese to switch immediately and save your preference.
+- Check for updates | Help → Check for updates | If an update is available, choose Update now. YTPlayer restarts after installation and keeps your settings.
 - Open a context menu | Shift + F10 / Menu key | Use Up and Down to browse, Right to open a submenu and Enter to choose an action.
 - Read a document | Screen reader browse mode | Press Tab to reach the text in Account information, About or Keyboard shortcuts. Use your screen reader to navigate headings, lists and tables.
 - Leave a document | Tab / Shift + Tab | Move to the next or previous control.
@@ -62,7 +63,7 @@
 - Read row numbers | F8 | Turn spoken row numbers on or off.
 
 ### Transfers
-- Open the download folder | Transfer manager → Open download folder | Open the current download folder in File Explorer.
+- Open the download folder | File and actions → Open download folder | YTPlayer creates the folder if needed and opens it in File Explorer. You can also open it from Transfer manager.
 - Customize download filenames | File and actions → Customize download filenames | Changes are saved automatically. Press Tab to reach Preview and use Up and Down to read one filename per line.
 - Reorder filename fields | Ctrl + Alt + Up / Down | Move the selected field. Preview lists a single track, a lyrics file and a batch download in that order. Press Esc to close.
 - Choose filename fields | Space | Select the song title, artist, album, release year or song ID. Track numbers apply only to batch downloads. Select at least one other field.

@@ -180,9 +180,15 @@ namespace YTPlayer.Core.Playback
         {
             _apiClient = apiClient ?? throw new ArgumentNullException(nameof(apiClient));
             _queue = new BlockingCollection<PlaybackReportOperation>(new ConcurrentQueue<PlaybackReportOperation>(), 200);
-            _retryFilePath = Path.Combine(Utils.PathHelper.ApplicationRootDirectory, "Logs", "playback_retry.json");
+            const string retryFile = "playback_retry.json";
+            _retryFilePath = Path.Combine(Utils.PathHelper.LibsDirectory, retryFile);
             IsEnabled = enabled;
-            if (enabled) RestorePersistedOperations();
+            if (enabled)
+            {
+                // Drain pending reports left by older portable versions once.
+                RestorePersistedOperations(Path.Combine(Utils.PathHelper.ApplicationRootDirectory, "Logs", retryFile));
+                RestorePersistedOperations(_retryFilePath);
+            }
             _workerTask = Task.Run(() => ProcessQueueAsync(_cts.Token));
         }
 
@@ -293,16 +299,16 @@ namespace YTPlayer.Core.Playback
             }
         }
 
-        private void RestorePersistedOperations()
+        private void RestorePersistedOperations(string path)
         {
             try
             {
-                if (!File.Exists(_retryFilePath))
+                if (!File.Exists(path))
                 {
                     return;
                 }
 
-                var json = File.ReadAllText(_retryFilePath);
+                var json = File.ReadAllText(path);
                 var list = JsonConvert.DeserializeObject<List<PlaybackReportOperationSnapshot>>(json);
                 if (list != null)
                 {
@@ -316,7 +322,7 @@ namespace YTPlayer.Core.Playback
                     }
                 }
 
-                File.Delete(_retryFilePath);
+                File.Delete(path);
             }
             catch (Exception ex)
             {

@@ -10,18 +10,30 @@ Windows 10/11 x64。主程序需要 .NET 10 桌面运行时，启动器会检查
 
 ## 快速开始
 
-1. 从 [Releases](https://github.com/ChenZ2000/YTPlayer/releases/latest) 下载程序压缩包（如 `YTPlayer-2.9.0.zip`）。完整解压到有写入权限的文件夹，保留 `libs` 和 `runtimes` 子目录，运行 `YTPlayer.exe`。
-2. 未设置界面语言时，易听默认使用英文。要切换到中文，请选择 **File and actions → Language → 简体中文**。切换后立即生效并保存，播放不中断。
+1. 从[最新正式版](https://github.com/ChenZ2000/YTPlayer/releases/latest)下载 `YTPlayer-2.9.1.zip`，完整解压到有写入权限的文件夹。保留 `YTPlayer.exe` 和旁边的 `libs` 文件夹，运行 `YTPlayer.exe`。
+2. 首次启动时，易听会根据 Windows 显示语言选择界面语言并自动保存。各地区的中文均使用简体中文，其他语言目前使用英文。可在 **文件/操作 → 界面语言 / Language** 中随时切换，设置立即生效，播放不中断。
 3. 在搜索框中输入歌名，按回车搜索。用上下光标浏览结果，按回车播放，按 `Shift+F10` 打开歌曲菜单。按 `F11` 切换歌词模式。
 4. 在“帮助 → 快捷键”中查阅完整按键说明。已有用户可通过“帮助 → 检查更新”升级。
 
+**从 2.9.0 升级**　易听会保留已保存的语言。如果仍显示英文，选择 **File and actions → Language → 简体中文** 即可切换，无需删除配置文件。
+
+### 便携包与个人数据
+
+- 全新解压后，根目录只有 `YTPlayer.exe` 和 `libs`。后者包含主程序、更新器、依赖库和运行时配置。移动易听时请一起移动整个文件夹。
+- 使用便携模式时，易听把设置保存在 `config.json`，把账号信息保存在 `account.json`，两个文件都在 `YTPlayer.exe` 旁。使用当前用户存储模式时，易听沿用原来的数据目录。
+- 首次下载或选择 **文件/操作 → 打开下载目录** 时，易听才会创建下载文件夹。升级前已有的下载文件夹会保留。
+
 ### Getting started in English
 
-Download the application ZIP (for example, `YTPlayer-2.9.0.zip`) from the [latest release](https://github.com/ChenZ2000/YTPlayer/releases/latest), extract the entire archive and run `YTPlayer.exe` on Windows 10 or 11 (x64). To switch from Chinese to English, choose **文件/操作 → 界面语言 / Language → English**.
+Download `YTPlayer-2.9.1.zip` from the [latest release](https://github.com/ChenZ2000/YTPlayer/releases/latest) and extract it to a writable folder on Windows 10 or 11 (x64). Keep the `libs` folder next to `YTPlayer.exe` and run `YTPlayer.exe`.
+
+On first launch, YTPlayer selects Simplified Chinese if your Windows display language is Chinese. Otherwise, it selects English. To switch from Chinese to English, choose **文件/操作 → 界面语言 / Language → English**. YTPlayer saves your choice and keeps it when you update.
+
+Choose **Help → Check for updates** to upgrade. In portable mode, `config.json` and `account.json` stay next to `YTPlayer.exe`. YTPlayer creates your download folder the first time you download a file or choose **File and actions → Open download folder**.
 
 Enter a song title and press Enter. Use the arrow keys to browse, Enter to play and `Shift+F10` to open the context menu. Press `F11` to cycle through lyric modes. Desktop lyrics work with your screen reader even when you switch to another app. See [Keyboard shortcuts](Languages/en-US/KeyboardShortcuts.md) or open **Help → Keyboard shortcuts** in YTPlayer.
 
-## 2.9.0 使用指南
+## 使用指南
 
 ### 歌词显示与朗读
 
@@ -116,9 +128,11 @@ Enter a song title and press Enter. Use the arrow keys to browse, Enter to play 
 - 在上下文菜单中用上下光标浏览，右光标展开子菜单，回车执行。使用争渡读屏时，可展开的项目会提示“有子菜单”。
 - 易听允许同时运行多个实例。每个实例保存自己修改过的设置，减少旧窗口关闭时覆盖其他窗口新设置的情况。
 
-### 自动更新
+### 更新易听
 
-易听启动后会在后台检查更新，也可在“帮助 → 检查更新”中手动检查。选择立即更新后，独立更新器会下载并解压正式版、关闭主程序、替换程序文件，核对版本后重新启动。更新窗口提供进度和日志。
+易听启动后会在后台检查更新。也可以选择 **帮助 → 检查更新 → 立即更新**。更新器会显示进度和日志，安装并核对版本后自动重启易听。从 2.9.0 升级时无需移动更新器。
+
+手动更新时，请先退出所有易听窗口，再将新版 ZIP 完整解压到原目录并覆盖同名程序文件。保留原有的 `libs` 文件夹、个人配置、账号和下载内容，然后运行根目录下的 `YTPlayer.exe`。
 
 ## 构建方法
 
@@ -133,9 +147,18 @@ pwsh -File .\Build.ps1
 
 编译后运行 `bin\Debug\YTPlayer.exe` 或 `bin\Release\YTPlayer.exe`。启动器、主程序和更新器共用 `version.txt` 中的版本号。界面、键盘和读屏回归方法见[布局测试说明](Tests/Layout/README.md)。
 
+主程序、x64 依赖、更新器、运行时配置和调试符号都在 `libs` 中。启动器读取 `libs\YTPlayer.exe.config`。更新时，主程序将 `libs\YTPlayer.Updater.exe`、配套配置和 `libs\updater\Newtonsoft.Json.dll` 复制到临时目录，并在该目录写入更新计划。安装完成后，更新器重新启动根目录的 `YTPlayer.exe`。
+
+构建完成后，用 PowerShell 7 按本次 x64 构建清单打包。脚本只收集程序文件，避免把本机账号、日志或下载内容放入压缩包。
+
+```powershell
+$version = (Get-Content -LiteralPath .\version.txt -Raw -Encoding utf8).Trim()
+pwsh -File .\scripts\New-PortablePackage.ps1 -Configuration Release -DestinationPath ".\YTPlayer-$version.zip"
+```
+
 ## 参与界面翻译
 
-界面以英文原文作为词条键和缺省文本。翻译和帮助只在源码的 [Languages](Languages) 目录维护，构建时嵌入程序集。运行时无需复制任何语言文件。
+界面以英文原文作为词条键和缺省文本。翻译和帮助只在源码的 [Languages](Languages) 目录维护，构建时嵌入程序集。首次启动时先匹配完整的 Windows 显示语言标记，再匹配同一语言的其他地区版本，均未匹配时使用英文。匹配结果保存在 `config.json` 的 `UiLanguage` 字段中。
 
 1. 在仓库根目录用 PowerShell 7 运行 `pwsh ./scripts/New-Language.ps1 -Locale fr-FR -Name Français`，生成以英文为底稿的 `Languages/fr-FR.json`。把示例中的语言标记和本地名称换成目标语言。已有文件不会被覆盖。
 2. 在 `strings` 中只翻译右侧的值。保留左侧英文键及方括号内的用途提示。例如 `"[music category] Chinese"` 代表音乐分类，“中文”这一语言名则使用 `"Chinese"`。保留 `{0}`、`{1:F1}` 等占位符、助记键 `&`、制表符 `\t` 和换行符 `\r\n`。可调整占位符顺序。文件保存为 UTF-8。
@@ -151,7 +174,7 @@ Translate only the values under `strings`. Leave the keys and their context hint
 
 Run `pwsh ./scripts/New-Language.ps1 -Locale fr-FR -Check` to compare the catalog with the English messages in all three projects. This reports missing, empty and obsolete entries without changing your files.
 
-Build the x64 application, then select the language under **File and actions → Language**. Each build embeds the translations and help. Switching takes effect immediately and saves the selection. Missing translations and help pages fall back to English. Please contribute the files under `Languages/` in your pull request.
+Build the x64 application, then select the language under **File and actions → Language**. Each build embeds the translations and help. On first launch, YTPlayer checks for an exact Windows display language match, then a regional variant of the same language, then English. It saves the selection in `UiLanguage` in `config.json`. Missing translations and help pages fall back to English. Please contribute the files under `Languages/` in your pull request.
 
 ## 文档
 

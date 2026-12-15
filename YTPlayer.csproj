@@ -9,6 +9,9 @@
     <Nullable>enable</Nullable>
     <LangVersion>9.0</LangVersion>
     <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <OutputPath>bin\$(Configuration)\libs\</OutputPath>
     <Prefer32Bit>false</Prefer32Bit>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -32,7 +35,6 @@
     <DebugSymbols>true</DebugSymbols>
     <DebugType>full</DebugType>
     <Optimize>false</Optimize>
-    <OutputPath>bin\Debug\</OutputPath>
     <DefineConstants>DEBUG;TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
@@ -42,15 +44,14 @@
     <FileAlignment>4096</FileAlignment>
     <StartAction>Program</StartAction>
     <StartProgram>dotnet</StartProgram>
-    <StartArguments>exec --runtimeconfig "$(TargetDir)libs\YTPlayer.App.runtimeconfig.json" --depsfile "$(TargetDir)libs\YTPlayer.App.deps.json" "$(TargetDir)libs\YTPlayer.App.dll"</StartArguments>
-    <StartWorkingDirectory>$(TargetDir)</StartWorkingDirectory>
+    <StartArguments>exec --runtimeconfig "$(TargetDir)YTPlayer.App.runtimeconfig.json" --depsfile "$(TargetDir)YTPlayer.App.deps.json" "$(TargetDir)YTPlayer.App.dll"</StartArguments>
+    <StartWorkingDirectory>$(TargetDir)..\</StartWorkingDirectory>
   </PropertyGroup>
 
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|x64' ">   
     <DebugSymbols>true</DebugSymbols>
     <DebugType>full</DebugType>
     <Optimize>false</Optimize>
-    <OutputPath>bin\Debug\</OutputPath>
     <DefineConstants>DEBUG;TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
@@ -60,14 +61,13 @@
     <FileAlignment>4096</FileAlignment>
     <StartAction>Program</StartAction>
     <StartProgram>dotnet</StartProgram>
-    <StartArguments>exec --runtimeconfig "$(TargetDir)libs\YTPlayer.App.runtimeconfig.json" --depsfile "$(TargetDir)libs\YTPlayer.App.deps.json" "$(TargetDir)libs\YTPlayer.App.dll"</StartArguments>
-    <StartWorkingDirectory>$(TargetDir)</StartWorkingDirectory>
+    <StartArguments>exec --runtimeconfig "$(TargetDir)YTPlayer.App.runtimeconfig.json" --depsfile "$(TargetDir)YTPlayer.App.deps.json" "$(TargetDir)YTPlayer.App.dll"</StartArguments>
+    <StartWorkingDirectory>$(TargetDir)..\</StartWorkingDirectory>
   </PropertyGroup>
 
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
     <DebugType>pdbonly</DebugType>
     <Optimize>true</Optimize>
-    <OutputPath>bin\Release\</OutputPath>
     <DefineConstants>TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
@@ -76,7 +76,6 @@
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|x64' ">
     <DebugType>pdbonly</DebugType>
     <Optimize>true</Optimize>
-    <OutputPath>bin\Release\</OutputPath>
     <DefineConstants>TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
@@ -249,6 +248,7 @@
     <Compile Include="Core\Playback\Cache\BandwidthAllocator.cs" />
     <Compile Include="Core\Auth\AuthContext.cs" />
     <Compile Include="Core\Update\UpdateConstants.cs" />
+    <Compile Include="Core\Update\UpdaterPayload.cs" />
     <Compile Include="Core\Update\UpdateModels.cs" />
     <Compile Include="Core\Update\UpdateFormatting.cs" />
     <Compile Include="Core\Update\UpdateServiceClient.cs" />
@@ -294,6 +294,7 @@
     <Compile Include="Utils\ArtistMetadataHelper.cs" />
     <Compile Include="Utils\DocumentationLoader.cs" />
     <Compile Include="Utils\PathHelper.cs" />
+    <Compile Include="Utils\PortableUpgrade.cs" />
     <Compile Include="Utils\IconAssetProvider.cs" />
     <Compile Include="Utils\ContextMenuHost.cs">
       <SubType>Form</SubType>
@@ -407,7 +408,7 @@
   <ItemGroup>
     <Content Include="libs\**\*.*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <TargetPath>libs\%(RecursiveDir)%(Filename)%(Extension)</TargetPath>
+      <TargetPath>%(RecursiveDir)%(Filename)%(Extension)</TargetPath>
     </Content>
     <EmbeddedResource Include="$(IconPngPath)" LogicalName="YTPlayer.Icon.png" />
     <EmbeddedResource Include="WeChatQRCode.jpg" LogicalName="YTPlayer.WeChatQRCode.jpg" />
@@ -489,67 +490,27 @@
     <WriteLinesToFile File="Properties\VersionInfo.g.cs" Lines="@(VersionInfoLines->'%(Text)')" Overwrite="true" Encoding="UTF-8" />
   </Target>
 
-  <Target Name="RelocateManagedDependencies" AfterTargets="CopyFilesToOutputDirectory">
-    <MakeDir Directories="$(OutDir)libs" />
+  <!-- The SDK already copies the native x64 loader next to YTPlayer.App.exe.
+       WebView2 also adds a redundant Content item under runtimes. -->
+  <Target Name="SkipDuplicateWebViewLoader" BeforeTargets="AssignTargetPaths">
     <ItemGroup>
-      <!-- Only move build outputs. The launcher, user files and atomic saves
-           can coexist with a build in the same portable installation. -->
-      <RootDependency Include="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.DestinationSubDirectory)' == ''" />
-      <ManagedDeps Include="@(RootDependency->'$(OutDir)%(Filename)%(Extension)')" />
-      <ManagedDeps Include="$(OutDir)$(TargetFileName);$(OutDir)$(AssemblyName).deps.json;$(OutDir)$(AssemblyName).runtimeconfig.json" />
-      <ManagedDeps Include="$(OutDir)$(AssemblyName).exe" Condition="Exists('$(OutDir)$(AssemblyName).exe')" />
-      <ManagedDeps Include="$(OutDir)$(AssemblyName).pdb" Condition="Exists('$(OutDir)$(AssemblyName).pdb')" />
-      <ManagedDeps Include="$(OutDir)$(AssemblyName).runtimeconfig.dev.json" Condition="Exists('$(OutDir)$(AssemblyName).runtimeconfig.dev.json')" />
+      <Content Remove="@(Content)" Condition="'%(Content.Filename)%(Content.Extension)' == 'WebView2Loader.dll' And '%(Content.Link)' != ''" />
     </ItemGroup>
-    <Copy SourceFiles="@(ManagedDeps)" DestinationFolder="$(OutDir)libs" SkipUnchangedFiles="true" Condition="'@(ManagedDeps)' != ''" />
-    <Delete Files="@(ManagedDeps)" Condition="'@(ManagedDeps)' != ''" />
   </Target>
 
-  <Target Name="CopyUpdaterBinary" AfterTargets="Build">
+  <!-- The player and its native win-x64 dependencies run directly from libs.
+       Keep the .NET Framework updater's JSON assembly separate from the player's. -->
+  <Target Name="CopyUpdaterBinary" AfterTargets="CopyFilesToOutputDirectory">
     <PropertyGroup>
-      <UpdaterOutputDir Condition="'$(SolutionDir)' != ''">$(SolutionDir)Updater\bin\$(Configuration)\</UpdaterOutputDir>
-      <UpdaterOutputDir Condition="'$(SolutionDir)' == ''">$(MSBuildProjectDirectory)\Updater\bin\$(Configuration)\</UpdaterOutputDir>
+      <UpdaterOutputDir>$(MSBuildProjectDirectory)\Updater\bin\$(Configuration)\</UpdaterOutputDir>
     </PropertyGroup>
     <ItemGroup Condition="Exists('$(UpdaterOutputDir)YTPlayer.Updater.exe')">
-      <UpdaterOutputFiles Include="$(UpdaterOutputDir)YTPlayer.Updater.exe" />
-      <UpdaterOutputFiles Include="$(UpdaterOutputDir)YTPlayer.Updater.dll" Condition="Exists('$(UpdaterOutputDir)YTPlayer.Updater.dll')" />
-      <UpdaterOutputFiles Include="$(UpdaterOutputDir)YTPlayer.Updater.runtimeconfig.json" Condition="Exists('$(UpdaterOutputDir)YTPlayer.Updater.runtimeconfig.json')" />
-      <UpdaterOutputFiles Include="$(UpdaterOutputDir)YTPlayer.Updater.deps.json" Condition="Exists('$(UpdaterOutputDir)YTPlayer.Updater.deps.json')" />
-      <UpdaterOutputFiles Include="$(UpdaterOutputDir)YTPlayer.Updater.exe.config" Condition="Exists('$(UpdaterOutputDir)YTPlayer.Updater.exe.config')" />
+      <UpdaterFiles Include="$(UpdaterOutputDir)YTPlayer.Updater.exe;$(UpdaterOutputDir)YTPlayer.Updater.exe.config" />
+      <UpdaterFiles Include="$(UpdaterOutputDir)YTPlayer.Updater.pdb" Condition="Exists('$(UpdaterOutputDir)YTPlayer.Updater.pdb')" />
+      <UpdaterFiles Include="$(UpdaterOutputDir)Newtonsoft.Json.dll" TargetSubdir="updater\" />
     </ItemGroup>
-    <Copy SourceFiles="@(UpdaterOutputFiles)" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" Condition="'@(UpdaterOutputFiles)' != ''" />
-    <!-- CLR/WinForms configuration must stay beside the executable, including for direct launches. -->
-    <Delete Files="$(OutDir)libs\YTPlayer.Updater.exe.config" Condition="Exists('$(OutDir)YTPlayer.Updater.exe.config')" />
+    <Copy SourceFiles="@(UpdaterFiles)" DestinationFiles="@(UpdaterFiles->'$(OutDir)%(TargetSubdir)%(Filename)%(Extension)')" SkipUnchangedFiles="true">
+      <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+    </Copy>
   </Target>
-
-  <Target Name="CopyUpdaterSupportFiles" AfterTargets="CopyUpdaterBinary">
-    <PropertyGroup>
-      <UpdaterOutputDir Condition="'$(SolutionDir)' != ''">$(SolutionDir)Updater\bin\$(Configuration)\</UpdaterOutputDir>
-      <UpdaterOutputDir Condition="'$(SolutionDir)' == ''">$(MSBuildProjectDirectory)\Updater\bin\$(Configuration)\</UpdaterOutputDir>
-    </PropertyGroup>
-    <ItemGroup>
-      <UpdaterSupportFiles Include="$(UpdaterOutputDir)Newtonsoft.Json.dll"
-                            Condition="Exists('$(UpdaterOutputDir)Newtonsoft.Json.dll')" />
-    </ItemGroup>
-    <MakeDir Directories="$(OutDir)libs\updater" />
-    <Copy SourceFiles="@(UpdaterSupportFiles)"
-          DestinationFolder="$(OutDir)libs\updater"
-          SkipUnchangedFiles="true"
-          Condition="'@(UpdaterSupportFiles)' != ''" />
-  </Target>
-
-  <Target Name="RelocateUpdaterDependencies" AfterTargets="CopyUpdaterBinary">
-    <MakeDir Directories="$(OutDir)libs" />
-    <ItemGroup>
-      <UpdaterDeps Include="$(OutDir)YTPlayer.Updater.dll"
-                   Condition="Exists('$(OutDir)YTPlayer.Updater.dll')" />
-      <UpdaterDeps Include="$(OutDir)YTPlayer.Updater.runtimeconfig.json"
-                   Condition="Exists('$(OutDir)YTPlayer.Updater.runtimeconfig.json')" />
-      <UpdaterDeps Include="$(OutDir)YTPlayer.Updater.deps.json"
-                   Condition="Exists('$(OutDir)YTPlayer.Updater.deps.json')" />
-    </ItemGroup>
-    <Copy SourceFiles="@(UpdaterDeps)" DestinationFolder="$(OutDir)libs" SkipUnchangedFiles="true" Condition="'@(UpdaterDeps)' != ''" />
-    <Delete Files="@(UpdaterDeps)" Condition="'@(UpdaterDeps)' != ''" />
-  </Target>
-
 </Project>

@@ -11,7 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="NUnitLite" Version="5.0.0" />
-    <None Include="../../bin/Debug/YTPlayer.Updater.exe.config" Link="Fixtures/YTPlayer.Updater.exe.config" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../bin/Debug/libs/YTPlayer.Updater.exe.config" Link="Fixtures/YTPlayer.Updater.exe.config" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../bin/Debug/libs/nvdaControllerClient64.dll" Link="nvdaControllerClient64.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../bin/Debug/libs/nvdaControllerClient64.dll')" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">

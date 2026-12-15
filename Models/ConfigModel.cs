@@ -74,7 +74,7 @@ namespace YTPlayer.Models
 
         #region UI 和交互设置
 
-        public string UiLanguage { get; set; } = L.DefaultLanguage;
+        public string UiLanguage { get; set; } = L.SystemLanguage;
 
         /// <summary>
         /// 光标跟随播放

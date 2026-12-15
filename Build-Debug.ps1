@@ -131,9 +131,9 @@ if ($exitCode -eq 0) {
         Write-Host "    大小: $([math]::Round($fileInfo.Length / 1KB, 1)) KB" -ForegroundColor Gray
         Write-Host "    修改时间: $($fileInfo.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss'))" -ForegroundColor Gray
     }
-    if (Test-Path "bin\Debug\YTPlayer.Updater.exe") {
-        $fileInfo = Get-Item "bin\Debug\YTPlayer.Updater.exe"
-        Write-Host "  ✓ bin\Debug\YTPlayer.Updater.exe" -ForegroundColor Green
+    if (Test-Path "bin\Debug\libs\YTPlayer.Updater.exe") {
+        $fileInfo = Get-Item "bin\Debug\libs\YTPlayer.Updater.exe"
+        Write-Host "  ✓ bin\Debug\libs\YTPlayer.Updater.exe" -ForegroundColor Green
         Write-Host "    大小: $([math]::Round($fileInfo.Length / 1KB, 1)) KB" -ForegroundColor Gray
         Write-Host "    修改时间: $($fileInfo.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss'))" -ForegroundColor Gray
     }
@@ -143,7 +143,7 @@ if ($exitCode -eq 0) {
     Write-Host "  .\bin\Debug\YTPlayer.exe" -ForegroundColor White
     Write-Host ""
     Write-Host "调试日志位置:" -ForegroundColor Yellow
-    Write-Host "  bin\Debug\Logs\Debug_YYYYMMDD_HHMMSS.log" -ForegroundColor Gray
+    Write-Host "  bin\Debug\libs\Debug_YYYYMMDD_HHMMSS.log" -ForegroundColor Gray
     Write-Host ""
 } else {
     Write-Host "  × 编译失败 (退出代码: $exitCode)" -ForegroundColor Red

@@ -87,7 +87,9 @@ public class LayoutTests
         try
         {
             init.Invoke(null, new object[] { root });
-            Assert.That(ErrorLabel(), Is.EqualTo("Error"));
+            string initial = (string)locale.GetProperty("SystemLanguage", flags)!.GetValue(null)!;
+            Assert.That(ErrorLabel(), Is.EqualTo(initial == "zh-CN" ? "错误" : "Error"));
+            Assert.That(File.Exists(Path.Combine(root, "config.json")), Is.False, "only the player writes preferences");
             Assert.That(Directory.Exists(Path.Combine(root, "languages")), Is.False);
             File.WriteAllText(Path.Combine(root, "config.json"), "{\"UiLanguage\":\"en-US\"}", Encoding.UTF8);
             init.Invoke(null, new object[] { root });
@@ -95,6 +97,10 @@ public class LayoutTests
             File.WriteAllText(Path.Combine(root, "YTPlayer.storage.json"), Newtonsoft.Json.JsonConvert.SerializeObject(
                 new { Mode = "CurrentUser", UserDataDirectory = current }));
             File.WriteAllText(Path.Combine(current, "config.json"), "{\"UiLanguage\":\"zh-CN\"}");
+            init.Invoke(null, new object[] { root });
+            Assert.That(ErrorLabel(), Is.EqualTo("错误"));
+            string libs = Directory.CreateDirectory(Path.Combine(root, "libs")).FullName;
+            File.Move(Path.Combine(root, "YTPlayer.storage.json"), Path.Combine(libs, "YTPlayer.storage.json"));
             init.Invoke(null, new object[] { root });
             Assert.That(ErrorLabel(), Is.EqualTo("错误"));
             File.WriteAllText(Path.Combine(current, "config.json"), "{\"UiLanguage\":\"en-US\"}");
@@ -242,34 +248,40 @@ public class LayoutTests
     }
 
 #if !NET48
-    [TestCase(false), TestCase(true)]
-    public void UpdaterConfigurationSurvivesSessionStaging(bool legacyLayout)
+    [TestCase("libs", "libs")]
+    [TestCase("root", "root")]
+    [TestCase("root", "libs")]
+    public void UpdaterConfigurationSurvivesSessionStaging(string executableLocation, string configLocation)
     {
-        string expected = File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Fixtures", "YTPlayer.Updater.exe.config"));
+        const string name = "YTPlayer.Updater.exe";
+        const string json = "Newtonsoft.Json.dll";
+        string expected = File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Fixtures", name + ".config"));
         string root = Path.Combine(Program.Output, "staging", Guid.NewGuid().ToString("N"));
         string libs = Path.Combine(root, "libs");
         string destination = Path.Combine(root, "session");
-        Directory.CreateDirectory(libs);
-        string configPath = Path.Combine(root, "YTPlayer.Updater.exe.config");
-        // Current packages must not accidentally pick an older configuration left in libs.
-        File.WriteAllText(Path.Combine(libs, Path.GetFileName(configPath)), legacyLayout ? expected : "<configuration />");
-        if (!legacyLayout) File.WriteAllText(configPath, expected);
-        string? previousRoot = Environment.GetEnvironmentVariable("YTPLAYER_ROOT");
-        try
-        {
-            Environment.SetEnvironmentVariable("YTPLAYER_ROOT", root);
-            typeof(YTPlayer.MainForm).GetMethod("CopyUpdaterDependency", BindingFlags.Static | BindingFlags.NonPublic)!
-                .Invoke(null, new object[] { configPath, destination });
-            var config = new System.Xml.XmlDocument();
-            config.Load(Path.Combine(destination, Path.GetFileName(configPath)));
-            Assert.That(config.SelectSingleNode("/configuration/System.Windows.Forms.ApplicationConfigurationSection/add[@key='DpiAwareness']/@value")?.Value,
-                Is.EqualTo("PerMonitorV2"), "the temporary updater must retain its DPI configuration");
-            Assert.That(File.ReadAllText(Path.Combine(destination, Path.GetFileName(configPath))), Is.EqualTo(expected));
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("YTPLAYER_ROOT", previousRoot);
-        }
+        string framework = Directory.CreateDirectory(Path.Combine(libs, "updater")).FullName;
+
+        Assert.That(YTPlayer.Update.UpdaterPayload.Stage(root, destination), Is.Null);
+        File.WriteAllText(Path.Combine(libs, json), "player");
+        File.WriteAllText(Path.Combine(framework, json), "framework");
+        File.WriteAllText(Path.Combine(libs, "playback_retry.json"), "private");
+        File.WriteAllText(Path.Combine(libs, "Debug_1.log"), "private");
+        File.WriteAllText(Path.Combine(root, name), "root");
+        if (executableLocation == "libs")
+            File.WriteAllText(Path.Combine(libs, name), "libs");
+        if (executableLocation == configLocation)
+            File.WriteAllText(Path.Combine(configLocation == "libs" ? root : libs, name + ".config"), "<configuration />");
+        File.WriteAllText(Path.Combine(configLocation == "libs" ? libs : root, name + ".config"), expected);
+
+        string staged = YTPlayer.Update.UpdaterPayload.Stage(root, destination)!;
+        Assert.That(File.ReadAllText(staged), Is.EqualTo(executableLocation));
+        Assert.That(File.ReadAllText(Path.Combine(destination, json)), Is.EqualTo("framework"));
+        Assert.That(Directory.GetFileSystemEntries(destination).Select(Path.GetFileName), Is.EquivalentTo(new[] { name, name + ".config", json }));
+        var config = new System.Xml.XmlDocument();
+        config.Load(staged + ".config");
+        Assert.That(config.SelectSingleNode("/configuration/System.Windows.Forms.ApplicationConfigurationSection/add[@key='DpiAwareness']/@value")?.Value,
+            Is.EqualTo("PerMonitorV2"), "the temporary updater must retain its DPI configuration");
+        Assert.That(File.ReadAllText(staged + ".config"), Is.EqualTo(expected));
     }
 
     private sealed class OfflineUpdateCheckDialog : YTPlayer.Forms.UpdateCheckDialog

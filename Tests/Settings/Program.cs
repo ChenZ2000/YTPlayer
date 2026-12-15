@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using Newtonsoft.Json.Linq;
 using YTPlayer.Core;
@@ -14,6 +15,9 @@ internal static partial class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args is ["--first-language", string display, string expected])
+            return CheckFirstLanguage(display, expected);
+
         YTPlayer.L.Initialize("zh-CN");
         if (args is ["--writer", string index])
         {
@@ -27,8 +31,10 @@ internal static partial class Program
         {
             if (!args.Contains("--downloads-only"))
             {
+                FirstLanguageTests();
                 LyricModeMigration();
                 StorageTests();
+                PortableLayoutTests();
                 RaceIndependentWriters();
             }
             if (!args.Contains("--storage-only")) DownloadTests();
@@ -47,6 +53,61 @@ internal static partial class Program
 
     private static SongLyricLanguagePreference Choice(string id) =>
         new() { SongId = id, SelectedLanguageKeys = new() { "original" } };
+
+    private static void FirstLanguageTests()
+    {
+        // Each process must see its UI culture before the shared catalog loads.
+        foreach (var (display, expected) in new[] {
+            ("zh-CN", "zh-CN"), ("zh-TW", "zh-CN"), ("en-GB", "en-US"), ("ja-JP", "en-US") })
+        {
+            using var child = Process.Start(new ProcessStartInfo
+            {
+                FileName = Environment.ProcessPath!, UseShellExecute = false, CreateNoWindow = true,
+                ArgumentList = { "--first-language", display, expected }
+            })!;
+            Check(child.WaitForExit(20000) && child.ExitCode == 0, "first launch and stored preference for " + display);
+        }
+    }
+
+    private static int CheckFirstLanguage(string display, string expected)
+    {
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(display);
+        string manual = expected == "en-US" ? "zh-CN" : "en-US";
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(manual);
+        string profile = Directory.CreateDirectory(Path.Combine(Root, display)).FullName;
+        Environment.SetEnvironmentVariable("YTPLAYER_ROOT", profile);
+        string path = Path.Combine(profile, "config.json");
+        JObject Read() => JObject.Parse(File.ReadAllText(path));
+        try
+        {
+            var first = Manager.Load();
+            YTPlayer.L.Initialize(first.UiLanguage);
+            Check(first.UiLanguage == expected && (string?)Read()["UiLanguage"] == expected &&
+                YTPlayer.L.Language == expected && CultureInfo.CurrentCulture.Name == manual,
+                "use Windows display language, independently of regional format");
+            first.UiLanguage = manual;
+            first.Volume = 0.31;
+            Manager.Save(first);
+            YTPlayer.L.Initialize(manual);
+            Check(Manager.Load().UiLanguage == manual && (string?)Read()["UiLanguage"] == manual,
+                "keep an explicit choice across loads");
+            foreach (var missing in new JToken?[] { null, JValue.CreateNull(), new JValue("  "), new JArray(1) })
+            {
+                var old = Read();
+                if (missing == null) old.Remove("UiLanguage");
+                else old["UiLanguage"] = missing;
+                old["future"] = 7;
+                File.WriteAllText(path, old.ToString());
+                var migrated = Manager.Load();
+                Check(migrated.UiLanguage == expected && (string?)Read()["UiLanguage"] == expected &&
+                    migrated.Volume == 0.31 && (int?)Read()["future"] == 7,
+                    "repair language without resetting the profile, even after a language switch");
+            }
+            Console.WriteLine($"PASS {display} -> {expected}, manual {manual}");
+            return 0;
+        }
+        catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
+    }
 
     private static void LyricModeMigration()
     {
@@ -143,7 +204,7 @@ internal static partial class Program
         recovered.DeviceId = "after corruption";
         store.Save(recovered);
         Check(store.Load().DeviceId == recovered.DeviceId &&
-            File.ReadAllText(Directory.GetFiles(Root, "account.corrupted.*.json").Single()) == "{invalid", "back up malformed state before recovering");
+            File.ReadAllText(Directory.GetFiles(Path.Combine(Root, "libs"), "account.corrupted.*.json").Single()) == "{invalid", "back up malformed state before recovering");
         var stable = Manager.Load();
         string prior = File.ReadAllText(path);
         using (var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete)))
@@ -157,6 +218,13 @@ internal static partial class Program
         string target = Directory.CreateDirectory(Path.Combine(Root, "migrated")).FullName;
         File.Copy(path, Path.Combine(target, "config.json"));
         ApplicationStorage.WriteModePointer(ApplicationStorageMode.CurrentUser, target);
+        string pointer = Path.Combine(Root, "libs", "YTPlayer.storage.json");
+        string oldPointer = Path.Combine(Root, "YTPlayer.storage.json");
+        Check(File.Exists(pointer) && !File.Exists(oldPointer), "current-user pointer lives under libs");
+        File.Move(pointer, oldPointer);
+        ApplicationStorage.RefreshMode();
+        Check(ApplicationStorage.CurrentDataDirectory == target && File.Exists(pointer) && !File.Exists(oldPointer),
+            "old storage pointer survives a portable upgrade");
         using (var locked = new FileStream(ApplicationStorage.ModeFilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
             try { Manager.Save(first); throw new Exception("ignored a locked storage pointer"); }
@@ -166,7 +234,37 @@ internal static partial class Program
         Manager.Save(first);
         Check(Manager.GetConfigFilePath() == Path.Combine(target, "config.json") && Manager.Load().ControlBarHidden, "next operation observes changed storage pointer");
         ApplicationStorage.WriteModePointer(ApplicationStorageMode.Portable, Root);
+        Check(!File.Exists(pointer) && !File.Exists(oldPointer), "portable mode has no leftover pointer");
         Manager.Reset();
+        Check(Manager.GetConfigFilePath() == Path.Combine(Root, "config.json") &&
+            store.GetFilePath() == Path.Combine(Root, "account.json"), "portable account and preferences stay at the root");
+    }
+
+    private static void PortableLayoutTests()
+    {
+        string root = Directory.CreateDirectory(Path.Combine(Root, "portable")).FullName;
+        string libs = Directory.CreateDirectory(Path.Combine(root, "libs")).FullName;
+        string native = Directory.CreateDirectory(Path.Combine(root, "runtimes", "win-x64", "native")).FullName;
+        File.WriteAllText(Path.Combine(root, "YTPlayer.exe"), "launcher");
+        File.WriteAllText(Path.Combine(libs, "YTPlayer.App.exe"), "player");
+        File.WriteAllText(Path.Combine(root, "YTPlayer.exe.config"), "default");
+        File.WriteAllText(Path.Combine(libs, "YTPlayer.exe.config"), "default");
+        File.WriteAllText(Path.Combine(libs, "YTPlayer.Updater.exe.config"), "default");
+        File.WriteAllText(Path.Combine(libs, "YTPlayer.pdb"), "symbols");
+        File.WriteAllText(Path.Combine(libs, "WebView2Loader.dll"), "native");
+        string[] personal = { "config.json", "account.json", "YTPlayer.Updater.exe.config", "YTPlayer.pdb",
+            Path.Combine("runtimes", "win-x64", "native", "WebView2Loader.dll"), "custom.txt" };
+        foreach (string file in personal) File.WriteAllText(Path.Combine(root, file), "preserve");
+
+        YTPlayer.Utils.PortableUpgrade.RetireOldOutputs(root);
+        YTPlayer.Utils.PortableUpgrade.RetireOldOutputs(root);
+        Check(!File.Exists(Path.Combine(root, "YTPlayer.exe.config")) &&
+            File.ReadAllText(Path.Combine(libs, "YTPlayer.exe.config")) == "default", "only retire a duplicate launcher configuration");
+        Check(personal.All(file => File.ReadAllText(Path.Combine(root, file)) == "preserve"),
+            "upgrades keep profiles, custom settings, unknown binaries and personal files");
+        File.Delete(Path.Combine(native, "WebView2Loader.dll"));
+        YTPlayer.Utils.PortableUpgrade.RetireOldOutputs(root);
+        Check(!Directory.Exists(Path.Combine(root, "runtimes")), "old runtime folders are retired only when empty");
     }
 
     private static void RaceIndependentWriters()

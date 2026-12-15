@@ -19,6 +19,10 @@ internal static partial class Program
         parts.Reverse();
         foreach (var p in parts) p.Enabled = true;
         Check(DownloadFileHelper.FormatName(song, parts, 3) == "123456 - 2025 - 夏日来信 - 林夏 - 海边的风 - 03", "all fields in specified order");
+        string downloadPath = ConfigManager.GetFullDownloadPath(Manager.Load().DownloadDirectory);
+        Check(downloadPath == Path.Combine(Root, "Downloads") && !Directory.Exists(downloadPath), "loading settings leaves Downloads uncreated");
+        DownloadFileHelper.BuildLyricFilePath(downloadPath, song);
+        Check(Directory.Exists(downloadPath), "first lyric download creates the configured destination");
         string audio = DownloadFileHelper.BuildFilePath(Root, song, QualityLevel.Master, parts: parts);
         string lrc = DownloadFileHelper.BuildLyricFilePath(Root, song, parts);
         Check(Path.ChangeExtension(audio, ".lrc") == lrc, "audio and lyrics agree");

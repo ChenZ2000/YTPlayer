@@ -22,7 +22,7 @@ namespace YTPlayer.Core.Auth
         };
 
         internal static string LogPath => Environment.GetEnvironmentVariable("YTPLAYER_LOGIN_DIAGNOSTICS")
-            ?? Path.Combine(PathHelper.ApplicationRootDirectory, "logs", "login-protocol.jsonl");
+            ?? Path.Combine(PathHelper.LibsDirectory, "login-protocol.jsonl");
 
         internal static JObject Schema(JObject? data) => data == null ? new JObject() : new JObject(data.Properties()
             .Where(p => Fields.Contains(p.Name)).Select(p => new JProperty(p.Name, p.Value.Type.ToString())));

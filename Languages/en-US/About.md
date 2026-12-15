@@ -16,7 +16,9 @@ Search for music, download songs, discover similar tracks and customize Personal
 
 Press F11 to switch between In-app lyrics, Lyrics off and Desktop lyrics. With Desktop lyrics, your screen reader can read lyrics anywhere. Open Help → Keyboard shortcuts for the full list of commands.
 
-Switch between English and Simplified Chinese under File and actions → Language.
+On first launch, YTPlayer chooses English or Simplified Chinese based on your Windows display language. Switch languages at any time under File and actions → Language. Changes take effect immediately.
+
+Choose Help → Check for updates to get the latest version. Updates keep your language preference, account and downloads.
 
 ---
 - Version {{Version}}

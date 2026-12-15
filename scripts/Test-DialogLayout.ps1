@@ -14,7 +14,7 @@ Push-Location $repoRoot
 try {
     & $MSBuildPath YTPlayer.sln /t:Build /p:Configuration=Debug /p:Platform=x64 /m /nologo /v:minimal /fl "/flp:logfile=$reportRoot\build.log;verbosity=normal"
     if ($LASTEXITCODE -ne 0) { throw 'Debug solution build failed.' }
-    $updaterConfigPath = Join-Path $repoRoot 'bin\Debug\YTPlayer.Updater.exe.config'
+    $updaterConfigPath = Join-Path $repoRoot 'bin\Debug\libs\YTPlayer.Updater.exe.config'
     if (!(Test-Path -LiteralPath $updaterConfigPath)) { throw 'Updater configuration is missing beside its executable.' }
     [xml]$updaterConfig = Get-Content -LiteralPath $updaterConfigPath -Encoding UTF8 -Raw
     $dpiSetting = $updaterConfig.SelectSingleNode('/configuration/System.Windows.Forms.ApplicationConfigurationSection/add[@key="DpiAwareness"]')

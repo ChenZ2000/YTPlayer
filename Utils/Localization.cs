@@ -18,6 +18,7 @@ namespace YTPlayer
     /// </summary>
     internal static class L
     {
+        // English remains the source and the fallback for missing translations.
         internal const string DefaultLanguage = "en-US";
         internal const string ResourcePrefix = "YTPlayer.Languages.";
         private static readonly Regex FormatSlot = new Regex(@"\{\d+(?:,-?\d+)?(?::[^{}]+)?\}", RegexOptions.CultureInvariant);
@@ -25,9 +26,24 @@ namespace YTPlayer
         private static readonly Lazy<Dictionary<string, LanguagePack>> Languages =
             new Lazy<Dictionary<string, LanguagePack>>(LoadLanguages);
 
+        // Capture Windows' display culture before Initialize changes the UI
+        // culture. Regional formats and the OS installation language can differ.
+        internal static string SystemLanguage { get; } = MatchDisplayLanguage(CultureInfo.CurrentUICulture);
+
+        internal static string MatchDisplayLanguage(CultureInfo display)
+        {
+            var available = Languages.Value;
+            if (available.TryGetValue(display.Name, out var exact)) return exact.Locale;
+
+            // For example, zh-HK and zh-TW can use the built-in zh-CN pack.
+            string language = display.TwoLetterISOLanguageName;
+            return available.Values.FirstOrDefault(pack =>
+                pack.Culture.TwoLetterISOLanguageName == language)?.Locale ?? DefaultLanguage;
+        }
+
         // Publish a whole, fully validated catalog in one assignment. Worker threads
         // that format a message during a switch use a consistent language and culture.
-        private static volatile LanguagePack _current = English;
+        private static volatile LanguagePack _current = Languages.Value[SystemLanguage];
         internal static string Language => _current.Locale;
         internal static CultureInfo Culture => _current.Culture;
 
@@ -49,11 +65,8 @@ namespace YTPlayer
 
         internal static void Initialize(string? requested)
         {
-            LanguagePack selected = English;
-            if (!string.IsNullOrWhiteSpace(requested) &&
-                !string.Equals(requested, DefaultLanguage, StringComparison.OrdinalIgnoreCase) &&
-                Languages.Value.TryGetValue(requested!.Trim(), out var pack))
-                selected = pack;
+            string language = string.IsNullOrWhiteSpace(requested) ? SystemLanguage : requested!.Trim();
+            var selected = Languages.Value.TryGetValue(language, out var pack) ? pack : English;
 
             // Don't change CurrentCulture. Formatting protocol numbers and storage
             // keys must be independent of the interface language.
@@ -156,7 +169,9 @@ namespace YTPlayer
             try
             {
                 string directory = applicationRoot;
-                string pointerFile = Path.Combine(applicationRoot, "YTPlayer.storage.json");
+                const string pointerName = "YTPlayer.storage.json";
+                string pointerFile = Path.Combine(applicationRoot, "libs", pointerName);
+                if (!File.Exists(pointerFile)) pointerFile = Path.Combine(applicationRoot, pointerName);
                 if (File.Exists(pointerFile))
                 {
                     var pointer = ReadPreferences(pointerFile);

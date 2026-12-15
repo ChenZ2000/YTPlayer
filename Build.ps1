@@ -123,9 +123,9 @@ if ($exitCode -eq 0) {
         Write-Host "    大小: $([math]::Round($fileInfo.Length / 1KB, 1)) KB" -ForegroundColor Gray
         Write-Host "    修改时间: $($fileInfo.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss'))" -ForegroundColor Gray
     }
-    if (Test-Path "bin\Release\YTPlayer.Updater.exe") {
-        $fileInfo = Get-Item "bin\Release\YTPlayer.Updater.exe"
-        Write-Host "  ✓ bin\Release\YTPlayer.Updater.exe" -ForegroundColor Green
+    if (Test-Path "bin\Release\libs\YTPlayer.Updater.exe") {
+        $fileInfo = Get-Item "bin\Release\libs\YTPlayer.Updater.exe"
+        Write-Host "  ✓ bin\Release\libs\YTPlayer.Updater.exe" -ForegroundColor Green
         Write-Host "    大小: $([math]::Round($fileInfo.Length / 1KB, 1)) KB" -ForegroundColor Gray
         Write-Host "    修改时间: $($fileInfo.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss'))" -ForegroundColor Gray
     }

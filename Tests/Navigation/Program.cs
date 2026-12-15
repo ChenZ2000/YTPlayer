@@ -33,7 +33,7 @@ internal static partial class Program
         Directory.CreateDirectory(root);
         Environment.SetEnvironmentVariable("YTPLAYER_ROOT", root);
         bool english = args.Contains("--language", StringComparer.Ordinal);
-        L.Initialize(english ? null : "zh-CN");
+        L.Initialize(english ? "en-US" : "zh-CN");
         Control.CheckForIllegalCrossThreadCalls = true;
         int exitCode = 1;
         using var context = new ApplicationContext();

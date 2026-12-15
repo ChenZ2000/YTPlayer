@@ -64,13 +64,19 @@ internal static class RegressionTests
             service.ReportSongStarted(context);service.ReportSongCompleted(context,PlaybackEndReason.Stopped);
             await service.DrainAsync(TimeSpan.FromMilliseconds(100));
         }
-        string retry=Path.Combine(PathHelper.ApplicationRootDirectory,"Logs","playback_retry.json");
+        string retry=Path.Combine(PathHelper.LibsDirectory,"playback_retry.json");
+        string legacy=Path.Combine(PathHelper.ApplicationRootDirectory,"Logs","playback_retry.json");
+        Program.Check(!Directory.Exists(Path.GetDirectoryName(legacy)), "reporting creates no Logs directory");
         var persisted=JArray.Parse(File.ReadAllText(retry));
         Program.Check(persisted.Count==2,"shutdown persists inflight and queued operations");
         Program.Check(!File.ReadAllText(retry).Contains("fixture"),"retry journal contains no session token");
+        Directory.CreateDirectory(Path.GetDirectoryName(legacy)!);
+        File.WriteAllText(legacy,new JArray(persisted[0]!).ToString());
+        File.WriteAllText(retry,new JArray(persisted[1]!).ToString());
         handler.Block=false;
         using(var restored=new PlaybackReportingService(client)) await restored.DrainAsync(TimeSpan.FromSeconds(1));
         Program.Check(handler.Requests.Count==before+2,"same-account pending events are restored");
+        Program.Check(!File.Exists(legacy) && !File.Exists(retry),"legacy and current reports are consumed once");
 
         using(var service=new PlaybackReportingService(client))
         {

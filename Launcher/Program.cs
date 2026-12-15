@@ -18,23 +18,26 @@ namespace YTPlayer.Launcher
         private const string RootEnvVar = "YTPLAYER_ROOT";
         private static readonly Version FallbackDesktopRuntime = new Version(10, 0, 0);
         private static readonly string LauncherLogPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "YTPlayer",
-            "logs",
-            "launcher.log");
+            AppDomain.CurrentDomain.BaseDirectory, LibsFolderName, "launcher.log");
 
         [STAThread]
         private static void Main(string[] args)
         {
             try
             {
-                L.InitializeFromProfile(AppDomain.CurrentDomain.BaseDirectory);
+                string rootDir = AppDomain.CurrentDomain.BaseDirectory;
+                string libsDir = Path.Combine(rootDir, LibsFolderName);
+                string configPath = Path.Combine(libsDir, "YTPlayer.exe.config");
+                if (File.Exists(configPath))
+                {
+                    AppDomain.CurrentDomain.SetData("APP_CONFIG_FILE", configPath);
+                }
+
+                L.InitializeFromProfile(rootDir);
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 ThemeManager.Initialize();
 
-                string rootDir = AppDomain.CurrentDomain.BaseDirectory;
-                string libsDir = Path.Combine(rootDir, LibsFolderName);
                 string mainExe = Path.Combine(libsDir, MainExeName);
                 string mainDll = Path.Combine(libsDir, MainDllName);
 
@@ -238,12 +241,6 @@ namespace YTPlayer.Launcher
         {
             try
             {
-                string? dir = Path.GetDirectoryName(LauncherLogPath);
-                if (!string.IsNullOrWhiteSpace(dir))
-                {
-                    Directory.CreateDirectory(dir);
-                }
-
                 string line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] {message}";
                 File.AppendAllText(LauncherLogPath, line + Environment.NewLine);
             }

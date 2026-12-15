@@ -15,8 +15,13 @@ internal static partial class Program
 
     private static void CheckLanguageFiles()
     {
-        Check(L.Language == "en-US" && new ConfigModel().UiLanguage == "en-US" && L.T("Error") == "Error",
-            "first run uses English source strings");
+        Check(L.Language == "en-US" && L.DefaultLanguage == "en-US" && L.T("Error") == "Error",
+            "English remains the source language");
+        Check(new ConfigModel().UiLanguage == L.SystemLanguage, "new settings use the original Windows display language");
+        foreach (string tag in new[] { "zh-CN", "zh-Hans", "zh-TW", "zh-HK", "zh-MO", "zh-SG" })
+            Check(L.MatchDisplayLanguage(CultureInfo.GetCultureInfo(tag)) == "zh-CN", "Chinese UI for " + tag);
+        Check(L.MatchDisplayLanguage(CultureInfo.GetCultureInfo("en-GB")) == "en-US" &&
+            L.MatchDisplayLanguage(CultureInfo.InvariantCulture) == "en-US", "English variants and invariant fallback");
         var assembly = typeof(MainForm).Assembly;
         var resources = assembly.GetManifestResourceNames();
         Check(resources.Contains("YTPlayer.Icon.png") && resources.Contains("YTPlayer.WeChatQRCode.jpg") &&

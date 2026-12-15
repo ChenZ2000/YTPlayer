@@ -10,7 +10,7 @@ namespace YTPlayer.Utils
 {
     /// <summary>
     /// 详细的调试日志记录器 - 用于捕获卡顿、死锁和异常
-    /// 日志文件位于：应用程序目录/Logs/
+    /// 日志文件位于：应用程序目录/libs/
     /// </summary>
     public static class DebugLogger
     {
@@ -54,8 +54,7 @@ namespace YTPlayer.Utils
 
             try
             {
-                string appDir = PathHelper.ApplicationRootDirectory;
-                _logDirectory = Path.Combine(appDir, "Logs");
+                _logDirectory = PathHelper.LibsDirectory;
 
                 if (!Directory.Exists(_logDirectory))
                 {
