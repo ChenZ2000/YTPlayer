@@ -1,0 +1,7 @@
+<Project>
+  <!-- Keep developer checkout paths out of distributed binaries and symbols.
+       Local Debug builds retain source paths for Visual Studio breakpoints. -->
+  <PropertyGroup Condition="'$(PathMap)' == '' and ('$(Configuration)' == 'Release' or '$(PortableBuild)' == 'true')">
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
+  </PropertyGroup>
+</Project>

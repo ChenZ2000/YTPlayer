@@ -84,16 +84,17 @@ namespace YTPlayer.Core
         /// </summary>
         private void EnsureConfigDirectoryExists()
         {
+            string directory = ConfigDirectory;
             try
             {
-                if (!Directory.Exists(ConfigDirectory))
+                if (!Directory.Exists(directory))
                 {
-                    Directory.CreateDirectory(ConfigDirectory);
+                    Directory.CreateDirectory(directory);
                 }
             }
             catch (Exception ex)
             {
-                throw new InvalidOperationException(L.F($"Cannot create settings folder. {ConfigDirectory}"), ex);
+                throw new InvalidOperationException(L.F($"Could not create the settings folder “{directory}”.\r\n{ex.Message}"), ex);
             }
         }
 
@@ -106,12 +107,16 @@ namespace YTPlayer.Core
                     return;
                 }
 
-                if (!IsDevelopmentBuildDirectory(ConfigDirectory))
+                if (ApplicationStorage.IsCurrentUserInstalled || !IsDevelopmentBuildDirectory(ConfigDirectory))
                 {
                     return;
                 }
 
                 string projectRoot = Path.GetFullPath(Path.Combine(ConfigDirectory, "..", ".."));
+                if (!File.Exists(Path.Combine(projectRoot, "YTPlayer.csproj")))
+                {
+                    return;
+                }
                 string legacyPath = Path.Combine(projectRoot, "config.json");
                 if (!File.Exists(legacyPath))
                 {
@@ -148,7 +153,6 @@ namespace YTPlayer.Core
         public static string GetDefaultDownloadPath()
         {
             // 返回相对路径：程序目录的 Downloads 文件夹
-            // 例如：如果程序在 D:\Program\YTPlayer\bin\Debug\，则返回 .\Downloads
             return Path.Combine(".", "Downloads");
         }
 

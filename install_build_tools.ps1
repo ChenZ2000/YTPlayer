@@ -75,10 +75,10 @@ try {
         Write-Host ""
 
         # 检测 MSBuild 路径
-        $msbuildPaths = @(
-            "C:\Program Files\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe",
-            "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe"
-        )
+        $msbuildPaths = foreach ($folder in 'ProgramFiles', 'ProgramFilesX86') {
+            $base = [Environment]::GetFolderPath($folder)
+            if ($base) { Join-Path $base 'Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe' }
+        }
 
         Write-Host "[3/3] 验证 MSBuild 安装..." -ForegroundColor Yellow
         foreach ($path in $msbuildPaths) {

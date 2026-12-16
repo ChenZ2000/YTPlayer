@@ -58,7 +58,7 @@ internal static class Program
 [TestFixture, Apartment(ApartmentState.STA)]
 public class LayoutTests
 {
-    internal static Form CreateUpdater()
+    internal static Form CreateUpdater(string? target = null)
     {
         var assembly = Assembly.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "YTPlayer.Updater.exe"));
         string session = Path.Combine(Program.Output, "sessions", Guid.NewGuid().ToString("N"));
@@ -68,7 +68,7 @@ public class LayoutTests
         var plan = Activator.CreateInstance(assembly.GetType("YTPlayer.Update.UpdatePlan", true)!);
         plan!.GetType().GetProperty("TargetVersion")!.SetValue(plan, "2.0.0");
         var optionsType = assembly.GetType("YTPlayer.Updater.UpdaterOptions", true)!;
-        var options = optionsType.GetMethod("Parse")!.Invoke(null, new object[] { new[] { "--plan", planPath, "--target", Program.Output } });
+        var options = optionsType.GetMethod("Parse")!.Invoke(null, new object[] { new[] { "--plan", planPath, "--target", target ?? Program.Output } });
         return (Form)Activator.CreateInstance(assembly.GetType("YTPlayer.Updater.UpdaterForm", true)!, plan, options)!;
     }
 
@@ -81,11 +81,16 @@ public class LayoutTests
         string folder = AppDomain.CurrentDomain.BaseDirectory;
         var locale = Assembly.LoadFrom(Path.Combine(folder, executable)).GetType("YTPlayer.L", true)!;
         var init = locale.GetMethod("InitializeFromProfile", flags)!;
+        var directory = locale.Assembly.GetType("YTPlayer.Utils.ProfilePaths", true)!.GetProperty("CurrentUserDirectory", flags)!;
+        var original = directory.GetValue(null);
         string root = Path.Combine(Program.Output, "language", Guid.NewGuid().ToString("N"));
         var current = Directory.CreateDirectory(Path.Combine(root, "user")).FullName;
+        var other = Directory.CreateDirectory(Path.Combine(root, "other")).FullName;
         string ErrorLabel() => (string)locale.GetMethod("T", flags)!.Invoke(null, new object?[] { "Error", null })!;
         try
         {
+            directory.SetValue(null, new Func<string>(() => current));
+            File.WriteAllText(Path.Combine(other, "config.json"), "{\"UiLanguage\":\"en-US\"}");
             init.Invoke(null, new object[] { root });
             string initial = (string)locale.GetProperty("SystemLanguage", flags)!.GetValue(null)!;
             Assert.That(ErrorLabel(), Is.EqualTo(initial == "zh-CN" ? "错误" : "Error"));
@@ -95,12 +100,15 @@ public class LayoutTests
             init.Invoke(null, new object[] { root });
             Assert.That(ErrorLabel(), Is.EqualTo("Error"));
             File.WriteAllText(Path.Combine(root, "YTPlayer.storage.json"), Newtonsoft.Json.JsonConvert.SerializeObject(
-                new { Mode = "CurrentUser", UserDataDirectory = current }));
+                new { Mode = "CurrentUser", UserDataDirectory = other }));
             File.WriteAllText(Path.Combine(current, "config.json"), "{\"UiLanguage\":\"zh-CN\"}");
             init.Invoke(null, new object[] { root });
             Assert.That(ErrorLabel(), Is.EqualTo("错误"));
             string libs = Directory.CreateDirectory(Path.Combine(root, "libs")).FullName;
             File.Move(Path.Combine(root, "YTPlayer.storage.json"), Path.Combine(libs, "YTPlayer.storage.json"));
+            init.Invoke(null, new object[] { root });
+            Assert.That(ErrorLabel(), Is.EqualTo("错误"));
+            File.WriteAllText(Path.Combine(libs, "YTPlayer.storage.json"), "{\"Mode\":\"CurrentUser\"}");
             init.Invoke(null, new object[] { root });
             Assert.That(ErrorLabel(), Is.EqualTo("错误"));
             File.WriteAllText(Path.Combine(current, "config.json"), "{\"UiLanguage\":\"en-US\"}");
@@ -109,8 +117,35 @@ public class LayoutTests
         }
         finally
         {
+            directory.SetValue(null, original);
             locale.GetMethod("Initialize", flags)!.Invoke(null, new object[] { Program.Locale });
         }
+    }
+
+    [Test]
+    public void UpdateLeavesExistingProfileFilesAlone()
+    {
+        string root = Path.Combine(Program.Output, "update", Guid.NewGuid().ToString("N"));
+        string target = Directory.CreateDirectory(Path.Combine(root, "installed")).FullName;
+        string payload = Directory.CreateDirectory(Path.Combine(root, "payload")).FullName;
+        Directory.CreateDirectory(Path.Combine(target, "libs"));
+        Directory.CreateDirectory(Path.Combine(payload, "libs"));
+        string[] localFiles = { "config.json", "account.json", @"libs\YTPlayer.storage.json" };
+        foreach (string name in localFiles)
+        {
+            File.WriteAllText(Path.Combine(target, name), "existing");
+            File.WriteAllText(Path.Combine(payload, name.ToUpperInvariant()), "foreign");
+        }
+        File.WriteAllText(Path.Combine(payload, "YTPlayer.storage.json"), "foreign");
+        File.WriteAllText(Path.Combine(payload, @"libs\YTPlayer.Updater.exe.config"), "updated");
+        using Form form = CreateUpdater(target);
+        var apply = form.GetType().GetMethod("ApplyUpdateAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var task = (System.Threading.Tasks.Task)apply.Invoke(form, new object[] { payload, CancellationToken.None })!;
+        task.GetAwaiter().GetResult();
+        foreach (string name in localFiles)
+            Assert.That(File.ReadAllText(Path.Combine(target, name)), Is.EqualTo("existing"), name);
+        Assert.That(File.Exists(Path.Combine(target, "YTPlayer.storage.json")), Is.False);
+        Assert.That(File.ReadAllText(Path.Combine(target, @"libs\YTPlayer.Updater.exe.config")), Is.EqualTo("updated"));
     }
 
     private sealed class RecordedProgress : IProgress<YTPlayer.Update.UpdateDownloadProgress>

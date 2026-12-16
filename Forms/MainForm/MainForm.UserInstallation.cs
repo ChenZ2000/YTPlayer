@@ -87,10 +87,19 @@ namespace YTPlayer
             }
 
             bool installToCurrentUser = !ApplicationStorage.IsCurrentUserInstalled;
-            string prompt = installToCurrentUser
-                ? L.T("This moves your account and settings to %userprofile%\\Documents\\YTPlayer. Continue?")
-                : L.T("This moves your account and settings back to the launcher folder. Continue?");
             string title = installToCurrentUser ? InstallToCurrentUserMenuText : PackagePortableMenuText;
+            string prompt;
+            try
+            {
+                prompt = installToCurrentUser
+                    ? L.F($"Move your account and settings to {ApplicationStorage.CurrentUserDataDirectory}?")
+                    : L.T("This moves your account and settings back to the launcher folder. Continue?");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
 
             DialogResult confirm = MessageBox.ShowContinueCancel(
                 this,

@@ -20,7 +20,8 @@ Windows 10/11 x64。主程序需要 .NET 10 桌面运行时，启动器会检查
 ### 便携包与个人数据
 
 - 全新解压后，根目录只有 `YTPlayer.exe` 和 `libs`。后者包含主程序、更新器、依赖库和运行时配置。移动易听时请一起移动整个文件夹。
-- 使用便携模式时，易听把设置保存在 `config.json`，把账号信息保存在 `account.json`，两个文件都在 `YTPlayer.exe` 旁。使用当前用户存储模式时，易听沿用原来的数据目录。
+- 默认使用便携模式，设置文件 `config.json` 和账号文件 `account.json` 都保存在 `YTPlayer.exe` 旁。分享程序时，请使用原始 ZIP，避免把个人数据一起发给别人。
+- 选择 **文件/操作 → 安装到当前 Windows 用户**，易听会将这两个文件移到当前用户“文档”下的 `YTPlayer` 文件夹。确认前可查看实际路径。切换 Windows 账号后，易听会使用该账号自己的数据。选择 **打包为便携版** 可将当前账号的文件移回程序目录。
 - 首次下载或选择 **文件/操作 → 打开下载目录** 时，易听才会创建下载文件夹。升级前已有的下载文件夹会保留。
 
 ### Getting started in English
@@ -29,7 +30,9 @@ Download `YTPlayer-2.9.1.zip` from the [latest release](https://github.com/ChenZ
 
 On first launch, YTPlayer selects Simplified Chinese if your Windows display language is Chinese. Otherwise, it selects English. To switch from Chinese to English, choose **文件/操作 → 界面语言 / Language → English**. YTPlayer saves your choice and keeps it when you update.
 
-Choose **Help → Check for updates** to upgrade. In portable mode, `config.json` and `account.json` stay next to `YTPlayer.exe`. YTPlayer creates your download folder the first time you download a file or choose **File and actions → Open download folder**.
+Choose **Help → Check for updates** to upgrade. In portable mode, `config.json` and `account.json` stay next to `YTPlayer.exe`. Choose **File and actions → Install for the current Windows user** to keep separate settings and accounts for each Windows user. Check the destination folder before you confirm. To share YTPlayer, send the original ZIP.
+
+YTPlayer creates your download folder the first time you download a file or choose **File and actions → Open download folder**.
 
 Enter a song title and press Enter. Use the arrow keys to browse, Enter to play and `Shift+F10` to open the context menu. Press `F11` to cycle through lyric modes. Desktop lyrics work with your screen reader even when you switch to another app. See [Keyboard shortcuts](Languages/en-US/KeyboardShortcuts.md) or open **Help → Keyboard shortcuts** in YTPlayer.
 
@@ -149,7 +152,9 @@ pwsh -File .\Build.ps1
 
 主程序、x64 依赖、更新器、运行时配置和调试符号都在 `libs` 中。启动器读取 `libs\YTPlayer.exe.config`。更新时，主程序将 `libs\YTPlayer.Updater.exe`、配套配置和 `libs\updater\Newtonsoft.Json.dll` 复制到临时目录，并在该目录写入更新计划。安装完成后，更新器重新启动根目录的 `YTPlayer.exe`。
 
-构建完成后，用 PowerShell 7 按本次 x64 构建清单打包。脚本只收集程序文件，避免把本机账号、日志或下载内容放入压缩包。
+安装到当前用户后，`libs\YTPlayer.storage.json` 只记录存储模式。主程序、启动器和更新器从 Windows 获取当前用户的“文档”位置，忽略旧标记中的 `UserDataDirectory`。若“文档”已重定向且新位置没有易听数据，易听会继续使用当前用户原有的 `Documents\YTPlayer` 中的配置或账号。主程序会在目录可写时自动清理旧标记中的绝对路径。
+
+构建完成后，用 PowerShell 7 按本次 x64 构建清单打包。脚本只收集程序文件，避免把本机账号、日志或下载内容放入压缩包。Release 构建会隐藏调试符号中的本机源码路径。分发 Debug 包时可在 MSBuild 命令中加入 `/p:PortableBuild=true` 启用同样的处理。
 
 ```powershell
 $version = (Get-Content -LiteralPath .\version.txt -Raw -Encoding utf8).Trim()

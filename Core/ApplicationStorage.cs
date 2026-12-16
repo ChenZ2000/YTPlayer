@@ -74,13 +74,11 @@ namespace YTPlayer.Core
 
     internal static class ApplicationStorage
     {
-        internal const string AccountFileName = "account.json";
-        internal const string ConfigFileName = "config.json";
-        private const string StoragePointerFileName = "YTPlayer.storage.json";
+        internal const string AccountFileName = ProfilePaths.AccountName;
+        internal const string ConfigFileName = ProfilePaths.ConfigName;
 
         private static bool _initialized;
         private static ApplicationStorageMode _currentMode;
-        private static string? _currentDataDirectory;
 
         internal static object SyncRoot { get; } = new object();
 
@@ -99,28 +97,11 @@ namespace YTPlayer.Core
             }
         }
 
-        internal static string CurrentUserDataDirectory
-        {
-            get
-            {
-                string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                if (string.IsNullOrWhiteSpace(userProfile))
-                {
-                    userProfile = Environment.GetEnvironmentVariable("USERPROFILE") ?? string.Empty;
-                }
+        internal static string CurrentUserDataDirectory => ProfilePaths.CurrentUserDirectory();
 
-                if (string.IsNullOrWhiteSpace(userProfile))
-                {
-                    userProfile = PortableDataDirectory;
-                }
+        internal static string ModeFilePath => ProfilePaths.Marker(PortableDataDirectory);
 
-                return Path.GetFullPath(Path.Combine(userProfile, "Documents", "YTPlayer"));
-            }
-        }
-
-        internal static string ModeFilePath => Path.Combine(PathHelper.LibsDirectory, StoragePointerFileName);
-
-        internal static string LegacyModeFilePath => Path.Combine(PortableDataDirectory, StoragePointerFileName);
+        internal static string LegacyModeFilePath => ProfilePaths.LegacyMarker(PortableDataDirectory);
 
         internal static ApplicationStorageMode CurrentMode
         {
@@ -134,17 +115,8 @@ namespace YTPlayer.Core
             }
         }
 
-        internal static string CurrentDataDirectory
-        {
-            get
-            {
-                lock (SyncRoot)
-                {
-                    EnsureInitializedCore();
-                    return _currentDataDirectory ?? PortableDataDirectory;
-                }
-            }
-        }
+        internal static string CurrentDataDirectory =>
+            IsCurrentUserInstalled ? CurrentUserDataDirectory : PortableDataDirectory;
 
         internal static string ConfigFilePath => Path.Combine(CurrentDataDirectory, ConfigFileName);
 
@@ -152,7 +124,7 @@ namespace YTPlayer.Core
 
         internal static bool IsCurrentUserInstalled => CurrentMode == ApplicationStorageMode.CurrentUser;
 
-        internal static void WriteModePointer(ApplicationStorageMode mode, string targetDirectory)
+        internal static void WriteModePointer(ApplicationStorageMode mode)
         {
             lock (SyncRoot)
             {
@@ -165,46 +137,24 @@ namespace YTPlayer.Core
                     return;
                 }
 
-                string directory = string.IsNullOrWhiteSpace(targetDirectory)
-                    ? CurrentUserDataDirectory
-                    : Path.GetFullPath(targetDirectory);
-
-                string? modeDirectory = Path.GetDirectoryName(modeFilePath);
-                if (!string.IsNullOrWhiteSpace(modeDirectory))
-                {
-                    Directory.CreateDirectory(modeDirectory);
-                }
-
-                var pointer = new StoragePointer
-                {
-                    Mode = "CurrentUser",
-                    UserDataDirectory = directory
-                };
-
-                StorageTransaction.WriteJson(modeFilePath, JObject.FromObject(pointer));
+                Directory.CreateDirectory(Path.GetDirectoryName(modeFilePath)!);
+                StorageTransaction.WriteJson(modeFilePath, new JObject { ["Mode"] = ProfilePaths.UserMode });
                 if (File.Exists(LegacyModeFilePath)) File.Delete(LegacyModeFilePath);
-            }
-        }
-
-        internal static void SetRuntimeMode(ApplicationStorageMode mode, string? dataDirectory)
-        {
-            lock (SyncRoot)
-            {
-                _currentMode = mode;
-                _currentDataDirectory = mode == ApplicationStorageMode.CurrentUser
-                    ? Path.GetFullPath(string.IsNullOrWhiteSpace(dataDirectory) ? CurrentUserDataDirectory : dataDirectory)
-                    : PortableDataDirectory;
-                _initialized = true;
             }
         }
 
         internal static void RefreshMode()
         {
-            _initialized = false;
-            EnsureInitializedCore();
+            lock (SyncRoot)
+            {
+                _initialized = false;
+                // StorageTransaction holds the installation mutex here. A plain
+                // CurrentMode lookup must not race another process's migration.
+                EnsureInitializedCore(upgradeMarker: true);
+            }
         }
 
-        private static void EnsureInitializedCore()
+        private static void EnsureInitializedCore(bool upgradeMarker = false)
         {
             if (_initialized)
             {
@@ -212,32 +162,19 @@ namespace YTPlayer.Core
             }
 
             _currentMode = ApplicationStorageMode.Portable;
-            _currentDataDirectory = PortableDataDirectory;
 
             try
             {
-                string modeFilePath = File.Exists(ModeFilePath) ? ModeFilePath : LegacyModeFilePath;
+                string modeFilePath = ProfilePaths.FindMarker(PortableDataDirectory);
                 if (File.Exists(modeFilePath))
                 {
-                    var pointer = StorageTransaction.ReadObject(modeFilePath).ToObject<StoragePointer>();
-                    if (pointer != null &&
-                        string.Equals(pointer.Mode, "CurrentUser", StringComparison.OrdinalIgnoreCase))
+                    var pointer = StorageTransaction.ReadObject(modeFilePath);
+                    var mode = pointer.GetValue("Mode", StringComparison.OrdinalIgnoreCase);
+                    if (mode?.Type == JTokenType.String &&
+                        string.Equals((string?)mode, ProfilePaths.UserMode, StringComparison.OrdinalIgnoreCase))
                     {
                         _currentMode = ApplicationStorageMode.CurrentUser;
-                        _currentDataDirectory = string.IsNullOrWhiteSpace(pointer.UserDataDirectory)
-                            ? CurrentUserDataDirectory
-                            : Path.GetFullPath(pointer.UserDataDirectory);
-
-                        // Older installations keep the pointer beside the launcher.
-                        // A read-only install must still use the selected profile.
-                        if (modeFilePath == LegacyModeFilePath && Directory.Exists(PathHelper.LibsDirectory))
-                        {
-                            try { File.Move(modeFilePath, ModeFilePath); }
-                            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                            {
-                                System.Diagnostics.Debug.WriteLine($"[ApplicationStorage] {ex.Message}");
-                            }
-                        }
+                        if (upgradeMarker) UpgradeMarker(modeFilePath, pointer);
                     }
                 }
             }
@@ -245,16 +182,39 @@ namespace YTPlayer.Core
             {
                 System.Diagnostics.Debug.WriteLine("[ApplicationStorage] 读取存储位置失败，回退便携目录: " + ex.Message);
                 _currentMode = ApplicationStorageMode.Portable;
-                _currentDataDirectory = PortableDataDirectory;
             }
 
             _initialized = true;
         }
 
-        private sealed class StoragePointer
+        private static void UpgradeMarker(string source, JObject marker)
         {
-            public string? Mode { get; set; }
-            public string? UserDataDirectory { get; set; }
+            // An old path can belong to a different Windows account, even if it
+            // still exists and is writable. Never probe, import or delete it.
+            bool changed = false;
+            while (marker.Property("UserDataDirectory", StringComparison.OrdinalIgnoreCase) is JProperty path)
+            {
+                path.Remove();
+                changed = true;
+            }
+
+            try
+            {
+                if (source == LegacyModeFilePath || changed)
+                {
+                    // Avoid a full rename retry cycle on every settings read.
+                    if (source == ModeFilePath && (File.GetAttributes(source) & FileAttributes.ReadOnly) != 0)
+                        return;
+                    Directory.CreateDirectory(PathHelper.LibsDirectory);
+                    StorageTransaction.WriteJson(ModeFilePath, marker);
+                }
+                if (File.Exists(LegacyModeFilePath)) File.Delete(LegacyModeFilePath);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Read-only installations work without rewriting the old marker.
+                System.Diagnostics.Debug.WriteLine($"[ApplicationStorage] {ex.Message}");
+            }
         }
     }
 
@@ -308,8 +268,8 @@ namespace YTPlayer.Core
                     ReportProgress(progress, ApplicationStorageMigrationStage.FilesMigrated);
 
                     stepName = L.T("Update settings location");
-                    ApplicationStorage.WriteModePointer(targetMode, targetDirectory);
-                    ApplicationStorage.SetRuntimeMode(targetMode, targetDirectory);
+                    ApplicationStorage.WriteModePointer(targetMode);
+                    ApplicationStorage.RefreshMode();
                     ReportProgress(progress, ApplicationStorageMigrationStage.ReferencesUpdated);
 
                     stepName = L.T("Remove old settings files");
@@ -323,18 +283,7 @@ namespace YTPlayer.Core
                 }
                 catch (Exception ex)
                 {
-                    string? rollbackError = null;
-                    try
-                    {
-                        RestoreSnapshots(snapshots);
-                        ApplicationStorage.SetRuntimeMode(originalMode, originalDirectory);
-                    }
-                    catch (Exception rollbackEx)
-                    {
-                        rollbackError = rollbackEx.Message;
-                    }
-
-                        throw new ApplicationStorageMigrationException(stepName, ex, rollbackError);
+                    throw new ApplicationStorageMigrationException(stepName, ex, RestoreSnapshots(snapshots));
                 }
             }
         }
@@ -492,12 +441,19 @@ namespace YTPlayer.Core
             return snapshots;
         }
 
-        private static void RestoreSnapshots(IEnumerable<FileSnapshot> snapshots)
+        private static string? RestoreSnapshots(IEnumerable<FileSnapshot> snapshots)
         {
+            // A locked marker must not prevent removal of account or settings
+            // files copied to a shared installation before publication failed.
+            var errors = new List<string>();
             foreach (FileSnapshot snapshot in snapshots)
             {
-                snapshot.Restore();
+                try { snapshot.Restore(); }
+                catch (Exception ex) { errors.Add(ex.Message); }
             }
+            try { ApplicationStorage.RefreshMode(); }
+            catch (Exception ex) { errors.Add(ex.Message); }
+            return errors.Count == 0 ? null : string.Join(Environment.NewLine, errors);
         }
 
         private static bool PathsEqual(string left, string right)
@@ -556,6 +512,11 @@ namespace YTPlayer.Core
 
                     return;
                 }
+
+                // An unchanged file may be the read-only marker that caused
+                // the migration to fail. Its contents already match the snapshot.
+                if (File.Exists(Path) && File.ReadAllBytes(Path).AsSpan().SequenceEqual(Content))
+                    return;
 
                 string? directory = System.IO.Path.GetDirectoryName(Path);
                 if (!string.IsNullOrWhiteSpace(directory))

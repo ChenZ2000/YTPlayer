@@ -98,6 +98,7 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Utils\Localization.cs" />
+    <Compile Include="Utils\ProfilePaths.cs" />
     <Compile Include="Forms\MainForm\MainForm.Language.cs" />
     <Compile Include="Forms\MainForm\MainForm.ResultLanguage.cs" />
     <Compile Include="Utils\DialogLayout.cs" />

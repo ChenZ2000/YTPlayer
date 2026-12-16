@@ -3,7 +3,7 @@
 param(
     [ValidateSet('Both', 'Phone', 'WeChat', 'Official')]
     [string]$Mode = 'Both',
-    [string]$MSBuild = 'E:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe',
+    [string]$MSBuild = (& "$PSScriptRoot\Find-MSBuild.ps1"),
     [switch]$SmokeTest
 )
 

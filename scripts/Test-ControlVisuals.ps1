@@ -1,10 +1,11 @@
 param(
-    [string]$MSBuildPath = 'E:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe',
+    [string]$MSBuildPath = (& "$PSScriptRoot\Find-MSBuild.ps1"),
     [string]$SeekFixture,
     [string]$RecoveryFixture
 )
 
 $ErrorActionPreference = 'Stop'
+if (!$MSBuildPath) { throw 'MSBuild not found. Specify -MSBuildPath.' }
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $reportRoot = Join-Path $repoRoot 'artifacts\controls'
 New-Item -ItemType Directory -Path $reportRoot -Force | Out-Null

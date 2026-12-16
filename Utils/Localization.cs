@@ -159,7 +159,6 @@ namespace YTPlayer
         private sealed class Preferences
         {
             [DataMember] public string? Mode { get; set; }
-            [DataMember] public string? UserDataDirectory { get; set; }
             [DataMember] public string? UiLanguage { get; set; }
         }
 
@@ -169,17 +168,14 @@ namespace YTPlayer
             try
             {
                 string directory = applicationRoot;
-                const string pointerName = "YTPlayer.storage.json";
-                string pointerFile = Path.Combine(applicationRoot, "libs", pointerName);
-                if (!File.Exists(pointerFile)) pointerFile = Path.Combine(applicationRoot, pointerName);
+                string pointerFile = Utils.ProfilePaths.FindMarker(applicationRoot);
                 if (File.Exists(pointerFile))
                 {
                     var pointer = ReadPreferences(pointerFile);
-                    if (pointer != null && string.Equals(pointer.Mode, "CurrentUser", StringComparison.OrdinalIgnoreCase))
-                        directory = !string.IsNullOrWhiteSpace(pointer.UserDataDirectory) ? pointer.UserDataDirectory! :
-                            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Documents", "YTPlayer");
+                    if (string.Equals(pointer?.Mode, Utils.ProfilePaths.UserMode, StringComparison.OrdinalIgnoreCase))
+                        directory = Utils.ProfilePaths.CurrentUserDirectory();
                 }
-                string config = Path.Combine(directory, "config.json");
+                string config = Path.Combine(directory, Utils.ProfilePaths.ConfigName);
                 if (File.Exists(config)) requested = ReadPreferences(config)?.UiLanguage;
             }
             catch (Exception ex) { Debug.WriteLine("[Language] " + ex.Message); }

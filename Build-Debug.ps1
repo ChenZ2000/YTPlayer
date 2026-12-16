@@ -10,59 +10,7 @@ Write-Host ("─" * 75) -ForegroundColor Cyan
 Write-Host ""
 Write-Host "正在查找 MSBuild..." -ForegroundColor Yellow
 
-# 方法 1: 使用 vswhere.exe（推荐）
-$msbuildPath = $null
-$vsWhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
-
-if (Test-Path $vsWhere) {
-    $msbuildPath = & $vsWhere `
-        -latest `
-        -requires Microsoft.Component.MSBuild `
-        -find "MSBuild\**\Bin\MSBuild.exe" `
-        -prerelease 2>$null | Select-Object -First 1
-}
-
-# 方法 2: 手动搜索常见路径（备用方案）
-if (-not $msbuildPath) {
-    Write-Host "vswhere.exe 未找到，尝试常见安装路径..." -ForegroundColor Yellow
-
-    $searchPaths = @(
-        # E: 可能的 VS 2022 安装路径
-        "E:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe",
-        "E:\Program Files\Microsoft Visual Studio\2022\Professional\MSBuild\Current\Bin\MSBuild.exe",
-        "E:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe",
-        "E:\Program Files\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe",
-
-        # D: 盘
-        "D:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe",
-        "D:\Program Files\Microsoft Visual Studio\2022\Professional\MSBuild\Current\Bin\MSBuild.exe",
-        "D:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe",
-        "D:\Program Files\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe",
-
-        # C: 默认安装路径
-        "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe",
-        "C:\Program Files\Microsoft Visual Studio\2022\Professional\MSBuild\Current\Bin\MSBuild.exe",
-        "C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe",
-        "C:\Program Files\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe",
-        "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe",
-
-        # VS 2019
-        "E:\Program Files\Microsoft Visual Studio\2019\Community\MSBuild\Current\Bin\MSBuild.exe",
-        "D:\Program Files\Microsoft Visual Studio\2019\Community\MSBuild\Current\Bin\MSBuild.exe",
-        "C:\Program Files (x86)\Microsoft Visual Studio\2019\Enterprise\MSBuild\Current\Bin\MSBuild.exe",
-        "C:\Program Files (x86)\Microsoft Visual Studio\2019\Professional\MSBuild\Current\Bin\MSBuild.exe",
-        "C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\MSBuild\Current\Bin\MSBuild.exe",
-        "C:\Program Files (x86)\Microsoft Visual Studio\2019\BuildTools\MSBuild\Current\Bin\MSBuild.exe"
-    )
-
-    foreach ($path in $searchPaths) {
-        if (Test-Path $path) {
-            $msbuildPath = $path
-            Write-Host "      找到自定义路径的 MSBuild" -ForegroundColor Green
-            break
-        }
-    }
-}
+$msbuildPath = & "$PSScriptRoot\scripts\Find-MSBuild.ps1"
 
 if (-not $msbuildPath) {
     Write-Host ""

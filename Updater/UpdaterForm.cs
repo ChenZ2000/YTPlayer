@@ -228,7 +228,10 @@ namespace YTPlayer.Updater
             UpdateStage(L.T("Installing new version…"));
             AppendLog(L.T("Copying files"));
 
-            var files = Directory.GetFiles(sourceRoot, "*", SearchOption.AllDirectories);
+            // A package assembled from a previously used installation must never
+            // change this installation's storage mode, settings or account.
+            var files = Directory.EnumerateFiles(sourceRoot, "*", SearchOption.AllDirectories)
+                .Where(file => !ProfilePaths.IsProfileFile(file)).ToArray();
             int total = Math.Max(files.Length, 1);
 
             for (int i = 0; i < files.Length; i++)

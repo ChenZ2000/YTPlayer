@@ -5,6 +5,7 @@ using Newtonsoft.Json.Linq;
 using YTPlayer.Core;
 using YTPlayer.Models;
 using YTPlayer.Models.Auth;
+using YTPlayer.Utils;
 
 internal static partial class Program
 {
@@ -27,6 +28,7 @@ internal static partial class Program
         string folder = Path.Combine(AppContext.BaseDirectory, "test-data-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         Environment.SetEnvironmentVariable("YTPLAYER_ROOT", folder);
+        ProfilePaths.CurrentUserDirectory = () => Path.Combine(Root, "test-user", "Documents", "YTPlayer");
         try
         {
             if (!args.Contains("--downloads-only"))
@@ -34,6 +36,7 @@ internal static partial class Program
                 FirstLanguageTests();
                 LyricModeMigration();
                 StorageTests();
+                UserProfileTests();
                 PortableLayoutTests();
                 RaceIndependentWriters();
             }
@@ -215,9 +218,9 @@ internal static partial class Program
         }
 
         // Simulate a migration performed by a second installation, always inside this test root.
-        string target = Directory.CreateDirectory(Path.Combine(Root, "migrated")).FullName;
+        string target = Directory.CreateDirectory(ProfilePaths.CurrentUserDirectory()).FullName;
         File.Copy(path, Path.Combine(target, "config.json"));
-        ApplicationStorage.WriteModePointer(ApplicationStorageMode.CurrentUser, target);
+        ApplicationStorage.WriteModePointer(ApplicationStorageMode.CurrentUser);
         string pointer = Path.Combine(Root, "libs", "YTPlayer.storage.json");
         string oldPointer = Path.Combine(Root, "YTPlayer.storage.json");
         Check(File.Exists(pointer) && !File.Exists(oldPointer), "current-user pointer lives under libs");
@@ -233,7 +236,7 @@ internal static partial class Program
         first.ControlBarHidden = true;
         Manager.Save(first);
         Check(Manager.GetConfigFilePath() == Path.Combine(target, "config.json") && Manager.Load().ControlBarHidden, "next operation observes changed storage pointer");
-        ApplicationStorage.WriteModePointer(ApplicationStorageMode.Portable, Root);
+        ApplicationStorage.WriteModePointer(ApplicationStorageMode.Portable);
         Check(!File.Exists(pointer) && !File.Exists(oldPointer), "portable mode has no leftover pointer");
         Manager.Reset();
         Check(Manager.GetConfigFilePath() == Path.Combine(Root, "config.json") &&

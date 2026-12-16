@@ -1,9 +1,10 @@
 param(
-    [string]$MSBuildPath = 'E:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe',
+    [string]$MSBuildPath = (& "$PSScriptRoot\Find-MSBuild.ps1"),
     [string]$ReportRoot
 )
 
 $ErrorActionPreference = 'Stop'
+if (!$MSBuildPath) { throw 'MSBuild not found. Specify -MSBuildPath.' }
 $repoRoot = Split-Path -Parent $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($ReportRoot)) { $ReportRoot = Join-Path $repoRoot 'artifacts\layout\regression' }
 $reportRoot = [System.IO.Path]::GetFullPath($ReportRoot)

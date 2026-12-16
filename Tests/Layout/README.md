@@ -34,9 +34,10 @@ dotnet run --project .\Tests\Settings\Settings.Tests.csproj -c Debug -- --storag
 dotnet run --project .\Tests\Navigation\Navigation.Tests.csproj -c Debug -- --language
 ```
 
-- 设置测试在独立进程中模拟不同的 Windows 显示语言和区域格式，检查首次写入 `UiLanguage`、保留手动选择及补全旧配置。还会检查便携配置路径、旧存储位置记录的迁移和个人文件保留。
+- 设置测试在独立进程中模拟不同的 Windows 显示语言和区域格式，检查首次写入 `UiLanguage`、保留手动选择及补全旧配置。还会模拟两个 Windows 用户和重定向的“文档”文件夹，验证旧标记中的路径即使可以读写也不会被采用，并检查只读标记、便携模式切换和迁移失败时的回滚。
 - 导航测试核对英文词条、内嵌翻译和双语帮助，并在已有窗口中检查语言切换、焦点和列表内容。
 - 布局测试覆盖更新器与配置同在 `libs`、同在根目录、旧更新器在根目录而配置在 `libs` 三种情况。临时目录应只收到更新器、其配置和适用于 .NET Framework 的 JSON 组件。主程序随后写入更新计划。
+- .NET Framework 测试还会核对启动器和更新器读取的界面语言，并在隔离目录执行更新文件复制。即使更新包夹带 `config.json`、`account.json` 或 `YTPlayer.storage.json`，也不能新增或覆盖这些文件。
 
 验收发布包时，将 ZIP 解压到空目录。根目录应只有 `YTPlayer.exe` 和 `libs`。首次以便携模式启动后，确认根目录生成 `config.json` 和 `account.json`，并核对界面与 `UiLanguage`。再切换语言并重启，确认保留上次的选择。首次下载或打开下载目录前，默认下载文件夹应尚未创建。
 
