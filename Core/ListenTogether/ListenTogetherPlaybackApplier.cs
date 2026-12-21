@@ -25,8 +25,11 @@ namespace YTPlayer.Core.ListenTogether
             Action ensureCurrent, CancellationToken token, Func<long>? now = null)
         {
             void Check() { token.ThrowIfCancellationRequested(); ensureCurrent(); }
+            // A seek sent just before EOF can arrive after the last sample.
+            // Leave a short playable tail so the decoder emits its normal END
+            // event and the queue owner still chooses the next song.
             double Target() => Math.Clamp(snapshot.EstimatePositionSeconds(now?.Invoke()), 0,
-                player.Duration > 0 ? player.Duration : double.MaxValue);
+                player.Duration > 0 ? Math.Max(0, player.Duration - 0.15) : double.MaxValue);
 
             Check();
             bool changed = player.SongId != snapshot.SongId || player.State == PlaybackState.Idle || player.State == PlaybackState.Stopped;

@@ -13,16 +13,18 @@ namespace YTPlayer.Core.Playback
     {
         public SongResolveStatus Status { get; }
         public bool UsedUnblock { get; }
+        public bool UsedCachedUrl { get; }
 
-        private SongResolveResult(SongResolveStatus status, bool usedUnblock = false)
+        private SongResolveResult(SongResolveStatus status, bool usedUnblock = false, bool usedCachedUrl = false)
         {
             Status = status;
             UsedUnblock = usedUnblock;
+            UsedCachedUrl = usedCachedUrl;
         }
 
-        public static SongResolveResult Success(bool usedUnblock = false)
+        public static SongResolveResult Success(bool usedUnblock = false, bool usedCachedUrl = false)
         {
-            return new SongResolveResult(SongResolveStatus.Success, usedUnblock);
+            return new SongResolveResult(SongResolveStatus.Success, usedUnblock, usedCachedUrl);
         }
 
         public static SongResolveResult NotAvailable()

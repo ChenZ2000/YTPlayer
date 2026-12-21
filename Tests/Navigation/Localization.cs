@@ -294,15 +294,20 @@ internal static partial class Program
         CheckEnglishLyricPrompts(search);
         var theme = ThemeManager.Current;
         var mode = PersonalFmMode.Default;
+        var insertItem = Get<ToolStripMenuItem>("insertPlayMenuItem");
+        var previousInsertTarget = insertItem.Tag;
+        insertItem.Tag = new AlbumInfo { Id = "42" };
         for (int turn = 0; turn < 2; turn++)
         {
             languages.Single(i => i.Text == "简体中文").PerformClick();
             Check(ConfigManager.Instance.Load().UiLanguage == "zh-CN" && L.Language == "zh-CN" &&
                 Get<Button>("searchButton").Text == "搜索" && type.AccessibleName == "搜索类型" && type.Text == "播客",
                 "Chinese takes effect immediately and is persisted");
+            Check(insertItem.Text == "插播专辑(&I)" && Control.IsMnemonic('I', insertItem.Text),
+                "Chinese insertion caption reflects the menu target");
             Check(languages.Single(i => i.Checked).Text == "简体中文" && quality.Checked && quality.Text == "极高音质" &&
                 Get<ToolStripMenuItem>("_desktopLyricsMenu").Text == "桌面歌词（全局朗读）" &&
-                Get<ToolStripMenuItem>("_inAppLyricsMenu").Text == "应用内歌词（前台朗读）" &&
+                Get<ToolStripMenuItem>("_inAppLyricsMenu").Text == "应用歌词（前台朗读）" &&
                 Get<ToolStripMenuItem>("_lyricsOffMenu").Text == "关闭歌词" &&
                 Get<ToolStripMenuItem>("hideSequenceMenuItem").Text == "序号" && Get<ToolStripMenuItem>("hideControlBarMenuItem").Text == "控制栏",
                 "existing menu objects are translated in place with their checked state");
@@ -315,7 +320,17 @@ internal static partial class Program
                 languages.Single(i => i.Checked).Text == "English" && quality.Text == "Very high" && quality.Checked &&
                 !ContainsChinese(theme.Name + mode.Name) && type.AccessibleName == "Search type" &&
                 Get<ToolStripMenuItem>("hideSequenceMenuItem").Text == "Row numbers", "restore English in the same session");
+            Check(insertItem.Text == "Play album next (&I)" && Control.IsMnemonic('I', insertItem.Text),
+                "English insertion caption keeps the access key");
         }
+        var song = new SongInfo { Id = "101", AlbumId = "42", Album = "Album" };
+        Call("ConfigureSongAlbumMenu", song, insertItem.Tag, false);
+        var albumActions = Get<ToolStripMenuItem>("viewSongAlbumMenuItem").DropDownItems;
+        Check(albumActions.Count == 2 && albumActions[0].Text == "View album" &&
+            albumActions[1].Text == "Play album next (&I)" && Control.IsMnemonic('I', albumActions[1].Text),
+            "song album submenu uses the translated album action after switching languages");
+        insertItem.Tag = previousInsertTarget;
+        Call("ApplyMainWindowLanguage");
         CheckEnglishLyricPrompts(search);
         search.Text = "";
         CheckOpenWindowLanguages(languages);

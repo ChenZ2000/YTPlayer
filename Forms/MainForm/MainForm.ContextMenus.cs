@@ -2247,8 +2247,6 @@ public partial class MainForm
 		addToPlaylistMenuItem.Tag = null;
 		removeFromPlaylistMenuItem.Visible = false;
 		removeFromPlaylistMenuItem.Tag = null;
-		insertPlayMenuItem.Visible = true;
-		insertPlayMenuItem.Tag = null;
 		if (refreshMenuItem != null)
 		{
 			refreshMenuItem.Visible = true;
@@ -2385,7 +2383,6 @@ public partial class MainForm
 
 	private void ConfigureCategoryMenu(MenuContextSnapshot snapshot, ref bool showViewSection, ref CommentTarget? contextCommentTarget)
 	{
-		insertPlayMenuItem.Visible = false;
 		downloadCategoryMenuItem.Visible = true;
 		if (snapshot?.ListItem == null || !string.Equals(snapshot.ListItem.CategoryId, "user_liked_songs", StringComparison.OrdinalIgnoreCase))
 		{
@@ -2451,7 +2448,6 @@ public partial class MainForm
 				unsubscribePlaylistMenuItem.Visible = false;
 				deletePlaylistMenuItem.Visible = false;
 			}
-			insertPlayMenuItem.Visible = false;
 			downloadPlaylistMenuItem.Visible = true;
 			batchDownloadPlaylistsMenuItem.Visible = true;
 			sharePlaylistMenuItem.Visible = true;
@@ -2484,7 +2480,6 @@ public partial class MainForm
 				subscribeAlbumMenuItem.Visible = false;
 				unsubscribeAlbumMenuItem.Visible = false;
 			}
-			insertPlayMenuItem.Visible = false;
 			downloadAlbumMenuItem.Visible = true;
 			batchDownloadPlaylistsMenuItem.Visible = true;
 			shareAlbumMenuItem.Visible = true;
@@ -2509,7 +2504,6 @@ public partial class MainForm
 		PodcastRadioInfo podcast = snapshot.Podcast;
 		if (podcast != null)
 		{
-			insertPlayMenuItem.Visible = false;
 			ConfigurePodcastMenuItems(podcast, isLoggedIn);
 			if (sharePodcastMenuItem.Visible)
 			{
@@ -2610,35 +2604,33 @@ public partial class MainForm
 			text = L.T("Unknown album");
 		}
 		viewSongAlbumMenuItem.Text = L.F($"Album: {text}");
-		if (songInfo != null || (albumInfo != null && !string.IsNullOrWhiteSpace(albumInfo.Id)))
+		object actionTarget = (object)albumInfo ?? songInfo;
+		if (actionTarget == null)
 		{
-			ToolStripMenuItem toolStripMenuItem = new ToolStripMenuItem(L.T("View album"));
-			toolStripMenuItem.Tag = ((albumInfo != null && !string.IsNullOrWhiteSpace(albumInfo.Id)) ? ((object)albumInfo) : songInfo);
-			toolStripMenuItem.Click += viewSongAlbumMenuItem_Click;
-			viewSongAlbumMenuItem.DropDownItems.Add(toolStripMenuItem);
+			return false;
+		}
+		var actions = viewSongAlbumMenuItem.DropDownItems;
+		actions.Add(L.T("View album"), null, viewSongAlbumMenuItem_Click).Tag = actionTarget;
+		if (albumInfo != null || HasValidAlbumId(songInfo?.AlbumId) || CanSongUseLibraryFeatures(songInfo))
+		{
+			// The parent menu keeps its song target. A missing album ID is resolved only on click.
+			object insertion = (object)albumInfo ?? new SongAlbumRequest(songInfo);
+			actions.Add(InsertionCaption(insertion), null, insertPlayMenuItem_Click).Tag = insertion;
 		}
 		if (allowSubscribe)
 		{
-			object obj = ((albumInfo != null && !string.IsNullOrWhiteSpace(albumInfo.Id)) ? ((object)albumInfo) : songInfo);
-			if (obj != null)
-			{
-				bool flag = albumInfo != null && !string.IsNullOrWhiteSpace(albumInfo.Id) && IsAlbumSubscribed(albumInfo);
-				ToolStripMenuItem toolStripMenuItem2 = new ToolStripMenuItem(flag ? L.T("Album already saved") : L.T("Save album"));
-				toolStripMenuItem2.Tag = obj;
-				toolStripMenuItem2.Enabled = !flag;
-				toolStripMenuItem2.Click += subscribeSongAlbumMenuItem_Click;
-				viewSongAlbumMenuItem.DropDownItems.Add(toolStripMenuItem2);
-			}
+			bool saved = albumInfo != null && IsAlbumSubscribed(albumInfo);
+			var save = actions.Add(saved ? L.T("Album already saved") : L.T("Save album"), null, subscribeSongAlbumMenuItem_Click);
+			save.Tag = actionTarget;
+			save.Enabled = !saved;
 		}
-		object obj2 = ((songInfo != null) ? ((object)songInfo) : albumInfo);
-		viewSongAlbumMenuItem.Visible = viewSongAlbumMenuItem.DropDownItems.Count > 0;
-		viewSongAlbumMenuItem.Tag = (viewSongAlbumMenuItem.Visible ? obj2 : null);
-		return viewSongAlbumMenuItem.Visible;
+		viewSongAlbumMenuItem.Tag = (object)songInfo ?? albumInfo;
+		viewSongAlbumMenuItem.Visible = true;
+		return true;
 	}
 
 	private void ConfigureSongOrEpisodeMenu(MenuContextSnapshot snapshot, bool isLoggedIn, bool isCloudView, ref bool showViewSection, ref CommentTarget? contextCommentTarget, ref PodcastRadioInfo? contextPodcastForEpisode, ref PodcastEpisodeInfo? effectiveEpisode, ref bool isPodcastEpisodeContext)
 	{
-		insertPlayMenuItem.Visible = true;
 		SongInfo songInfo = snapshot.Song;
 		if (snapshot.IsCurrentPlayback && _currentPlayingMenuSong != null)
 		{
@@ -2668,7 +2660,6 @@ public partial class MainForm
 			contextPodcastForEpisode = ResolvePodcastFromEpisode(effectiveEpisode);
 			songInfo = EnsurePodcastEpisodeSong(effectiveEpisode);
 		}
-		insertPlayMenuItem.Tag = songInfo;
 		ConfigureSimilarMenu(isPodcastEpisodeContext ? null : songInfo);
 		if (songInfo != null && !string.IsNullOrWhiteSpace(songInfo.Id) && !songInfo.IsCloudSong && !isPodcastEpisodeContext)
 		{

@@ -201,7 +201,7 @@ namespace YTPlayer
             NotifyListenTogetherLocalControl();
             CancelPendingLyricSpeech();
             bool success = _audioEngine?.SetPosition(targetPosition) == true;
-            if (success && !preview) Interlocked.Increment(ref _listenTogetherSeekVersion);
+            if (success && !preview) NotifyRoomSeekCompleted();
             AcceptLyricPosition(success ? targetPosition : _audioEngine?.GetPosition() ?? 0, preview);
         }
 
@@ -235,7 +235,7 @@ namespace YTPlayer
                     _lyricSeekVersion = 0;
                     _lyricSeekTarget = null;
                     _positionCoordinator?.OnSeekExecuted(e.TargetSeconds, e.Success, e.IsPreview, e.Version);
-                    if (e.Success && !e.IsPreview) Interlocked.Increment(ref _listenTogetherSeekVersion);
+                    if (e.Success && !e.IsPreview) NotifyRoomSeekCompleted();
                     if (_isUserDragging || e.IsPreview) return;
                     double actual = _audioEngine?.GetPosition() ?? e.TargetSeconds;
                     // BASS rounds to a sample boundary. Respect a decoder which

@@ -10,7 +10,7 @@ Windows 10/11 x64。主程序需要 .NET 10 桌面运行时，启动器会检查
 
 ## 快速开始
 
-1. 从[最新正式版](https://github.com/ChenZ2000/YTPlayer/releases/latest)下载 `YTPlayer-2.9.1.zip`，完整解压到有写入权限的文件夹。保留 `YTPlayer.exe` 和旁边的 `libs` 文件夹，运行 `YTPlayer.exe`。
+1. 从[最新正式版](https://github.com/ChenZ2000/YTPlayer/releases/latest)下载 `YTPlayer-2.9.2.zip`，完整解压到有写入权限的文件夹。保留 `YTPlayer.exe` 和旁边的 `libs` 文件夹，运行 `YTPlayer.exe`。
 2. 首次启动时，易听会根据 Windows 显示语言选择界面语言并自动保存。各地区的中文均使用简体中文，其他语言目前使用英文。可在 **文件/操作 → 界面语言 / Language** 中随时切换，设置立即生效，播放不中断。
 3. 在搜索框中输入歌名，按回车搜索。用上下光标浏览结果，按回车播放，按 `Shift+F10` 打开歌曲菜单。按 `F11` 切换歌词模式。
 4. 在“帮助 → 快捷键”中查阅完整按键说明。已有用户可通过“帮助 → 检查更新”升级。
@@ -26,7 +26,7 @@ Windows 10/11 x64。主程序需要 .NET 10 桌面运行时，启动器会检查
 
 ### Getting started in English
 
-Download `YTPlayer-2.9.1.zip` from the [latest release](https://github.com/ChenZ2000/YTPlayer/releases/latest) and extract it to a writable folder on Windows 10 or 11 (x64). Keep the `libs` folder next to `YTPlayer.exe` and run `YTPlayer.exe`.
+Download `YTPlayer-2.9.2.zip` from the [latest release](https://github.com/ChenZ2000/YTPlayer/releases/latest) and extract it to a writable folder on Windows 10 or 11 (x64). Keep the `libs` folder next to `YTPlayer.exe` and run `YTPlayer.exe`.
 
 On first launch, YTPlayer selects Simplified Chinese if your Windows display language is Chinese. Otherwise, it selects English. To switch from Chinese to English, choose **文件/操作 → 界面语言 / Language → English**. YTPlayer saves your choice and keeps it when you update.
 
@@ -44,11 +44,11 @@ Enter a song title and press Enter. Use the arrow keys to browse, Enter to play 
 
 | 模式 | 在哪里显示 | 屏幕阅读器何时朗读 |
 | --- | --- | --- |
-| 应用内歌词 | 主窗口歌词栏 | 仅当键盘焦点在易听内时 |
+| 应用歌词 | 主窗口歌词栏 | 仅当键盘焦点在易听内时 |
 | 关闭歌词 | 隐藏歌词栏和浮窗 | 不朗读歌词 |
 | 桌面歌词 | 独立浮窗 | 切到其他应用后也能朗读 |
 
-新配置默认选择“应用内歌词”。从 2.8.0 升级时，如果原来关闭了歌词朗读，升级后会保留为“关闭歌词”。想在主窗口重新看到歌词，可直接在菜单中选择“应用内歌词”。
+新配置默认选择“应用歌词”。从 2.8.0 升级时，如果原来关闭了歌词朗读，升级后会保留为“关闭歌词”。想在主窗口重新看到歌词，可直接在菜单中选择“应用歌词”。
 
 - 桌面歌词默认置顶，不抢焦点。拖动面板可以移动浮窗，拖动右侧可以调整宽度。关闭浮窗会切换到“关闭歌词”。
 - 在同一菜单下打开“桌面歌词设置”，可以切换“总在最前”、重置浮窗位置和宽度。有翻译时，可选择原文、翻译或同时显示两者。
@@ -96,7 +96,7 @@ Enter a song title and press Enter. Use the arrow keys to browse, Enter to play 
 | 降低或提高音量，每次 2 个百分点 | `F1` / `F2` |
 | 上一首或下一首 | `F3` / `F4` |
 | 快退或快进 5 秒 | 左右光标 |
-| 插播当前选中的歌曲 | `Ctrl+I` |
+| 插播选中的歌曲、歌单、专辑、播客或节目 | `Ctrl+I` |
 | 循环切换顺序播放、列表循环、单曲循环、随机播放 | `Ctrl+R` |
 | 切换控制栏、列表序号 | `F7` / `F8` |
 | 选择音频输出设备 | `F9` |
@@ -112,7 +112,17 @@ Enter a song title and press Enter. Use the arrow keys to browse, Enter to play 
 2. 选择“创建一起听房间”，复制邀请链接发给朋友。加入已有房间时，粘贴完整邀请链接，选择“加入房间”。收到短链接时，先在浏览器中打开再复制完整地址。
 3. 房间内会同步播放、暂停、切歌和进度。按 `Esc` 关闭窗口会保持连接，再按 `Ctrl+Shift+T` 即可查看状态。要断开连接，请在窗口内退出房间。
 
-短暂的网络抖动和缓冲不会反复触发同步失败提示。持续停滞或连接异常时，易听仍会提醒。
+在两端都使用新版易听时，创建房间的人仍是房主。谁按回车开始播放歌曲、建立当前队列，双方就按谁选择的次序播放。发起方按 `Ctrl+R` 可以切换顺序播放、列表循环、单曲循环和随机播放。跟随方也可以预选次序，等自己下一次回车播放时生效。顺序播放到最后一首，双方一起停止。私人 FM 按推荐顺序续播。
+
+选中歌曲、歌单、专辑、播客或单期节目后按 `Ctrl+I`，也可以在右键菜单中选择“插播歌曲”“插播歌单”“插播专辑”“插播播客”或“插播节目”。在主页选中“喜欢的音乐”也可以直接插播这张歌单。若要插播一首歌所属的整张专辑，按 `Shift+F10` 打开歌曲菜单，展开“专辑”子菜单，选择“插播专辑”。选中播客会按节目列表顺序插播整档节目，选中单期节目只插播该期。
+
+当前歌曲播完后，双方按插播顺序播放，随后接回原队列。单曲循环时，插播结束后回到原曲继续循环。插播、暂停、拖动进度和上下曲都保留原队列的播放发起方。重新回车播放会建立新队列，并取消之前的插播。
+
+例如，加入方正在顺序播放 A、B、C，房主在 A 播放时插播歌单 X、Y，双方会依次听到 A、X、Y、B、C，随后停止。混用新旧版本的易听时，旧版可能把正在播放的歌曲也算进待插播数量。双方都更新后，待插播数量只包含实际点播的歌曲。其他客户端可能只识别网易云的通用播放指令。
+
+退出房间后，易听会恢复进房前的播放队列和次序，当前歌曲不会中断。如果这首歌不在原队列中，它会作为插播歌曲继续播放，切到下一首时回到原队列。
+
+播放操作会尽快上报。双人播放时约每秒查询一次播放状态。跟随方先到曲尾时，接下来三秒内约每 0.4 秒查询一次，以便及时接上下一首。长时间暂停或等待对方加入时约每两秒查询一次。网络异常会逐步延长重试间隔。短暂抖动和缓冲不会反复触发同步失败提示，持续停滞或连接异常时易听仍会提醒。
 
 ### 下载与分享
 

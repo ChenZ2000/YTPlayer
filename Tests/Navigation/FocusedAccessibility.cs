@@ -69,13 +69,13 @@ internal static partial class Program
                     AccessibleChildName(proxy, 1) == expected,
                     "F11 announces the exact state once and exposes the same status: " + expected);
             }
-            CheckLyricPrompt(1, "关闭歌词显示");
+            CheckLyricPrompt(1, "关闭歌词");
             Check(DispatchShortcut(search, Keys.F11), "F11 enters desktop mode");
             CheckMode(0);
-            CheckLyricPrompt(2, "桌面歌词显示（全局朗读）");
+            CheckLyricPrompt(2, "桌面歌词（全局朗读）");
             Check(DispatchShortcut(search, Keys.F11), "F11 returns to in-app mode");
             CheckMode(1);
-            CheckLyricPrompt(3, "应用歌词显示（前台朗读）");
+            CheckLyricPrompt(3, "应用歌词（前台朗读）");
             await Run("ToggleSequenceNumberHiddenAsync");
             CheckSwitch("hideSequenceMenuItem", "序号", Keys.F8, !Get<bool>("_hideSequenceNumbers"));
             await Run("ToggleSequenceNumberHiddenAsync");

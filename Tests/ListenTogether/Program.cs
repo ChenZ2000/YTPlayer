@@ -11,6 +11,14 @@ using YTPlayer.Core.ListenTogether;
 internal static class Program
 {
     private static int _passed;
+
+    [System.Runtime.InteropServices.DllImport("bass.dll")]
+    private static extern bool BASS_PluginFree(int handle);
+
+    internal static void CheckAudioRuntime(BassAudioEngine engine) =>
+        Check(typeof(BassAudioEngine).GetField("_bassFlacLoaded", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .GetValue(engine) is true, "isolated player did not load the application's FLAC decoder");
+
     [STAThread]
     private static int Main(string[] args)
     {
@@ -19,9 +27,21 @@ internal static class Program
         string root = Path.Combine(AppContext.BaseDirectory, "test-data-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         Environment.SetEnvironmentVariable("YTPLAYER_ROOT", root);
+        bool nativePlayer = args.Length > 0 && args[0] is "--player-worker" or "--dual-fm";
         try
         {
+            // The engine resolves plugins from the portable root, not the
+            // test executable's directory. Match the production layout.
+            if (nativePlayer)
+            {
+                var libs = Directory.CreateDirectory(Path.Combine(root, "libs"));
+                File.Copy(Path.Combine(AppContext.BaseDirectory, "bassflac.dll"), Path.Combine(libs.FullName, "bassflac.dll"));
+            }
             if (args.Length > 0 && args[0] == "--worker") DualAccountProbe.WorkerAsync(args[1]).GetAwaiter().GetResult();
+            else if (args.Length > 0 && args[0] == "--player-worker") PlayerPairProbe.RunWorker(args[1]);
+            else if (args.Length > 0 && args[0] is "--dual-players" or "--dual-collections")
+                PlayerPairProbe.RunAsync(args.Skip(1).ToArray(), args[0] == "--dual-collections").GetAwaiter().GetResult();
+            else if (args.Length > 0 && args[0] == "--dual-fm") PersonalFmProbe.Run(args.Skip(1).ToArray());
             else if (args.Length > 0 && args[0] == "--dual") DualAccountProbe.RunAsync(args.Skip(1).ToArray()).GetAwaiter().GetResult();
             else if (args.Length > 0 && args[0] == "--diagnose") WireProbe.RunAsync(args.Skip(1).ToArray()).GetAwaiter().GetResult();
             else if (args.Length > 0 && args[0] == "--live") LiveProbe.RunAsync(args).GetAwaiter().GetResult();
@@ -29,6 +49,7 @@ internal static class Program
             {
                 Invitations();
                 DialogControls();
+                RoomPlaybackTests.Run();
                 SynchronizationContext.SetSynchronizationContext(null);
                 RunAsync().GetAwaiter().GetResult();
                 Console.WriteLine($"PASS: {_passed} assertions; no account file or live network used.");
@@ -36,7 +57,11 @@ internal static class Program
             return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine("FAIL: " + ex.GetType().Name + ": " + ex.Message); return 1; }
-        finally { Directory.Delete(root, recursive: true); }
+        finally
+        {
+            if (nativePlayer) BASS_PluginFree(0);
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     internal static void Check(bool condition, string name)
@@ -152,6 +177,8 @@ internal static class Program
         await DriftAndCancellationAsync();
         await PlaybackUiTests.RunAsync();
         await LocalInteractionAsync();
+        await RoomPlaybackTests.CheckPlaylistSyncAsync();
+        await CoordinatedRoomTests.RunAsync();
     }
 
     internal static JObject Ok(JObject data) => new JObject { ["code"] = 200, ["data"] = data };
@@ -515,14 +542,16 @@ internal static class Program
         }
     }
 
-    private sealed class FakeRoom
+    internal sealed class FakeRoom
     {
         public long Now = 1792000000000;
         public bool InRoom, FailEnd, FailPlaylist;
+        public bool RequireListedCommandTarget;
         public bool Joinable = true;
         public int Members = 1;
         public JObject Command = new();
         public JArray Queue = new("186016");
+        public JArray? PlaylistVersion;
         public string PlayMode = "ORDER_LOOP";
         public List<(string Path, JObject Data)> Calls = new();
         public int Commands => Calls.Count(x => x.Path.EndsWith("play/command/report"));
@@ -532,6 +561,16 @@ internal static class Program
             ["userId"] = "456", ["targetSongId"] = id, ["playStatus"] = playing ? "PLAY" : "PAUSE",
             ["serverSeq"] = seq, ["progress"] = progress, ["clientSeq"] = 100
         };
+        // Live sync/playlist/get hides an otherwise accepted command if its
+        // target is absent from displayList. The substitute has no valid sequence.
+        internal JObject VisibleCommand()
+        {
+            if (RequireListedCommandTarget && Queue.Count > 0 &&
+                !Queue.Values<string>().Contains(Command.Value<string>("targetSongId")))
+                return new JObject { ["commandType"] = "PLAY", ["targetSongId"] = Queue[0]!.DeepClone(),
+                    ["progress"] = 0, ["playStatus"] = "PLAY", ["serverSeq"] = 0, ["clientSeq"] = 0 };
+            return (JObject)Command.DeepClone();
+        }
         public Task<JObject> Send(string path, JObject data, CancellationToken token)
         {
             token.ThrowIfCancellationRequested(); Calls.Add((path, (JObject)data.DeepClone()));
@@ -558,9 +597,25 @@ internal static class Program
             {
                 var list = JObject.Parse(data.Value<string>("playlistParam")!);
                 Queue = (JArray)list["displayList"]!;
+                // The server retains a vector in participant order, not a
+                // single entry and not a most-recent-writer list.
+                var stamp = (JObject)list["version"]![0]!;
+                var vector = (JArray?)PlaylistVersion?.DeepClone() ?? new JArray();
+                var existing = vector.OfType<JObject>().FirstOrDefault(v => v.Value<string>("userId") == stamp.Value<string>("userId"));
+                if (existing == null) vector.Add(stamp.DeepClone());
+                else existing.Replace(stamp.DeepClone());
+                PlaylistVersion = vector;
                 PlayMode = list.Value<string>("playMode")!;
             }
-            else if (path.EndsWith("sync/playlist/get")) result = new JObject { ["playCommand"] = Command.DeepClone(), ["playlist"] = new JObject { ["displayList"] = new JObject { ["result"] = Queue.DeepClone() }, ["playMode"] = PlayMode } };
+            else if (path.EndsWith("sync/playlist/get")) result = new JObject
+            {
+                ["playCommand"] = VisibleCommand(),
+                ["playlist"] = new JObject
+                {
+                    ["displayList"] = new JObject { ["result"] = Queue.DeepClone() },
+                    ["playMode"] = PlayMode, ["version"] = PlaylistVersion?.DeepClone()
+                }
+            };
             else if (path.EndsWith("end/v2")) { result["success"] = !FailEnd; if (!FailEnd) InRoom = false; }
             else throw new Exception("Unexpected endpoint: " + path);
             return Task.FromResult(Ok(result));

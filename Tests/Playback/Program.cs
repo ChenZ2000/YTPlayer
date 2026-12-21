@@ -10,6 +10,7 @@ internal static class Program
     internal static int Passed;
     internal static void Check(bool condition, string name)
     { if (!condition) throw new Exception(name); Passed++; }
+    [STAThread]
     private static async Task<int> Main(string[] args)
     {
         YTPlayer.L.Initialize("zh-CN");
@@ -17,7 +18,14 @@ internal static class Program
         Directory.CreateDirectory(root); Environment.SetEnvironmentVariable("YTPLAYER_ROOT", root);
         try
         {
-            if (args.Length == 0) { await RegressionTests.RunAsync(); Console.WriteLine($"PASS {Passed} assertions"); return 0; }
+            if (args.Length == 0) { PlaybackModeTests.CheckQueue(); await RegressionTests.RunAsync(); Console.WriteLine($"PASS {Passed} assertions"); return 0; }
+            if (args[0] == "--mode-tests")
+            {
+                var bytes = args.Length > 1 ? File.ReadAllBytes(args[1]) : PlaybackModeTests.SilentWave();
+                PlaybackModeTests.CheckPlayback(bytes, args.Length > 2 ? int.Parse(args[2]) : 12);
+                Console.WriteLine($"PASS {Passed} playback mode assertions");
+                return 0;
+            }
             if (args[0] == "--range") { await RangeProbe.RunAsync(args[1], args[2]); return 0; }
             if (args[0] == "--seek-tests") { await SeekTests.RunAsync(args[1]); Console.WriteLine($"PASS {Passed} seek assertions"); return 0; }
             if (args[0] == "--recovery-tests") { await RecoveryTests.RunAsync(args[1]); Console.WriteLine($"PASS {Passed} recovery assertions"); return 0; }

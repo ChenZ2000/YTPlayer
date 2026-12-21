@@ -18,9 +18,16 @@ namespace YTPlayer.Core.ListenTogether
         private string? _track;
         private double _position;
         private int _healthySamples;
+        private long _healthySince;
 
         internal bool WarningActive { get; private set; }
         internal int NextDelayMs => 2000 * (1 + _failures);
+        internal bool IsBackingOff => _failures > 0;
+        internal int DelayFor(bool activePair, bool awaitingTrack = false)
+        {
+            if (WarningActive || IsBackingOff || !activePair) return NextDelayMs;
+            return awaitingTrack ? 400 : 1000;
+        }
 
         // A non-null message is a transition, never an instruction to repeat
         // the last announcement. Keep the warning visible through brief recoveries.
@@ -60,7 +67,13 @@ namespace YTPlayer.Core.ListenTogether
             }
 
             if (!playback.IsPlaying || !playback.HasSong) _stationarySince = null;
-            if (WarningActive && ++_healthySamples >= 3) WarningActive = false;
+            // Local actions can wake us well before the next scheduled sample.
+            // Three quick actions must not re-arm the same spoken warning.
+            if (WarningActive)
+            {
+                if (_healthySamples++ == 0) _healthySince = now;
+                if (_healthySamples >= 3 && now - _healthySince >= 4000) WarningActive = false;
+            }
             return null;
         }
     }

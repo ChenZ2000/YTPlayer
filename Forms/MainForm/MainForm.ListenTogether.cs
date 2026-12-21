@@ -19,12 +19,36 @@ namespace YTPlayer
         private ToolStripMenuItem? _listenTogetherMenuItem;
         private ListenTogetherDialog? _listenTogetherDialog;
         private ListenTogetherSession? _listenTogetherSession;
+        private volatile PlaybackQueueManager? _queueBeforeListenTogether;
+        private PlayMode _modeBeforeListenTogether;
+        private PlayMode _listenTogetherLocalMode;
+        private string? _lastRoomSongEnded;
+        private bool FollowingRoomQueue => _queueBeforeListenTogether != null &&
+            _listenTogetherSession is { IsActive: true, IsPlaybackOwner: false };
+
+        private void StartLocalRoomQueue()
+        {
+            if (_queueBeforeListenTogether == null || _listenTogetherSession is not { IsReady: true } session) return;
+            session.BeginLocalQueue();
+            _lastRoomSongEnded = null;
+            _audioEngine.PlayMode = _listenTogetherLocalMode;
+            UpdatePlaybackOrderMenuCheck();
+        }
+
+        private void NotifyRoomSeekCompleted()
+        {
+            Interlocked.Increment(ref _listenTogetherSeekVersion);
+            _listenTogetherSession?.RequestSync();
+        }
+
+        private SongInfo? _finishingRoomSong;
         private CancellationTokenSource? _listenTogetherCancellation;
         private Task? _listenTogetherLoop;
         private bool _listenTogetherBusy;
         private bool _listenTogetherClosing;
         private bool _listenTogetherCloseReady;
         private long _listenTogetherSeekVersion;
+        private long _listenTogetherPlayPauseVersion;
         private long _listenTogetherLocalControlVersion;
         private CancellationTokenSource? _listenTogetherApplyCancellation;
         private string _listenTogetherStatus = L.T("Not in a Listen Together room");
@@ -67,7 +91,6 @@ namespace YTPlayer
         private void RefreshListenTogetherDialog()
         {
             var session = _listenTogetherSession;
-            if (sequentialMenuItem != null) sequentialMenuItem.Enabled = session?.IsActive != true;
             _listenTogetherDialog?.SetSession(session?.IsActive == true, session?.IsHost == true, _listenTogetherBusy,
                 session?.IsReady == true ? session.InviteUrl(_audioEngine?.CurrentSong?.Id ?? "") : "");
             _listenTogetherDialog?.SetStatus(_listenTogetherStatus);
@@ -86,15 +109,20 @@ namespace YTPlayer
             var state = _audioEngine.GetPlaybackState();
             string stateText = GetPlaybackStatusText(state);
             var timeline = NormalizePlaybackTimelineForUi(_audioEngine.GetPosition(), _audioEngine.GetDuration());
+            var (index, count) = _playbackQueue.InsertionPosition;
+            string batch = count == 0 ? "" : "\r\n" + (index < 0
+                ? L.F($"Queued to play next: {count}")
+                : L.F($"Playing inserted track {index + 1} of {count}"));
             _listenTogetherDialog.SetPlaybackSummary(
                 L.F($"Current song: {song?.Name ?? L.T("Waiting for a song")} - {song?.Artist ?? ""}\r\n") +
                 L.F($"Playback: {stateText}. Position: {FormatTimeFromSeconds(timeline.Position)} / {FormatTimeFromSeconds(timeline.Duration)}\r\n") +
-                L.F($"Playback order: {PlaybackOrderDisplayName(_config.PlaybackOrder)}. Songs in queue: {_playbackQueue.CurrentQueue.Count}"));
+                L.F($"Playback order: {PlaybackOrderDisplayName(PlaybackOrderKey(_audioEngine.PlayMode))}. Songs in queue: {_playbackQueue.QueueCount}") + batch);
         }
 
         private void NotifyListenTogetherLocalControl()
         {
             Interlocked.Increment(ref _listenTogetherLocalControlVersion);
+            _listenTogetherSession?.RequestSync();
             try { Volatile.Read(ref _listenTogetherApplyCancellation)?.Cancel(); }
             catch (ObjectDisposedException) { }
         }
@@ -112,6 +140,53 @@ namespace YTPlayer
             }
         }
 
+        private void BeginListenTogetherPlayback()
+        {
+            if (_queueBeforeListenTogether != null || _audioEngine == null) return;
+            if (!IsSwitchingTrack) PersistPlaybackState();
+            _modeBeforeListenTogether = _audioEngine.PlayMode;
+            _listenTogetherLocalMode = _modeBeforeListenTogether;
+            _lastRoomSongEnded = null;
+            CancelPendingInsertions();
+            _queueBeforeListenTogether = _playbackQueue;
+            _playbackQueue = _playbackQueue.CreateSessionCopy();
+            if (_queueBeforeListenTogether.HasPendingInjection) RefreshNextSongPreload();
+            LogListenTogetherQueue("enter");
+        }
+
+        private void RestorePlaybackAfterListenTogether()
+        {
+            var saved = _queueBeforeListenTogether;
+            if (saved == null) return;
+            _lastRoomSongEnded = null;
+            CancelPendingInsertions();
+            _playbackQueue = saved;
+            _queueBeforeListenTogether = null;
+            if (_audioEngine == null) return;
+            // Keep the playing stream. If it is outside the saved list, treat it as
+            // an insertion so Next can resume at the original cursor's successor.
+            if (_audioEngine.CurrentSong is SongInfo song)
+            {
+                var move = saved.SynchronizeCurrent(song, song.ViewSource);
+                _finishingRoomSong = move.Route == PlaybackRoute.Injection ? song : null;
+            }
+            _audioEngine.PlayMode = _modeBeforeListenTogether;
+            UpdatePlaybackOrderMenuCheck();
+            PrepareNextSongPreload(qualityChanged: false, expandPersonalFm: false);
+            LogListenTogetherQueue("restore");
+        }
+
+        private void LogListenTogetherQueue(string action)
+        {
+            var queue = _playbackQueue;
+            string source = IsPersonalFmViewSource(queue.QueueSource) ? "fm" :
+                queue.QueueSource == ListenTogetherViewSource ? "room" : "local";
+            var (index, count) = queue.InsertionPosition;
+            DebugLogger.Log(DebugLogger.LogLevel.Info, "ListenTogether",
+                $"{action}: source={source}, count={queue.QueueCount}, index={queue.QueueIndex}, mode={_audioEngine?.PlayMode}, " +
+                $"following={FollowingRoomQueue}, insertion={index}/{count}");
+        }
+
         private async Task StartOfficialListenTogetherAsync(string? inviteText)
         {
             if (_listenTogetherBusy || _listenTogetherSession?.IsActive == true || _listenTogetherClosing) return;
@@ -127,23 +202,15 @@ namespace YTPlayer
                 _listenTogetherSession = new ListenTogetherSession(_apiClient.CreateListenTogetherApi(),
                     GetCurrentUserId().ToString(CultureInfo.InvariantCulture));
                 SetListenTogetherStatus(invitation == null ? L.T("Creating a Listen Together room…") : L.T("Joining the room…"), true);
+                BeginListenTogetherPlayback();
                 await _listenTogetherSession.StartAsync(invitation, CaptureListenTogetherState, ApplyOfficialListenTogetherStateAsync, token);
                 token.ThrowIfCancellationRequested();
-                // ORDER_LOOP is the room's sequential mode; the local stop-at-end mode
-                // cannot be represented by that protocol value.
-                if (_audioEngine?.PlayMode == PlayMode.Sequential)
-                {
-                    _audioEngine.PlayMode = PlayMode.Loop;
-                    _config.PlaybackOrder = "列表循环";
-                    UpdatePlaybackOrderMenuCheck();
-                    PersistPlaybackState();
-                    RefreshNextSongPreload();
-                }
                 SetListenTogetherStatus(_listenTogetherSession.StatusText, true);
                 _listenTogetherLoop = RunListenTogetherLoopAsync(_listenTogetherSession, token);
             }
             catch (Exception ex)
             {
+                RestorePlaybackAfterListenTogether();
                 bool cancelled = token.IsCancellationRequested;
                 string message = cancelled ? L.T("Listen Together canceled.") : L.F($"Could not connect to Listen Together. {ex.Message}");
                 if (_listenTogetherSession?.IsActive == true)
@@ -179,7 +246,7 @@ namespace YTPlayer
                 Exception? issue = null;
                 try
                 {
-                    await Task.Delay(health.NextDelayMs, token);
+                    await session.WaitForSyncAsync(health, _audioEngine?.IsPlaying == true, token);
                     if (GetCurrentUserId().ToString(CultureInfo.InvariantCulture) != session.UserId)
                         throw new ListenTogetherApiException(301, L.T("Listen Together sync stopped because you signed out or switched accounts."));
                     await session.TickAsync(CaptureListenTogetherState, ApplyOfficialListenTogetherStateAsync, token);
@@ -192,9 +259,18 @@ namespace YTPlayer
                     if (ex is ListenTogetherRoomClosedException || ex is ListenTogetherApiException { Code: 301 })
                     {
                         _listenTogetherCancellation?.Cancel();
+                        _listenTogetherCancellation?.Dispose();
+                        _listenTogetherCancellation = null;
                         _listenTogetherSession = null;
+                        RestorePlaybackAfterListenTogether();
                         SetListenTogetherStatus(ex.Message, true);
                         break;
+                    }
+                    if (!health.IsBackingOff && ex is not ListenTogetherCachePendingException)
+                    {
+                        string reason = ex is ListenTogetherApiException apiError
+                            ? $"{apiError.Operation} ({apiError.Code})" : ex.GetType().Name;
+                        DebugLogger.Log(DebugLogger.LogLevel.Warning, "ListenTogether", $"Retrying sync after {reason}");
                     }
                     issue = ex;
                 }
@@ -232,6 +308,7 @@ namespace YTPlayer
             }
             finally
             {
+                RestorePlaybackAfterListenTogether();
                 _listenTogetherCancellation?.Dispose();
                 _listenTogetherCancellation = null;
                 _listenTogetherBusy = false;
@@ -251,10 +328,17 @@ namespace YTPlayer
             catch (Exception ex) { SetListenTogetherStatus(L.F($"Could not copy the invite link. {ex.Message}"), true); }
         }
 
+        private bool IsChangingListenTogetherPlayback(PlaybackState state) =>
+            IsSwitchingTrack || _isPlaybackLoading || _isUserDragging || state == PlaybackState.Loading ||
+            Volatile.Read(ref _playPauseCommandInFlight) != 0 || _seekManager?.IsSeeking == true ||
+            _seekManager?.IsSeekingLong == true || _seekManager?.HasPendingDeferredSeek == true;
+
         private ListenTogetherLocalState CaptureListenTogetherState()
         {
             var song = _audioEngine?.CurrentSong;
             var state = _audioEngine?.GetPlaybackState() ?? PlaybackState.Stopped;
+            var order = ResolveEffectivePlayModeForPlayback(_audioEngine?.PlayMode ?? ConfiguredPlaybackMode, song);
+            var (queue, insertions, index) = _playbackQueue.CaptureRoomQueue();
             return new ListenTogetherLocalState
             {
                 Playback = new ListenTogetherPlaybackSnapshot
@@ -265,12 +349,19 @@ namespace YTPlayer
                     IsBuffering = state == PlaybackState.Buffering,
                     UpdatedUnixMilliseconds = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
                 },
-                Queue = _playbackQueue.CurrentQueue.Select(s => s.Id).ToArray(),
+                Queue = queue,
+                Insertions = insertions,
+                InsertionIndex = index,
+                StopAtEnd = order == PlayMode.Sequential,
                 SeekVersion = Interlocked.Read(ref _listenTogetherSeekVersion),
-                IsChangingPlayback = IsSwitchingTrack || _isPlaybackLoading || _isUserDragging ||
-                    state == PlaybackState.Loading || Volatile.Read(ref _playPauseCommandInFlight) != 0 ||
-                    _seekManager?.IsSeeking == true || _seekManager?.IsSeekingLong == true || _seekManager?.HasPendingDeferredSeek == true,
-                PlayMode = _audioEngine?.PlayMode switch { PlayMode.Random => "RANDOM", PlayMode.LoopOne => "SINGLE_LOOP", _ => "ORDER_LOOP" }
+                PlayPauseVersion = Interlocked.Read(ref _listenTogetherPlayPauseVersion),
+                IsChangingPlayback = IsChangingListenTogetherPlayback(state),
+                // Personal FM advances in recommendation order even if the user's
+                // ordinary playlist preference is shuffle. Send what actually plays.
+                PlayMode = order switch
+                {
+                    PlayMode.Random => "RANDOM", PlayMode.LoopOne => "SINGLE_LOOP", _ => "ORDER_LOOP"
+                }
             };
         }
 
@@ -294,44 +385,105 @@ namespace YTPlayer
             {
                 token.ThrowIfCancellationRequested();
                 if (_isApplicationExitRequested || IsDisposed) throw new OperationCanceledException(token);
-                if (localVersion != Interlocked.Read(ref _listenTogetherLocalControlVersion) || CaptureListenTogetherState().IsChangingPlayback)
+                if (localVersion != Interlocked.Read(ref _listenTogetherLocalControlVersion) ||
+                    IsChangingListenTogetherPlayback(_audioEngine.GetPlaybackState()))
                     throw new ListenTogetherLocalChangeException();
             }
             EnsureCurrent();
-            if (update.Playback != null)
+            var previousSong = _audioEngine.CurrentSong;
+            if (update.QueueCompleted)
+            {
+                // A stopped room must never reload the last track just to pause it.
+                _nextSongPreloader?.Clear();
+                if (previousSong != null) _audioEngine.Stop();
+                HandleSequentialPlaybackCompleted();
+            }
+            else if (update.Playback != null)
                 await ListenTogetherPlaybackApplier.ApplyAsync(update.Playback,
                     new ListenTogetherPlaybackTarget(this, EnsureCurrent), EnsureCurrent, token);
             EnsureCurrent();
-            string targetId = update.Playback?.SongId ?? _audioEngine.CurrentSong?.Id ?? "";
-            if (update.Queue != null)
+            var selected = _audioEngine.CurrentSong;
+            // A joining guest must adopt the room even when the first IDs happen
+            // to match its own FM feed. Only the FM owner should extend that feed.
+            bool queueChanged = update.Queue is { Length: > 0 } ids &&
+                (update.StartsQueue || _listenTogetherSession is { IsHost: false, IsReady: false } ||
+                 !ids.SequenceEqual(_playbackQueue.CurrentQueue.Select(song => song.Id)));
+            if (update.StartsQueue) CancelPendingInsertions();
+            bool batchChanged = update.Insertions != null;
+            if (queueChanged || batchChanged)
             {
-                var known = _playbackQueue.CurrentQueue.GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.First());
-                if (_audioEngine.CurrentSong is SongInfo current) known[current.Id] = current;
-                var songs = update.Queue.Select(id => known.TryGetValue(id, out var song) ? song :
-                    new SongInfo { Id = id, Name = L.T("Listen Together song"), ViewSource = ListenTogetherViewSource }).ToList();
-                int anchor = songs.FindIndex(s => s.Id == targetId);
-                _playbackQueue.TrySyncQueueWithView(songs, ListenTogetherViewSource, Math.Max(0, anchor));
+                var known = _playbackQueue.CurrentQueue.Concat(_playbackQueue.InjectionChain)
+                    .GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.First());
+                if (selected != null) known[selected.Id] = selected;
+                SongInfo Resolve(string id) => known.TryGetValue(id, out var song) ? song :
+                    new SongInfo { Id = id, Name = L.T("Listen Together song"), ViewSource = ListenTogetherViewSource };
+                if (queueChanged)
+                    _playbackQueue.ReplaceSharedQueue(update.Queue!.Select(Resolve).ToList(),
+                        ListenTogetherViewSource, selected, update.StartsQueue);
+                if (batchChanged)
+                    _playbackQueue.SetSharedInjections(update.Insertions!.Select(Resolve).ToList(),
+                        update.InsertionIndex, ListenTogetherViewSource);
             }
-            if (_audioEngine.CurrentSong is SongInfo selected)
+
+            // A remote pause/seek is not a manual selection. Rebuilding from the
+            // current queue here used to rename the entire FM feed and lose its cursor.
+            bool moved = !ReferenceEquals(previousSong, selected);
+            if (selected != null && (update.Playback != null || queueChanged))
             {
-                _playbackQueue.TryUpdateSongDetail(selected);
-                if (update.Playback != null || update.Queue != null)
-                {
-                    var queue = _playbackQueue.CaptureSnapshot();
-                    if (queue.QueueSource != ListenTogetherViewSource || queue.QueueIndex < 0 || queue.QueueIndex >= queue.Queue.Count ||
-                        queue.Queue[queue.QueueIndex].Id != selected.Id)
-                        _playbackQueue.ManualSelect(selected, _playbackQueue.CurrentQueue, ListenTogetherViewSource);
-                }
+                int previousIndex = _playbackQueue.QueueIndex;
+                bool wasInserted = _playbackQueue.IsInInjection;
+                var move = _playbackQueue.SynchronizeCurrent(selected, selected.ViewSource);
+                moved |= previousIndex != _playbackQueue.QueueIndex || wasInserted != _playbackQueue.IsInInjection;
+                if (moved && move.Route == PlaybackRoute.Queue && IsPersonalFmViewSource(_playbackQueue.QueueSource))
+                    UpdatePersonalFmPlaybackFocus(selected, move.QueueIndex);
             }
+
+            var previousMode = _audioEngine.PlayMode;
             if (update.PlayMode != null)
             {
-                _audioEngine.PlayMode = update.PlayMode switch { "RANDOM" => PlayMode.Random, "SINGLE_LOOP" => PlayMode.LoopOne, _ => PlayMode.Loop };
-                _config.PlaybackOrder = update.PlayMode switch { "RANDOM" => "随机播放", "SINGLE_LOOP" => "单曲循环", _ => "列表循环" };
+                _audioEngine.PlayMode = update.PlayMode switch
+                {
+                    "RANDOM" => PlayMode.Random,
+                    "SINGLE_LOOP" => PlayMode.LoopOne,
+                    "ORDER_LOOP" => update.StopAtEnd ? PlayMode.Sequential : PlayMode.Loop,
+                    _ => previousMode
+                };
                 UpdatePlaybackOrderMenuCheck();
             }
-            if (update.Queue != null || update.PlayMode != null) RefreshNextSongPreload();
-            PersistPlaybackState();
+            if (queueChanged || batchChanged || moved || previousMode != _audioEngine.PlayMode)
+                RefreshNextSongPreload();
+            LogListenTogetherQueue(update.QueueCompleted ? "end" : queueChanged ? "playlist" :
+                batchChanged ? "insertion" : moved ? "track" : "sync");
             RefreshListenTogetherPlaybackDisplay();
+        }
+
+        private async Task LoadQueuedSongDetailsAsync(SongInfo song, CancellationToken token)
+        {
+            // The playlist contains IDs only. Enrich the item in place when it is
+            // actually needed, including when a gapless preload is the first consumer.
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(5));
+            try
+            {
+                var details = await _apiClient.GetSongDetailAsync(new[] { song.Id }, timeout.Token).ConfigureAwait(false);
+                timeout.Token.ThrowIfCancellationRequested();
+                var detail = details.FirstOrDefault(item => item.Id == song.Id);
+                if (detail == null) return;
+                song.Name = detail.Name;
+                song.Artist = detail.Artist;
+                song.ArtistIds = detail.ArtistIds;
+                song.ArtistNames = detail.ArtistNames;
+                song.Album = detail.Album;
+                song.AlbumId = detail.AlbumId;
+                song.Duration = detail.Duration;
+                song.PicUrl = detail.PicUrl;
+                song.RequiresVip = detail.RequiresVip;
+            }
+            catch (Exception ex) when (!token.IsCancellationRequested)
+            {
+                // The ID may still be playable when the metadata service times out.
+                DebugLogger.Log(DebugLogger.LogLevel.Warning, "ListenTogether", $"Song details unavailable: {ex.GetType().Name}");
+            }
         }
 
         private void RefreshListenTogetherPlaybackUi(bool timelineChanged)
@@ -379,10 +531,19 @@ namespace YTPlayer
             public double Duration => _owner._audioEngine.GetDuration();
             public async Task LoadAsync(string songId, CancellationToken token)
             {
-                var detail = (await _owner._apiClient.GetSongDetailAsync(new[] { songId }, token)).FirstOrDefault()
-                    ?? throw new InvalidOperationException(L.T("Could not retrieve the song playing in the room."));
-                _ensureCurrent();
-                detail.ViewSource = ListenTogetherViewSource;
+                // Reuse the queue item, including the FM recommendation context and any
+                // prepared URL. Only a genuinely unknown song needs a detail request.
+                var detail = _owner._playbackQueue.InjectionChain.Concat(_owner._playbackQueue.CurrentQueue)
+                    .FirstOrDefault(song => song.Id == songId &&
+                    !NeedsPlaylistSongDetails(song));
+                if (detail == null)
+                {
+                    detail = (await _owner._apiClient.GetSongDetailAsync(new[] { songId }, token)).FirstOrDefault(s => s.Id == songId)
+                        ?? throw new InvalidOperationException(L.T("Could not retrieve the song playing in the room."));
+                    _ensureCurrent();
+                    detail.ViewSource = ListenTogetherViewSource;
+                    _owner._playbackQueue.TryUpdateSongDetail(detail);
+                }
                 await _owner.PlaySongDirectWithCancellation(detail, parentToken: token);
             }
             public void Pause() => _owner._audioEngine.Pause();

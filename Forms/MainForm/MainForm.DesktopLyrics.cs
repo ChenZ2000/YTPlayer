@@ -78,14 +78,15 @@ namespace YTPlayer
             config.LyricOutputMode = mode;
             ApplyLyricOutputMode();
             SaveConfig();
-            // The status is read on its own, without the parent menu's title.
-            AnnounceStatusBarMessage(mode switch
-            {
-                LyricOutputMode.Desktop => L.T("Desktop lyrics (read anywhere)", "lyric mode announcement"),
-                LyricOutputMode.InApp => L.T("In-app lyrics (read only in YTPlayer)", "lyric mode announcement"),
-                _ => L.T("Lyrics off", "lyric mode announcement")
-            });
+            AnnounceStatusBarMessage(LyricModeCaption(mode));
         }
+
+        private static string LyricModeCaption(LyricOutputMode mode) => mode switch
+        {
+            LyricOutputMode.Desktop => L.T("Desktop lyrics (read anywhere)"),
+            LyricOutputMode.InApp => L.T("In-app lyrics (read only in YTPlayer)"),
+            _ => L.T("Lyrics off")
+        };
 
         private void ApplyLyricOutputMode()
         {

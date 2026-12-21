@@ -1934,7 +1934,6 @@ private async Task EnrichArtistCategoryAllResultsAsync(int typeCode, int areaCod
 
 	private void ConfigureArtistContextMenu(ArtistInfo artist)
 	{
-		insertPlayMenuItem.Visible = false;
 		likeSongMenuItem.Visible = false;
 		unlikeSongMenuItem.Visible = false;
 		addToPlaylistMenuItem.Visible = false;

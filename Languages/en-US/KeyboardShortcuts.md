@@ -19,7 +19,7 @@
 - Delete a playlist | Delete in Created and saved playlists | You can delete only playlists you created. In Recently played, Delete clears the history entry and keeps the playlist and its saved status.
 - Focus after removal | Automatic | Focus moves to the next item, or to the previous one if you removed the last item. If you select another item while waiting, it stays selected.
 - Add to playlist | Ctrl + A | Sign in and choose one or more playlists for the focused song.
-- Play next | Ctrl + I | Queue the focused song after the current track.
+- Play next | Ctrl + I | Queue a song, playlist, album, podcast or episode after the current track. This also works on Liked songs on the home page. Playback then resumes the original queue. Repeat one returns to the original track.
 - Share | Ctrl + S | Open the Share submenu for the focused item.
 - Comments | Ctrl + C | Open comments for the focused item.
 - Download | Ctrl + Enter | Open download options for the focused item.
@@ -39,7 +39,7 @@
 - Play or pause | Space | Pause or resume playback.
 - Previous or next track | F3 / F4 | Move through the playback queue.
 - Media controls | Play/Pause, Previous, Next, Stop | Use the media keys on your keyboard or headset.
-- Change playback order | Ctrl + R | Cycle through Play in order, Repeat all, Repeat one and Shuffle. YTPlayer announces each change.
+- Change playback order | Ctrl + R | Cycle through Play in order, Repeat all, Repeat one and Shuffle. In Listen Together, the person who started the queue sets its order. Your choice as a listener takes effect the next time you press Enter to play.
 - Volume down or up | F1 / F2 | Adjust the volume by two percentage points.
 - Seek backward or forward | Left / Right | Move five seconds per keypress.
 - Change audio output | F9 | Choose an output device.

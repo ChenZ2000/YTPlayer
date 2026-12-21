@@ -35,6 +35,12 @@ internal static partial class Program
         bool english = args.Contains("--language", StringComparer.Ordinal);
         L.Initialize(english ? "en-US" : "zh-CN");
         Control.CheckForIllegalCrossThreadCalls = true;
+        Exception? callbackError = null;
+        Application.ThreadException += (_, e) =>
+        {
+            if (callbackError == null) Console.Error.WriteLine(e.Exception);
+            callbackError ??= e.Exception;
+        };
         int exitCode = 1;
         using var context = new ApplicationContext();
         using var client = new NeteaseApiClient();
@@ -112,6 +118,11 @@ internal static partial class Program
                     {
                         await EnglishInterfaceAsync();
                     }
+                    else if (args.Contains("--insertion", StringComparer.Ordinal))
+                    {
+                        await InsertionShortcutAsync();
+                        await CollectionInsertionAsync();
+                    }
                     else if (args.Contains("--rapid-focus", StringComparer.Ordinal))
                     {
                         await RapidFocusAsync();
@@ -151,6 +162,8 @@ internal static partial class Program
                             await ConcurrentNavigationAsync();
                             Console.WriteLine("Home shortcut, menu, focus and embedded help");
                             await HomeShortcutAsync();
+                            await InsertionShortcutAsync();
+                            await CollectionInsertionAsync();
                             Console.WriteLine("Not-interested shortcut, focus guards and recommendation updates");
                             await NotInterestedShortcutAsync();
                             await NotInterestedProtocolAsync();
@@ -167,23 +180,42 @@ internal static partial class Program
                     }
                     Check(dialogs.Count == 0, "no unexpected dialogs: " + string.Join(", ", dialogs));
                     Check(handler.Unknown.Count == 0, "all HTTP requests use registered fixtures: " + string.Join(", ", handler.Unknown));
-                    Console.WriteLine($"PASS: {passed} assertions; real WinForms controls, mocked HTTP, no account/audio/live network.");
                     exitCode = 0;
                 }
                 catch (Exception e) { Console.Error.WriteLine(e); }
                 finally
                 {
-                    Call("CancelViewContentOperation");
-                    Call("CancelNavigationOperation");
-                    dialogWatch.Stop();
-                    form.Dispose();
-                    context.ExitThread();
+                    try
+                    {
+                        Call("CancelViewContentOperation");
+                        Call("CancelNavigationOperation");
+                        dialogWatch.Stop();
+                        form.Dispose();
+                    }
+                    catch (Exception e) { Console.Error.WriteLine(e); exitCode = 1; }
+                    finally { context.ExitThread(); }
                 }
             });
             Application.Run(context);
+            if (exitCode != 0 || callbackError != null) return 1;
+            // A late accessibility query must never recreate a drop-down window at process exit.
+            foreach (string field in new[] { "songContextMenu", "searchTextContextMenu", "trayContextMenu" })
+            {
+                var menu = Get<ContextMenuStrip>(field);
+                Check(menu.IsDisposed && !menu.IsHandleCreated, field + " released with its owning form");
+            }
+            int remainingMenus = 0;
+            EnumThreadWindows(GetCurrentThreadId(), (hwnd, _) =>
+            {
+                if (Control.FromHandle(hwnd) is ToolStripDropDown) remainingMenus++;
+                return true;
+            }, IntPtr.Zero);
+            Check(remainingMenus == 0, $"orphaned drop-down windows after form disposal: {remainingMenus}");
+            Console.WriteLine($"PASS: {passed} assertions; real WinForms controls, mocked HTTP, no account/audio/live network.");
+            return 0;
         }
+        catch (Exception e) { Console.Error.WriteLine(e); return 1; }
         finally { Directory.Delete(root, recursive: true); }
-        return exitCode;
     }
 
     private static void Check(bool condition, string name)
@@ -511,6 +543,84 @@ internal static partial class Program
         finally { homeMenu.Click -= onClick; }
     }
 
+    private static async Task InsertionShortcutAsync()
+    {
+        var original = Get<PlaybackQueueManager>("_playbackQueue");
+        var queue = new PlaybackQueueManager();
+        Set("_playbackQueue", queue);
+        var context = Get<ContextMenuStrip>("songContextMenu");
+        var item = Get<ToolStripMenuItem>("insertPlayMenuItem");
+        try
+        {
+            using var help = new YTPlayer.Forms.KeyboardShortcutsDialog();
+            var text = help.Controls.OfType<TableLayoutPanel>().Single().Controls
+                .OfType<YTPlayer.Forms.AccessibleDocumentView>().Single().Document!.PlainText;
+            Check(text.Contains("Ctrl + I") && text.Contains("歌曲、歌单、专辑") && text.Contains("播客"), "embedded help describes playlist insertion");
+            var originalSong = new SongInfo { Id = "900", Name = "Original" };
+            var next = new SongInfo { Id = "901", Name = "Next" };
+            queue.ManualSelect(originalSong, new[] { originalSong, next }, "base");
+            var playlist = new PlaylistInfo { Id = "77", Name = "测试歌单", Songs = Songs(), TrackCount = 3 };
+            Context("my_playlists");
+            list.Items.Clear();
+            list.Items.Add(new ListViewItem(playlist.Name) { Tag = playlist });
+            Select(0);
+            var search = Get<TextBox>("searchTextBox");
+            search.Focus();
+            Check(!DispatchShortcut(search, Keys.Control | Keys.I) && !queue.HasPendingInjection,
+                "Ctrl+I outside the list cannot enqueue an old selection");
+            Select(0);
+            Check(DispatchShortcut(list, Keys.Control | Keys.I), "playlist row handles Ctrl+I");
+            await Until(() => queue.HasPendingInjection);
+            Check(queue.InjectionChain.Select(x => x.Id).SequenceEqual(playlist.Songs.Select(x => x.Id)) &&
+                queue.QueueSource == "base" && queue.QueueIndex == 0, "Ctrl+I queues the entire playlist without replacing the current context");
+            queue.SetPendingInjection(null!, "");
+            context.Show(list, new System.Drawing.Point(8, 8));
+            Check(item.Available && item.ShowShortcutKeys && item.ShortcutKeyDisplayString == "Ctrl+I" &&
+                item.AccessibilityObject.Name?.Contains("插播歌单") == true && Control.IsMnemonic('I', item.Text),
+                "playlist menu exposes a named accessible insertion action and shortcut");
+            Check(context.Items.Cast<ToolStripItem>().Count(s => s.Available && Control.IsMnemonic('I', s.Text)) == 1,
+                "playlist insertion mnemonic is unique");
+            item.PerformClick();
+            context.Close();
+            await Until(() => queue.InjectionChain.Count == 3);
+            foreach (var song in playlist.Songs)
+                Check(queue.MoveNext(PlayMode.Sequential, false, "").Song == song, "playlist menu preserves song order");
+            Check(queue.MoveNext(PlayMode.Sequential, false, "").Song == next, "menu insertion returns to the base playlist");
+            ShowSongs();
+            Select(1);
+            context.Show(list, new System.Drawing.Point(8, 8));
+            Check(item.Available && item.Tag is SongInfo && item.Text == "插播歌曲(&I)",
+                "switching back to a song clears the playlist caption and target");
+            context.Close();
+            list.Focus();
+            Check(DispatchShortcut(list, Keys.Control | Keys.I) && queue.PendingInjection?.Id == "102" &&
+                queue.InjectionChain.Count == 1, "song Ctrl+I still inserts just the focused song");
+
+            // The UI may only contain a preview. Insertion must use every ID
+            // in server order, without loading thousands of details up front.
+            queue.SetPendingInjection(null!, "");
+            var partial = new PlaylistInfo { Id = "55", Name = "未加载完整", Songs = Songs().Take(1).ToList(), TrackCount = 1003 };
+            var orderedIds = Enumerable.Range(501, 1002).Reverse().Select(id => id.ToString()).Append("101").ToArray();
+            int detailReads = handler.FixtureDetailRequests;
+            handler.PlaylistTrackIdsFixture = Newtonsoft.Json.JsonConvert.SerializeObject(new
+                { code = 200, playlist = new { trackIds = orderedIds.Select(id => new { id }) } });
+            try
+            {
+                await Run("QueueInsertionAsync", partial, Source);
+                Check(queue.InjectionChain.Select(x => x.Id).SequenceEqual(orderedIds) &&
+                    handler.FixtureDetailRequests == detailReads, "paged playlist inserts all IDs in order with lazy metadata");
+                Check(queue.InjectionChain[^1] == partial.Songs[0] && queue.QueueIndex == 1 && queue.QueueSource == "base",
+                    "existing metadata is reused without touching the main cursor");
+            }
+            finally { handler.PlaylistTrackIdsFixture = null; }
+        }
+        finally
+        {
+            context.Close();
+            Set("_playbackQueue", original);
+        }
+    }
+
     private static async Task NotInterestedShortcutAsync()
     {
         const Keys shortcut = Keys.Control | Keys.D;
@@ -571,8 +681,21 @@ internal static partial class Program
                 Select(1);
                 menuItem.Tag = Songs()[0]; // A previous menu target must not replace the focused song.
                 int before = handler.DislikeRequests;
-                Check(DispatchShortcut(list, shortcut), source + " handles Ctrl+D");
-                await Until(() => Get<ToolStripStatusLabel>("toolStripStatusLabel1").Text?.StartsWith("已标记为不感兴趣", StringComparison.Ordinal) == true);
+                // Capture this request's acknowledgement even if a list refresh updates the status again.
+                var status = Get<ToolStripStatusLabel>("toolStripStatusLabel1");
+                int acknowledgements = 0;
+                void OnStatusChanged(object? sender, EventArgs e)
+                {
+                    if (status.Text?.StartsWith("已标记为不感兴趣", StringComparison.Ordinal) == true) acknowledgements++;
+                }
+                status.TextChanged += OnStatusChanged;
+                try
+                {
+                    Check(DispatchShortcut(list, shortcut), source + " handles Ctrl+D");
+                    await Until(() => Get<HashSet<string>>("_pendingSongDislikes").Count == 0);
+                    Check(acknowledgements == 1, $"{source} announces feedback once, got {acknowledgements}, status={status.Text}");
+                }
+                finally { status.TextChanged -= OnStatusChanged; }
                 Check(handler.DislikeRequests == before + 1, source + " sends exactly one dislike request");
                 Check(handler.LastDislikePath == (source == "personal_fm" ? "/eapi/v1/radio/trash/add" : "/weapi/v2/discovery/recommend/dislike"), source + " uses its own feedback endpoint");
                 if (source == "personal_fm")
@@ -891,8 +1014,10 @@ internal static partial class Program
             await Until(() => Get<HashSet<string>>("_pendingRecentPlayDeletes").Count == 0);
             Check(Get<List<SongInfo>>("_recentSongsCache").Count == 3 && Get<List<SongInfo>>("_currentSongs").Count == 3, "completed old-account request cannot alter new-account UI");
 
-            // Only the mode property is needed; do not initialize BASS or an audio output device.
+            // Mode changes invalidate pending preloads under the engine lock. Supply that
+            // lock on our uninitialized stub without opening an audio device.
             var engine = (BassAudioEngine)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(BassAudioEngine));
+            typeof(BassAudioEngine).GetField("_syncRoot", Instance)!.SetValue(engine, new object());
             Set("_audioEngine", engine);
             engine.PlayMode = PlayMode.Sequential;
             ShowSongs("album:42"); Select(1);
@@ -947,6 +1072,7 @@ internal static partial class Program
         internal JObject? LastDislikeBody;
         internal int BackgroundReadRequests;
         internal string? PlaylistTrackIdsFixture;
+        internal Func<string, CancellationToken, Task<string?>>? InsertionResponse { get; set; }
         internal int FixtureDetailRequests;
         internal TaskCompletionSource? BackgroundReadGate;
         internal int RemovalRequests;
@@ -980,6 +1106,8 @@ internal static partial class Program
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             string path = request.RequestUri!.AbsolutePath;
+            if (InsertionResponse is { } respond && await respond(path, token) is { } responseBody)
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(responseBody, Encoding.UTF8, "application/json") };
             if (path == "/eapi/batch") return await SimilarAsync(request, token);
             if (path.Contains("search") && SearchWait != null)
             {

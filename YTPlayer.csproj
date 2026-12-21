@@ -119,6 +119,7 @@
     <Compile Include="Models\PersonalFmMode.cs" />
     <Compile Include="Forms\MainForm\MainForm.CategoryNavigation.cs" />
     <Compile Include="Forms\MainForm\MainForm.ContextMenus.cs" />
+    <Compile Include="Forms\MainForm\MainForm.Insertion.cs" />
     <Compile Include="Forms\MainForm\MainForm.Removal.cs" />
     <Compile Include="Forms\MainForm\MainForm.RecentRemoval.cs" />
     <Compile Include="Utils\ListRemovalSelection.cs" />
@@ -234,6 +235,7 @@
     <Compile Include="Core\ListenTogether\ListenTogetherClient.cs" />
     <Compile Include="Core\ListenTogether\ListenTogetherApi.cs" />
     <Compile Include="Core\ListenTogether\ListenTogetherInvitation.cs" />
+    <Compile Include="Core\ListenTogether\ListenTogetherRevision.cs" />
     <Compile Include="Core\ListenTogether\ListenTogetherSession.cs" />
     <Compile Include="Core\ListenTogether\ListenTogetherPlaybackApplier.cs" />
     <Compile Include="Core\ListenTogether\ListenTogetherSyncHealth.cs" />

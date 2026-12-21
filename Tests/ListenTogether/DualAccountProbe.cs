@@ -31,14 +31,17 @@ internal static class DualAccountProbe
         ListenTogetherLocalState Capture() => new() {
             Playback = new() { SongId = local.Playback.SongId, IsPlaying = local.Playback.IsPlaying,
                 PositionSeconds = local.Playback.EstimatePositionSeconds(), UpdatedUnixMilliseconds = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() },
-            Queue = local.Queue, PlayMode = local.PlayMode, SeekVersion = local.SeekVersion
+            Queue = local.Queue, PlayMode = local.PlayMode, SeekVersion = local.SeekVersion,
+            StopAtEnd = local.StopAtEnd, Insertions = local.Insertions, InsertionIndex = local.InsertionIndex
         };
         Task Apply(ListenTogetherRemoteState update, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             if (update.Playback != null) { local.Playback = update.Playback; applied++; }
             if (update.Queue != null) local.Queue = update.Queue;
-            if (update.PlayMode != null) local.PlayMode = update.PlayMode;
+            if (update.PlayMode != null) { local.PlayMode = update.PlayMode; local.StopAtEnd = update.StopAtEnd; }
+            if (update.Insertions != null) { local.Insertions = update.Insertions; local.InsertionIndex = update.InsertionIndex; }
+            if (update.QueueCompleted) local.Playback = new();
             return Task.CompletedTask;
         }
         Console.WriteLine(new JObject { ["ok"] = true, ["userId"] = user }.ToString(Formatting.None));
@@ -59,19 +62,28 @@ internal static class DualAccountProbe
                         case "start":
                             session = new ListenTogetherSession(api, user);
                             local.PlayMode = request.Value<string>("mode") ?? local.PlayMode;
+                            local.StopAtEnd = request.Value<bool?>("sequential") ?? false;
+                            local.Insertions = Array.Empty<string>();
+                            local.InsertionIndex = -1;
                             var invitation = request.Value<string>("invite");
                             await session.StartAsync(invitation == null ? null : ListenTogetherInvitation.Parse(invitation), Capture, Apply, token);
                             result = new JObject { ["roomId"] = session.RoomId, ["invite"] = session.InviteUrl(local.Playback.SongId) }; break;
                         case "tick": await session.TickAsync(Capture, Apply, token); break;
                         case "set":
                             local = Capture();
+                            if (request.Value<bool?>("enter") == true) session.BeginLocalQueue();
+                            if (request["insertions"] is JArray batch) local.Insertions = batch.Values<string>().Select(x => x!).ToArray();
+                            local.InsertionIndex = request.Value<int?>("index") ?? local.InsertionIndex;
+                            local.StopAtEnd = request.Value<bool?>("sequential") ?? local.StopAtEnd;
                             local.Playback.SongId = request.Value<string>("songId") ?? local.Playback.SongId;
                             local.Playback.IsPlaying = request.Value<bool?>("playing") ?? local.Playback.IsPlaying;
                             if (request.Value<double?>("position") is double position) { local.Playback.PositionSeconds = position; local.SeekVersion++; }
                             if (request["queue"] is JArray list) local.Queue = list.Values<string>().Select(x => x!).ToArray();
                             local.PlayMode = request.Value<string>("mode") ?? local.PlayMode;
                             await session.TickAsync(Capture, Apply, token); break;
-                        case "snapshot": result = JObject.FromObject(Capture()); result["applied"] = applied; break;
+                        case "snapshot":
+                            result = JObject.FromObject(Capture()); result["applied"] = applied;
+                            result["owner"] = session.IsPlaybackOwner; break;
                         case "playlist": result = await api.PlaylistAsync(session.RoomId, token); break;
                         case "leave": await session.LeaveAsync(token); break;
                         case "exit": return;
@@ -150,7 +162,7 @@ internal static class DualAccountProbe
             Console.WriteLine("PASS dual: queue synchronized.");
             foreach (var (sender, receiver, mode) in new[] { (host, guest, "SINGLE_LOOP"), (guest, host, "RANDOM"), (host, guest, "ORDER_LOOP") })
             {
-                await sender.Call("set", new JObject { ["mode"] = mode });
+                await sender.Call("set", new JObject { ["mode"] = mode, ["enter"] = mode != "SINGLE_LOOP" });
                 await Task.Delay(2000); await receiver.Call("tick");
                 Program.Check((await receiver.Call("snapshot")).Value<string>("PlayMode") == mode, "mode synchronized: " + mode);
                 Console.WriteLine("PASS dual: play mode synchronized: " + mode);
@@ -206,11 +218,11 @@ internal static class DualAccountProbe
         private readonly Process _process;
         public string UserId { get; private set; } = "";
         private Peer(Process process) { _process = process; }
-        public static async Task<Peer> StartAsync(string path)
+        public static async Task<Peer> StartAsync(string path, string worker = "--worker")
         {
             var info = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
-            info.ArgumentList.Add("--worker"); info.ArgumentList.Add(Path.GetFullPath(path));
+            info.ArgumentList.Add(worker); info.ArgumentList.Add(Path.GetFullPath(path));
             var peer = new Peer(Process.Start(info)!);
             var greeting = await peer.Read(); peer.UserId = greeting.Value<string>("userId") ?? throw new Exception("Worker did not initialize");
             return peer;

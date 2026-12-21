@@ -48,16 +48,21 @@ public partial class MainForm
 		});
 	}
 
-	private SongInfo PredictNextSong()
+	private QualityLevel SelectedPlaybackQuality =>
+		NeteaseApiClient.GetQualityLevelFromName(_config?.DefaultQuality ?? "超清母带");
+
+	private SongInfo PredictNextSong(bool expandPersonalFm = true)
 	{
 		try
 		{
 			SongInfo currentSong = _audioEngine?.CurrentSong;
 			PlayMode playMode = ResolveEffectivePlayModeForPlayback(_audioEngine?.PlayMode ?? PlayMode.Loop, currentSong);
-			if (playMode != PlayMode.LoopOne)
-			{
-				EnsurePersonalFmQueueExpandedInBackground(currentSong, requireImmediateNext: false);
-			}
+			// A follower cannot predict the owner's shuffle history. The insertion
+			// itself still runs in its published order and can be preloaded.
+			if (FollowingRoomQueue && playMode == PlayMode.Random && !_playbackQueue.HasPendingInjection) return null;
+			if ((playMode == PlayMode.LoopOne && !_playbackQueue.HasInjections) || (currentSong != null &&
+				playMode is PlayMode.Loop or PlayMode.Random && _playbackQueue.IsOnlyQueueSong(currentSong))) return null;
+			if (expandPersonalFm) EnsurePersonalFmQueueExpandedInBackground(currentSong, requireImmediateNext: false);
 			return _playbackQueue.PredictNextAvailable(playMode);
 		}
 		catch (Exception ex)
@@ -65,13 +70,6 @@ public partial class MainForm
 			Debug.WriteLine("[MainForm] 预测下一首歌曲失败: " + ex.Message);
 			return null;
 		}
-	}
-
-	private SongInfo PredictNextFromQueue()
-	{
-		SongInfo currentSong = _audioEngine?.CurrentSong;
-		PlayMode playMode = ResolveEffectivePlayModeForPlayback(_audioEngine?.PlayMode ?? PlayMode.Loop, currentSong);
-		return _playbackQueue.PredictFromQueue(playMode);
 	}
 
 	private async Task<Dictionary<string, SongUrlInfo>> GetSongUrlWithTimeoutAsync(string[] ids, QualityLevel quality, CancellationToken cancellationToken, bool skipAvailabilityCheck = false)
@@ -270,7 +268,7 @@ private async Task<Dictionary<string, SongUrlInfo>> GetSongUrlWithRetryAsync(str
 				return false;
 			}
 			Dictionary<string, string> headers = ((result.Headers != null) ? new Dictionary<string, string>(result.Headers, StringComparer.OrdinalIgnoreCase) : null);
-			string level = StreamSizeEstimator.NormalizeQualityLevel(string.IsNullOrWhiteSpace(targetQualityLevel) ? GetQualityLevelString(GetCurrentQuality()) : targetQualityLevel);
+			string level = StreamSizeEstimator.NormalizeQualityLevel(string.IsNullOrWhiteSpace(targetQualityLevel) ? GetQualityLevelString(SelectedPlaybackQuality) : targetQualityLevel);
 			int durationSeconds = StreamSizeEstimator.NormalizeDurationSeconds(song.Duration);
 			if (result.DurationMs.HasValue && result.DurationMs.Value > 0)
 			{
@@ -383,15 +381,20 @@ private async Task<Dictionary<string, SongUrlInfo>> GetSongUrlWithRetryAsync(str
 		}
 	}
 
-	private async Task<SongResolveResult> ResolveSongPlaybackAsync(SongInfo song, QualityLevel selectedQuality, CancellationToken cancellationToken, bool suppressStatusUpdates)
+	private async Task<SongResolveResult> ResolveSongPlaybackAsync(SongInfo song, QualityLevel selectedQuality,
+		CancellationToken cancellationToken, bool suppressStatusUpdates, bool refreshLink = false)
 	{
 		if (song == null || string.IsNullOrWhiteSpace(song.Id))
 		{
 			return SongResolveResult.Failed();
 		}
 
+		if (NeedsPlaylistSongDetails(song) && (song.ViewSource == ListenTogetherViewSource ||
+			_playbackQueue.TryGetInjectionSource(song.Id, out _)))
+			await LoadQueuedSongDetailsAsync(song, cancellationToken).ConfigureAwait(false);
+
 		string selectedQualityLevel = StreamSizeEstimator.NormalizeQualityLevel(GetQualityLevelString(selectedQuality));
-		bool needRefreshUrl = string.IsNullOrEmpty(song.Url) || song.IsTrial;
+		bool needRefreshUrl = refreshLink || string.IsNullOrEmpty(song.Url) || song.IsTrial;
 
 		void ApplyOfficialUrl(SongUrlInfo songUrl, long resolvedSize, bool isTrial, long trialStart, long trialEnd)
 		{
@@ -400,7 +403,10 @@ private async Task<Dictionary<string, SongUrlInfo>> GetSongUrlWithRetryAsync(str
 			Debug.WriteLine($"[MainForm] Official URL cached: {song.Name}, level={actualLevel}, size={resolvedSize}, trial={isTrial}");
 			song.IsAvailable = true;
 			song.Url = songUrl.Url;
-			song.Level = songUrl.Level;
+			song.Level = actualLevel;
+			song.IsUnblocked = false;
+			song.UnblockSource = string.Empty;
+			song.CustomHeaders = null;
 			song.Size = resolvedSize;
 			song.IsTrial = isTrial;
 			song.TrialStart = trialStart;
@@ -412,7 +418,7 @@ private async Task<Dictionary<string, SongUrlInfo>> GetSongUrlWithRetryAsync(str
 		if (song.IsAvailable == false)
 		{
 			Debug.WriteLine("[MainForm] 歌曲资源不可用（预检缓存）: " + song.Name);
-			if (await TryApplyUnblockAsync(song, GetQualityLevelString(GetCurrentQuality()), cancellationToken).ConfigureAwait(continueOnCapturedContext: false))
+			if (await TryApplyUnblockAsync(song, selectedQualityLevel, cancellationToken).ConfigureAwait(continueOnCapturedContext: false))
 			{
 				return SongResolveResult.Success(usedUnblock: true);
 			}
@@ -438,10 +444,10 @@ private async Task<Dictionary<string, SongUrlInfo>> GetSongUrlWithRetryAsync(str
 
 		if (!needRefreshUrl)
 		{
-			return SongResolveResult.Success();
+			return SongResolveResult.Success(usedCachedUrl: true);
 		}
 
-		QualityUrlInfo cachedQuality = song.GetQualityUrl(selectedQualityLevel);
+		QualityUrlInfo cachedQuality = refreshLink ? null : song.GetQualityUrl(selectedQualityLevel);
 		if (cachedQuality != null && !string.IsNullOrEmpty(cachedQuality.Url) && cachedQuality.IsTrial)
 		{
 			Debug.WriteLine("[MainForm] ⚠\ufe0f 命中试听版缓存，播放前尝试解封: " + song.Name + ", 音质: " + selectedQualityLevel);
@@ -464,7 +470,7 @@ private async Task<Dictionary<string, SongUrlInfo>> GetSongUrlWithRetryAsync(str
 			song.TrialStart = cachedQuality.TrialStart;
 			song.TrialEnd = cachedQuality.TrialEnd;
 			RefreshAvailabilityIndicatorsInCurrentView(song.Id, song);
-			return SongResolveResult.Success();
+			return SongResolveResult.Success(usedCachedUrl: true);
 		}
 
 		if (cancellationToken.IsCancellationRequested)
@@ -617,7 +623,16 @@ private async Task<Dictionary<string, SongUrlInfo>> GetSongUrlWithRetryAsync(str
         {
                 return;
         }
+        CancelPendingInsertions();
         PlaybackSelectionResult selection = _playbackQueue.ManualSelect(song, _currentSongs, _currentViewSource);
+        if (_queueBeforeListenTogether != null)
+        {
+                // Activating an isolated search result also starts a context. Ctrl+I,
+                // navigation and incoming commands never go through this entry point.
+                if (selection.Route == PlaybackRoute.Injection)
+                        selection = _playbackQueue.ManualSelect(song, new[] { song }, _currentViewSource);
+                StartLocalRoomQueue();
+        }
         switch (selection.Route)
         {
         case PlaybackRoute.Queue:
@@ -672,26 +687,40 @@ private Task PlaySongByIndex(int index)
         return PlaySong(song);
 }
 
-	private bool IsSwitchingTrack => Volatile.Read(ref _switchingTrackCount) > 0;
+	private CancellationTokenSource? _queueMoveCancellation;
+	private bool IsSwitchingTrack => Volatile.Read(ref _switchingTrackCount) > 0 || Volatile.Read(ref _queueMoveCancellation) != null;
+
+	// The song can end before the previous request has finished its UI work.
+	// Only a newer, uncommitted switch should suppress natural advancement.
+	private bool HasPendingTrackChange => Volatile.Read(ref _queueMoveCancellation) != null ||
+		(Volatile.Read(ref _switchingTrackCount) > 0 &&
+		 !IsCurrentPlayRequest(Interlocked.Read(ref _committedPlayRequestVersion)));
+
+	private void ReplacePendingQueueMove(CancellationTokenSource? next)
+	{
+		var old = Interlocked.Exchange(ref _queueMoveCancellation, next);
+		// Each operation owns the lifetime of its own source.
+		try { old?.Cancel(); } catch (ObjectDisposedException) { }
+	}
 
 	private (CancellationToken Token, long Version) BeginPlaybackRequestScope(CancellationToken parentToken = default)
 	{
 		if (!parentToken.CanBeCanceled) NotifyListenTogetherLocalControl();
 		CancellationTokenSource newCts = parentToken.CanBeCanceled
             ? CancellationTokenSource.CreateLinkedTokenSource(parentToken) : new CancellationTokenSource();
-		CancellationTokenSource? previousCts = null;
-
+		CancellationTokenSource? previousCts;
+		var token = newCts.Token;
+		long requestVersion;
 		lock (_playbackCancellationLock)
 		{
 			previousCts = _playbackCancellation;
 			_playbackCancellation = newCts;
+			requestVersion = Interlocked.Increment(ref _playRequestVersion);
 		}
 
 		CancelAndDisposePlaybackRequest(previousCts, "superseded");
-
-		long requestVersion = Interlocked.Increment(ref _playRequestVersion);
 		Debug.WriteLine($"[MainForm] New playback request created: version={requestVersion}");
-		return (newCts.Token, requestVersion);
+		return (token, requestVersion);
 	}
 
 	private void CancelAndDisposePlaybackRequest(CancellationTokenSource? cts, string reason)
@@ -727,6 +756,7 @@ private Task PlaySongByIndex(int index)
 
 	private void CancelActivePlaybackRequest(string reason)
 	{
+		ReplacePendingQueueMove(null);
 		CancellationTokenSource? ctsToCancel = null;
 		lock (_playbackCancellationLock)
 		{
@@ -765,6 +795,7 @@ private Task PlaySongByIndex(int index)
 			return;
 		}
 
+		ReplacePendingQueueMove(null);
 		CancelProgressGestureForTrackChange();
 		CancelPendingPlaceholderPlayback("new playback");
 
@@ -784,56 +815,58 @@ private Task PlaySongByIndex(int index)
 
 		(CancellationToken cancellationToken, long requestVersion) = BeginPlaybackRequestScope(parentToken);
 
-		TimeSpan timeSinceLastRequest = DateTime.Now - _lastPlayRequestTime;
-		int delayMs = GetPlayRequestDelayMs(timeSinceLastRequest);
-		if (delayMs > 0)
-		{
-			Debug.WriteLine($"[MainForm] Play request throttled by {delayMs}ms");
-			try
-			{
-				await Task.Delay(delayMs, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-			}
-			catch (TaskCanceledException)
-			{
-				Debug.WriteLine("[MainForm] Play request canceled during throttle delay");
-				return;
-			}
-		}
-
-		_lastPlayRequestTime = DateTime.Now;
-		if (_isApplicationExitRequested || cancellationToken.IsCancellationRequested || !IsPlaybackRequestCurrent(requestVersion, cancellationToken))
-		{
-			Debug.WriteLine($"[MainForm] Play flow skipped due exit/cancel/stale request: version={requestVersion}");
-			return;
-		}
-
-		if (IsPlaceholderSong(song))
-		{
-			SongInfo? resolvedPlaceholderSong = await TryResolvePlaceholderSongForPlaybackAsync(song, queueIndexHint, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-			if (resolvedPlaceholderSong == null || IsPlaceholderSong(resolvedPlaceholderSong))
-			{
-				if (cancellationToken.IsCancellationRequested || !IsPlaybackRequestCurrent(requestVersion, cancellationToken))
-				{
-					Debug.WriteLine("[MainForm] Placeholder play request canceled before queueing pending playback");
-					return;
-				}
-
-				Debug.WriteLine("[MainForm] Placeholder unresolved, queue pending playback");
-				TryQueuePlaceholderPlayback(song, queueIndexHint, ResolvePlaceholderPlaybackSource());
-				return;
-			}
-
-			song = resolvedPlaceholderSong;
-		}
-
 		Interlocked.Increment(ref _switchingTrackCount);
 		try
 		{
-			await PlaySongDirect(song, cancellationToken, isAutoPlayback, requestVersion, requestedQuality).ConfigureAwait(continueOnCapturedContext: false);
+			TimeSpan timeSinceLastRequest = DateTime.Now - _lastPlayRequestTime;
+			int delayMs = GetPlayRequestDelayMs(timeSinceLastRequest);
+			if (delayMs > 0)
+			{
+				Debug.WriteLine($"[MainForm] Play request throttled by {delayMs}ms");
+				try
+				{
+					await Task.Delay(delayMs, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
+				}
+				catch (TaskCanceledException)
+				{
+					Debug.WriteLine("[MainForm] Play request canceled during throttle delay");
+					return;
+				}
+			}
+
+			_lastPlayRequestTime = DateTime.Now;
+			if (_isApplicationExitRequested || cancellationToken.IsCancellationRequested || !IsPlaybackRequestCurrent(requestVersion, cancellationToken))
+			{
+				Debug.WriteLine($"[MainForm] Play flow skipped due exit/cancel/stale request: version={requestVersion}");
+				return;
+			}
+
+			if (IsPlaceholderSong(song))
+			{
+				SongInfo? resolvedPlaceholderSong = await TryResolvePlaceholderSongForPlaybackAsync(song, queueIndexHint, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
+				if (resolvedPlaceholderSong == null || IsPlaceholderSong(resolvedPlaceholderSong))
+				{
+					if (cancellationToken.IsCancellationRequested || !IsPlaybackRequestCurrent(requestVersion, cancellationToken))
+					{
+						Debug.WriteLine("[MainForm] Placeholder play request canceled before queueing pending playback");
+						return;
+					}
+
+					Debug.WriteLine("[MainForm] Placeholder unresolved, queue pending playback");
+					TryQueuePlaceholderPlayback(song, queueIndexHint, ResolvePlaceholderPlaybackSource());
+					return;
+				}
+
+				song = resolvedPlaceholderSong;
+			}
+
+			bool fromRoom = parentToken.CanBeCanceled && _listenTogetherApplyCancellation != null;
+			await PlaySongDirect(song, cancellationToken, isAutoPlayback, requestVersion, requestedQuality, fromRoom).ConfigureAwait(continueOnCapturedContext: false);
 		}
 		finally
 		{
 			Interlocked.Decrement(ref _switchingTrackCount);
+			if (!parentToken.CanBeCanceled) _listenTogetherSession?.RequestSync();
 		}
 	}
 
@@ -931,7 +964,8 @@ private Task PlaySongByIndex(int index)
 		}
 	}
 
-private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationToken, bool isAutoPlayback = false, long playRequestVersion = 0L, QualityLevel? requestedQuality = null)
+	private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationToken, bool isAutoPlayback,
+		long playRequestVersion, QualityLevel? requestedQuality, bool fromRoom)
 	{
 		Debug.WriteLine($"[MainForm] PlaySongDirect 被调用: song={song?.Name}, isAutoPlayback={isAutoPlayback}");
 		if (_audioEngine == null)
@@ -945,7 +979,7 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 			return;
 		}
 		string currentSongId = song.Id;
-		string nextSongId = PredictNextSong()?.Id;
+		string nextSongId = fromRoom ? null : PredictNextSong()?.Id;
 		_nextSongPreloader?.CleanupStaleData(currentSongId, nextSongId);
 		PreloadedData preloadedData = _audioEngine?.ConsumeGaplessPreload(song.Id) ?? _nextSongPreloader?.TryGetPreloadedData(song.Id);
 		if (preloadedData != null)
@@ -959,21 +993,49 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 			song.TrialEnd = preloadedData.TrialEnd;
 			song.IsUnblocked = preloadedData.IsUnblocked;
 			song.UnblockSource = preloadedData.UnblockSource ?? string.Empty;
-			if (preloadedData.CustomHeaders != null)
-			{
-				song.CustomHeaders = new Dictionary<string, string>(preloadedData.CustomHeaders, StringComparer.OrdinalIgnoreCase);
-			}
+			song.CustomHeaders = preloadedData.CustomHeaders == null ? null :
+				new Dictionary<string, string>(preloadedData.CustomHeaders, StringComparer.OrdinalIgnoreCase);
 		}
 		bool loadingStateActive = false;
 		try
 		{
 			UpdateLoadingState(isLoading: true, L.F($"Getting song details: {song.Name}"), playRequestVersion);
 			loadingStateActive = true;
-			string defaultQualityName = _config.DefaultQuality ?? "超清母带";
-			QualityLevel selectedQuality = requestedQuality ?? NeteaseApiClient.GetQualityLevelFromName(defaultQualityName);
-			SongResolveResult resolveResult = await ResolveSongPlaybackAsync(song, selectedQuality, cancellationToken, suppressStatusUpdates: false).ConfigureAwait(continueOnCapturedContext: false);
-			DebugLogger.Log(DebugLogger.LogLevel.Info, "PlaybackRequest", $"Resolved song={song.Id}, auto={isAutoPlayback}, version={playRequestVersion}, status={resolveResult.Status}, preload={preloadedData != null}");
+			QualityLevel selectedQuality = requestedQuality ?? SelectedPlaybackQuality;
+			// A follower consumes a ready stream on GOTO. Re-resolving solely
+			// because the service supplied a lower quality changes the signed
+			// URL and forces BASS to discard the prepared decoder.
+			bool usePrepared = preloadedData?.CanReuseFor(selectedQuality) == true &&
+				song.IsAvailable != false && !NeedsPlaylistSongDetails(song);
+			SongResolveResult resolveResult = usePrepared
+				? SongResolveResult.Success(usedCachedUrl: true)
+				: await ResolveSongPlaybackAsync(song, selectedQuality, cancellationToken, suppressStatusUpdates: false).ConfigureAwait(false);
+			DebugLogger.Log(DebugLogger.LogLevel.Info, "PlaybackRequest", $"Resolved song={song.Id}, auto={isAutoPlayback}, version={playRequestVersion}, status={resolveResult.Status}, preload={preloadedData != null}, reuse={usePrepared}");
 			if (cancellationToken.IsCancellationRequested || (playRequestVersion != 0L && !IsCurrentPlayRequest(playRequestVersion))) return;
+			// A playlist can outlive its CDN links. Refresh a failed cached media
+			// open once, bypassing both URL caches. Never retry device errors or stops.
+			bool playResult = false;
+			if (resolveResult.Status == SongResolveStatus.Success)
+			{
+				var preparedData = preloadedData;
+				preloadedData = null; // The engine owns it even on cancellation or failure.
+				var start = await _audioEngine.TryPlayAsync(song, cancellationToken, preparedData,
+					allowLinkRefresh: resolveResult.UsedCachedUrl && _apiClient != null);
+				if (start == BassAudioEngine.PlaybackStartResult.RefreshLink)
+				{
+					if (!IsPlaybackRequestCurrent(playRequestVersion, cancellationToken) || cancellationToken.IsCancellationRequested) return;
+					DebugLogger.Log(DebugLogger.LogLevel.Info, "PlaybackRequest", $"Refreshing cached link for song={song.Id}");
+					resolveResult = await ResolveSongPlaybackAsync(song, selectedQuality, cancellationToken,
+						suppressStatusUpdates: true, refreshLink: true).ConfigureAwait(false);
+					if (!IsPlaybackRequestCurrent(playRequestVersion, cancellationToken) || cancellationToken.IsCancellationRequested) return;
+					if (resolveResult.Status == SongResolveStatus.Success)
+						playResult = await _audioEngine.PlayAsync(song, cancellationToken).ConfigureAwait(false);
+				}
+				else playResult = start == BassAudioEngine.PlaybackStartResult.Started;
+			}
+			// A room load is verified by ListenTogetherPlaybackApplier. A failed
+			// remote attempt must not remove a local FM song or start an automatic skip.
+			if (fromRoom && (resolveResult.Status != SongResolveStatus.Success || !playResult)) return;
 			switch (resolveResult.Status)
 			{
 			case SongResolveStatus.Success:
@@ -985,7 +1047,7 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 			case SongResolveStatus.NotAvailable:
 				UpdateLoadingState(isLoading: false, L.T("Song not found. Skipped."), playRequestVersion);
 				loadingStateActive = false;
-				HandleSongResourceNotFoundDuringPlayback(song, isAutoPlayback);
+				HandleSongResourceNotFoundDuringPlayback(song, isAutoPlayback, playRequestVersion, cancellationToken);
 				return;
 			case SongResolveStatus.PaidAlbumNotPurchased:
 				UpdateLoadingState(isLoading: false, L.T("This song is part of a paid digital album. Purchase the album to play it."), playRequestVersion);
@@ -1017,26 +1079,17 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 				UpdateStatusBar(L.T("Could not get playback link"));
 				return;
 			}
-			if (cancellationToken.IsCancellationRequested)
+			if (!playResult)
 			{
-				UpdateLoadingState(isLoading: false, L.T("Playback canceled"), playRequestVersion);
+				if (cancellationToken.IsCancellationRequested || !IsCurrentPlayRequest(playRequestVersion)) return;
+				UpdateLoadingState(isLoading: false, L.T("Playback failed"), playRequestVersion);
 				loadingStateActive = false;
-				Debug.WriteLine("[MainForm] 播放请求已取消（播放前）");
+				AnnouncePlaybackFailure();
 				return;
 			}
-			var preparedData = preloadedData;
-			preloadedData = null; // Ownership passes to the engine, including failed/cancelled startup.
-			bool playResult = await _audioEngine.PlayAsync(song, cancellationToken, preparedData);
-			Debug.WriteLine($"[MainForm] _audioEngine.PlayAsync() 返回: {playResult}");
-                        if (!playResult)
-                        {
-                                if (cancellationToken.IsCancellationRequested || (playRequestVersion != 0L && !IsCurrentPlayRequest(playRequestVersion))) return;
-                                UpdateLoadingState(isLoading: false, L.T("Playback failed"), playRequestVersion);
-                                loadingStateActive = false;
-                                Debug.WriteLine("[MainForm ERROR] 播放失败");
-                                AnnouncePlaybackFailure();
-                                return;
-                        }
+			if (!IsPlaybackRequestCurrent(playRequestVersion, cancellationToken) ||
+				!ReferenceEquals(_audioEngine.CurrentSong, song)) return;
+			Interlocked.Exchange(ref _committedPlayRequestVersion, playRequestVersion);
 			_positionCoordinator?.ResetForTrack(song.Id);
 			PreparePlaybackReportingForNextSong(song);
 			ResetTrackLyrics();
@@ -1077,16 +1130,10 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 				playPauseButton.Text = BuildPlayPauseButtonText(PlaybackState.Playing, song);
 				Debug.WriteLine("[PlaySongDirect] 播放成功，按钮设置为: " + playPauseButton.Text);
 			});
-			await Task.Delay(50, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-			if (!cancellationToken.IsCancellationRequested)
-			{
-				SafeInvoke(delegate
-				{
-					SyncPlayPauseButtonText();
-				});
-			}
 			SafeInvoke(delegate
 			{
+				if (cancellationToken.IsCancellationRequested || !ReferenceEquals(_audioEngine?.CurrentSong, song)) return;
+				SyncPlayPauseButtonText();
 				UpdatePlayButtonDescription(song);
 				UpdateTrayIconTooltip(song);
 				if (!base.Visible && !isAutoPlayback)
@@ -1104,18 +1151,24 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 				});
 			}
 			LoadLyrics(song, cancellationToken);
-			SafeInvoke(delegate
+			// The room commits its cursor and mode after the transport update succeeds.
+			// Predicting here would resolve the previous cursor's successor.
+			if (!fromRoom)
 			{
-				RefreshNextSongPreload();
-			});
-			PersistPlaybackState();
+				SafeInvoke(delegate
+				{
+					if (!cancellationToken.IsCancellationRequested && ReferenceEquals(_audioEngine?.CurrentSong, song))
+						RefreshNextSongPreload();
+				});
+				PersistPlaybackState();
+			}
 		}
 		catch (OperationCanceledException)
 		{
 			Debug.WriteLine("[MainForm] 播放请求被取消");
 			UpdateLoadingState(isLoading: false, L.T("Playback canceled"), playRequestVersion);
 		}
-		catch (Exception ex6)
+		catch (Exception ex6) when (!fromRoom)
 		{
 			Exception ex7 = ex6;
 			Exception ex8 = ex7;
@@ -1139,132 +1192,77 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 		}
 	}
 
-        private async Task PlayPreviousAsync(bool isManual = true)
-        {
-		Debug.WriteLine($"[MainForm] PlayPrevious 被调用 (isManual={isManual})");
-		PlayMode playMode = _audioEngine?.PlayMode ?? PlayMode.Loop;
-		SongInfo currentSong = _audioEngine?.CurrentSong;
-		PlayMode effectivePlayMode = ResolveEffectivePlayModeForPlayback(playMode, currentSong);
-		if (effectivePlayMode == PlayMode.Random && !EnsureRandomQueueReadyBeforeMove(isNext: false, isManual))
-		{
-			return;
-		}
-		if (currentSong != null && isManual)
-		{
-			_playbackQueue.AdvanceForPlayback(currentSong, effectivePlayMode, _currentViewSource);
-			Debug.WriteLine("[MainForm] 已同步播放队列到当前歌曲: " + currentSong.Name);
-		}
-		bool flag = isManual;
-		bool flag2 = flag;
-		if (flag2)
-		{
-			flag2 = await TryPlayManualDirectionalAsync(isNext: false, effectivePlayMode);
-		}
-		if (flag2)
-		{
-			return;
-		}
-		PlaybackMoveResult result = _playbackQueue.MovePrevious(effectivePlayMode, isManual, _currentViewSource);
-		if (result.QueueEmpty)
-		{
-			Debug.WriteLine("[MainForm] 播放队列为空，无法播放上一首");
-			UpdateStatusBar(L.T("The playback queue is empty"));
-		}
-		else if (!result.HasSong)
-		{
-			if (isManual && result.ReachedBoundary)
-			{
-				UpdateStatusBar(L.T("Already at the first track"));
-			}
-		}
-		else
-		{
-			await ExecutePlayPreviousResultAsync(result).ConfigureAwait(continueOnCapturedContext: false);
-		}
-	}
+	private Task PlayPreviousAsync() => MoveInQueueAsync(isNext: false, isManual: true);
 
-        private async Task PlayNextAsync(bool isManual = true)
-        {
-		Debug.WriteLine($"[MainForm] PlayNext 被调用 (isManual={isManual})");
-		PlayMode playMode = _audioEngine?.PlayMode ?? PlayMode.Loop;
-		SongInfo currentSong = _audioEngine?.CurrentSong;
-		PlayMode effectivePlayMode = ResolveEffectivePlayModeForPlayback(playMode, currentSong);
-		if (effectivePlayMode != PlayMode.LoopOne)
-		{
-			await EnsurePersonalFmQueueExpandedForNextAsync(currentSong, requireImmediateNext: true).ConfigureAwait(continueOnCapturedContext: false);
-		}
-		if (effectivePlayMode == PlayMode.Random && !EnsureRandomQueueReadyBeforeMove(isNext: true, isManual))
-		{
-			return;
-		}
-		if (currentSong != null && isManual)
-		{
-			_playbackQueue.AdvanceForPlayback(currentSong, effectivePlayMode, _currentViewSource);
-			Debug.WriteLine("[MainForm] 已同步播放队列到当前歌曲: " + currentSong.Name);
-		}
-		bool flag = isManual;
-		bool flag2 = flag;
-		if (flag2)
-		{
-			flag2 = await TryPlayManualDirectionalAsync(isNext: true, effectivePlayMode);
-		}
-		if (flag2)
-		{
-			return;
-		}
-		PlaybackMoveResult result = _playbackQueue.MoveNext(effectivePlayMode, isManual, _currentViewSource);
-		if (result.QueueEmpty)
-		{
-			Debug.WriteLine("[MainForm] 播放队列为空，无法播放下一首");
-			UpdateTrayIconTooltip(null);
-			UpdateStatusBar(L.T("The playback queue is empty"));
-			currentSongLabel.Text = L.T("Nothing playing");
-			UpdatePlayButtonDescription(null);
-		}
-		else if (!result.HasSong)
-		{
-			bool isPersonalFmSequential = effectivePlayMode == PlayMode.Sequential && IsPersonalFmPlaybackActive(currentSong);
-			if (result.ReachedBoundary && effectivePlayMode == PlayMode.Sequential && IsPersonalFmPlaybackActive(currentSong))
-			{
-				await EnsurePersonalFmQueueExpandedForNextAsync(currentSong, requireImmediateNext: true).ConfigureAwait(continueOnCapturedContext: false);
-				PlaybackMoveResult retryResult = _playbackQueue.MoveNext(effectivePlayMode, isManual, _currentViewSource);
-				if (retryResult.HasSong)
-				{
-					await ExecutePlayNextResultAsync(retryResult).ConfigureAwait(continueOnCapturedContext: false);
-					return;
-				}
-				result = retryResult;
-			}
-			if (isManual && result.ReachedBoundary)
-			{
-				UpdateStatusBar(isPersonalFmSequential ? L.T("Personal FM is loading more songs. Try again shortly.") : L.T("Already at the last track"));
-			}
-			else if (!isManual && effectivePlayMode == PlayMode.Sequential && result.ReachedBoundary)
-			{
-				if (isPersonalFmSequential)
-				{
-					UpdateStatusBar(L.T("Could not load the next Personal FM song. Try skipping again."));
-				}
-				else
-				{
-					HandleSequentialPlaybackCompleted();
-				}
-			}
-		}
-		else
-		{
-			await ExecutePlayNextResultAsync(result).ConfigureAwait(continueOnCapturedContext: false);
-		}
-	}
+	private Task PlayNextAsync(bool isManual = true) => MoveInQueueAsync(isNext: true, isManual);
 
-	private async Task<bool> TryPlayManualDirectionalAsync(bool isNext, PlayMode? effectivePlayMode = null)
+	private async Task MoveInQueueAsync(bool isNext, bool isManual)
 	{
-		PlayMode playMode = effectivePlayMode ?? ResolveEffectivePlayModeForPlayback(_audioEngine?.PlayMode ?? PlayMode.Loop, _audioEngine?.CurrentSong);
+		if (_isFormClosing || _isApplicationExitRequested || _audioEngine == null) return;
+		if (!isManual && (FollowingRoomQueue || Volatile.Read(ref _queueMoveCancellation) != null)) return;
+		using var move = new CancellationTokenSource();
+		ReplacePendingQueueMove(move);
+		try
+		{
+			SongInfo currentSong = _audioEngine.CurrentSong;
+			PlayMode mode = ResolveEffectivePlayModeForPlayback(_audioEngine.PlayMode, currentSong);
+			if (isNext && mode != PlayMode.LoopOne)
+			{
+				await EnsurePersonalFmQueueExpandedForNextAsync(currentSong, requireImmediateNext: true, move.Token);
+				move.Token.ThrowIfCancellationRequested();
+			}
+			if (isManual)
+			{
+				if (mode == PlayMode.Random) ExpandShuffleQueueFromCurrentView();
+				if (currentSong != null) _playbackQueue.SynchronizeCurrent(currentSong, _currentViewSource);
+				await PlayManualDirectionalAsync(isNext, mode, move.Token);
+				return;
+			}
+
+			var result = _playbackQueue.MoveNext(mode, isManual: false, _currentViewSource);
+			bool personalFm = mode == PlayMode.Sequential && IsPersonalFmPlaybackActive(currentSong);
+			if (result.ReachedBoundary && !result.QueueEmpty && personalFm)
+			{
+				await EnsurePersonalFmQueueExpandedForNextAsync(currentSong, requireImmediateNext: true, move.Token);
+				move.Token.ThrowIfCancellationRequested();
+				result = _playbackQueue.MoveNext(mode, isManual: false, _currentViewSource);
+			}
+			if (result.HasSong)
+			{
+				await ExecutePlayNextResultAsync(result);
+			}
+			else if (result.QueueEmpty)
+			{
+				UpdateTrayIconTooltip(null);
+				UpdateStatusBar(L.T("The playback queue is empty"));
+				currentSongLabel.Text = L.T("Nothing playing");
+				UpdatePlayButtonDescription(null);
+			}
+			else if (personalFm)
+			{
+				UpdateStatusBar(L.T("Could not load the next Personal FM song. Try skipping again."));
+			}
+			else if (mode == PlayMode.Sequential && result.ReachedBoundary)
+			{
+				_listenTogetherSession?.CompleteSequentialQueue(_lastRoomSongEnded);
+				HandleSequentialPlaybackCompleted();
+			}
+		}
+		catch (OperationCanceledException) when (move.IsCancellationRequested) { }
+		finally
+		{
+			Interlocked.CompareExchange(ref _queueMoveCancellation, null, move);
+		}
+	}
+
+	private async Task PlayManualDirectionalAsync(bool isNext, PlayMode playMode, CancellationToken token)
+	{
 		SongInfo currentSong = _audioEngine?.CurrentSong;
 		HashSet<string> attemptedCandidates = new HashSet<string>(StringComparer.Ordinal);
 		int maxAttempts = CalculateManualNavigationLimit();
 		for (int attempt = 0; attempt < maxAttempts; attempt = checked(attempt + 1))
 		{
+			token.ThrowIfCancellationRequested();
 			PlaybackMoveResult result = (isNext ? _playbackQueue.MoveNext(playMode, isManual: true, _currentViewSource) : _playbackQueue.MovePrevious(playMode, isManual: true, _currentViewSource));
 			if (result.QueueEmpty)
 			{
@@ -1274,7 +1272,7 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 					UpdateTrayIconTooltip(null);
 				}
 				UpdateStatusBar(L.T("The playback queue is empty"));
-				return true;
+				return;
 			}
 			if (!result.HasSong)
 			{
@@ -1282,25 +1280,18 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 				{
 					UpdateStatusBar(isNext ? L.T("Already at the last track") : L.T("Already at the first track"));
 				}
-				RestoreQueuePosition(currentSong, playMode);
-				return true;
+				RestoreQueuePosition(currentSong);
+				return;
 			}
 
 			SongInfo candidate = result.Song;
-			if (candidate == null)
-			{
-				Debug.WriteLine("[MainForm] Manual navigation encountered null candidate, continue searching");
-				RestoreQueuePosition(currentSong, playMode);
-				continue;
-			}
-
 			string attemptKey = BuildManualNavigationAttemptKey(result);
 			if (!attemptedCandidates.Add(attemptKey))
 			{
 				Debug.WriteLine("[MainForm] Manual navigation loop detected, stop searching: " + attemptKey);
 				UpdateStatusBar(L.T("No playable songs found"));
-				RestoreQueuePosition(currentSong, playMode);
-				return true;
+				RestoreQueuePosition(currentSong);
+				return;
 			}
 
 			if (IsPlaceholderSong(candidate))
@@ -1314,10 +1305,11 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 				{
 					await ExecutePlayPreviousResultAsync(result);
 				}
-				return true;
+				return;
 			}
 
-			ManualNavigationAvailability availability = await PrepareSongForManualNavigationAsync(result);
+			ManualNavigationAvailability availability = await PrepareSongForManualNavigationAsync(result, token);
+			token.ThrowIfCancellationRequested();
 			if (availability == ManualNavigationAvailability.Success)
 			{
 				if (isNext)
@@ -1328,7 +1320,7 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 				{
 					await ExecutePlayPreviousResultAsync(result);
 				}
-				return true;
+				return;
 			}
 			string friendlyName = BuildFriendlySongName(candidate);
 			if (availability == ManualNavigationAvailability.Missing)
@@ -1337,7 +1329,7 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 				UpdateStatusBar(message);
 				Debug.WriteLine("[MainForm] Manual " + (isNext ? "next" : "previous") + " skipped missing song: " + candidate?.Id + " - " + friendlyName);
 				RemoveSongFromQueueAndCaches(candidate);
-				RestoreQueuePosition(currentSong, playMode);
+				RestoreQueuePosition(currentSong);
 				continue;
 			}
 			if (string.IsNullOrEmpty(friendlyName))
@@ -1349,42 +1341,24 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 				UpdateStatusBar(L.F($"Could not get a playback link. {friendlyName}"));
 			}
 			Debug.WriteLine("[MainForm] Manual navigation failed to get playback URL: " + candidate?.Id);
-			RestoreQueuePosition(currentSong, playMode);
-			return true;
+			RestoreQueuePosition(currentSong);
+			return;
 		}
 		UpdateStatusBar(L.T("No playable songs found"));
-		RestoreQueuePosition(currentSong, playMode);
-		return true;
+		RestoreQueuePosition(currentSong);
 	}
 
-	private void RestoreQueuePosition(SongInfo currentSong, PlayMode playMode)
+	private void RestoreQueuePosition(SongInfo currentSong)
 	{
 		if (currentSong != null && _playbackQueue != null)
 		{
-			_playbackQueue.AdvanceForPlayback(currentSong, playMode, _currentViewSource);
+			_playbackQueue.SynchronizeCurrent(currentSong, _currentViewSource);
 		}
 	}
 
 	private int CalculateManualNavigationLimit()
 	{
-		int num = 0;
-		int num2 = 0;
-		if (_playbackQueue != null)
-		{
-			IReadOnlyList<SongInfo> currentQueue = _playbackQueue.CurrentQueue;
-			if (currentQueue != null)
-			{
-				num = currentQueue.Count;
-			}
-			IReadOnlyList<SongInfo> injectionChain = _playbackQueue.InjectionChain;
-			if (injectionChain != null)
-			{
-				num2 = injectionChain.Count;
-			}
-		}
-		int num3 = ((_playbackQueue != null && _playbackQueue.HasPendingInjection) ? 1 : 0);
-		int num4 = checked(num + num2 + num3 + 3);
-		return (num4 < 6) ? 6 : num4;
+		return Math.Max(6, _playbackQueue.QueueCount + _playbackQueue.InjectionChain.Count + 3);
 	}
 
 	private static string BuildManualNavigationAttemptKey(PlaybackMoveResult moveResult)
@@ -1409,7 +1383,7 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 		};
 	}
 
-	private async Task<ManualNavigationAvailability> PrepareSongForManualNavigationAsync(PlaybackMoveResult moveResult)
+	private async Task<ManualNavigationAvailability> PrepareSongForManualNavigationAsync(PlaybackMoveResult moveResult, CancellationToken token)
 	{
 		if (moveResult?.Song == null)
 		{
@@ -1417,9 +1391,10 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 		}
 
 		SongInfo song = moveResult.Song;
-		QualityLevel selectedQuality = GetCurrentQuality();
+		QualityLevel selectedQuality = SelectedPlaybackQuality;
 
-		using CancellationTokenSource resolveCts = new CancellationTokenSource(TimeSpan.FromSeconds(20.0));
+		using var resolveCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+		resolveCts.CancelAfter(TimeSpan.FromSeconds(20));
 		try
 		{
 			SongResolveResult resolveResult = await ResolveSongPlaybackAsync(song, selectedQuality, resolveCts.Token, suppressStatusUpdates: true).ConfigureAwait(continueOnCapturedContext: false);
@@ -1500,8 +1475,9 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 		{
 		case PlaybackRoute.PendingInjection:
 			UpdateFocusForInjection(result.Song, result.InjectionIndex);
-			await PlaySongDirectWithCancellation(result.Song);
-			UpdateStatusBar(L.F($"Playing next: {result.Song.Name} - {result.Song.Artist}"));
+			await PlaySongDirectWithCancellation(result.Song, isAutoPlayback: true);
+			if (ReferenceEquals(_audioEngine?.CurrentSong, result.Song))
+				UpdateStatusBar(L.F($"Playing next: {result.Song.Name} - {result.Song.Artist}"));
 			break;
 		case PlaybackRoute.Injection:
 			UpdateFocusForInjection(result.Song, result.InjectionIndex);
@@ -1523,6 +1499,8 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 	{
 		SafeInvoke(delegate
 		{
+			ResetTrackLyrics();
+			SyncPlayPauseButtonText();
 			currentSongLabel.Text = L.T("Nothing playing");
 			UpdateStatusBar(L.T("Reached the end of the queue"));
 			UpdatePlayButtonDescription(null);
@@ -1539,39 +1517,35 @@ private async Task PlaySongDirect(SongInfo song, CancellationToken cancellationT
 		return _playbackQueue.RemoveSongById(song.Id);
 	}
 
-	private void HandleSongResourceNotFoundDuringPlayback(SongInfo song, bool isAutoPlayback)
+	private void HandleSongResourceNotFoundDuringPlayback(SongInfo song, bool isAutoPlayback, long requestVersion, CancellationToken token)
 	{
 		if (song != null)
 		{
 			song.IsAvailable = false;
-			if (base.InvokeRequired)
-			{
-				BeginInvoke(ExecuteOnUiThread);
-			}
-			else
-			{
-				ExecuteOnUiThread();
-			}
+			// Post automatic skips to unwind the previous request before moving again.
+			if (base.InvokeRequired || isAutoPlayback) BeginInvoke(ExecuteOnUiThread);
+			else ExecuteOnUiThread();
 		}
 		void ExecuteOnUiThread()
 		{
+			if (_isFormClosing || token.IsCancellationRequested || !IsPlaybackRequestCurrent(requestVersion, token)) return;
 			string text = song.Name;
 			if (!string.IsNullOrWhiteSpace(song.Artist))
 			{
 				text = song.Name + " - " + song.Artist;
 			}
-			bool value = RemoveSongFromQueueAndCaches(song);
-			Debug.WriteLine($"[MainForm] RemoveSongById({song.Id}) => {value}");
+			bool wasInsertion = _playbackQueue.IsInInjection;
+			bool removed = RemoveSongFromQueueAndCaches(song);
+			Debug.WriteLine($"[MainForm] RemoveSongById({song.Id}) => {removed}");
 			if (isAutoPlayback)
 			{
 				string message = (string.IsNullOrEmpty(text) ? L.T("Skipped an unavailable song missing from the official catalog") : (L.F($"Skipped {text}. It is missing from the official catalog.")));
 				UpdateStatusBar(message);
 				Debug.WriteLine("[MainForm] 跳过缺失歌曲(自动): " + song.Id + " - " + text);
-				bool flag = _playbackQueue.CurrentQueue.Count > 0;
-				bool flag2 = _playbackQueue.HasPendingInjection || _playbackQueue.IsInInjection;
-				if (flag || flag2)
+				if (removed && (wasInsertion || _audioEngine?.PlayMode != PlayMode.LoopOne) &&
+					(_playbackQueue.QueueCount > 0 || _playbackQueue.HasPendingInjection || _playbackQueue.IsInInjection))
 				{
-                                        PlayNextAsync(isManual: false).SafeFireAndForget("Auto skip missing");
+					PlayNextAsync(isManual: false).SafeFireAndForget("Auto skip missing");
 				}
 				else
 				{

@@ -231,8 +231,9 @@ public partial class MainForm
 				ApplyHomeCategoryCount(info, playlistCount);
 				info.CategoryDescription = null;
 			});
-			if (liked != null)
+			if (liked != null && GetCurrentUserId() == userInfo.UserId)
 			{
+				_userLikedPlaylist = liked;
 				ApplyHomeItemUpdate("user_liked_songs", delegate(ListItemInfo info)
 				{
 					ApplyHomeCategoryCount(info, liked.TrackCount);

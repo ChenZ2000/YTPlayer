@@ -39,8 +39,7 @@ namespace YTPlayer.Core
         private const int BASS_ACTIVE_PAUSED_DEVICE = 4;
 
         private const int BASS_SYNC_END = 2;
-        private const int BASS_SYNC_POS = 0;
-        private const uint BASS_SYNC_MIXTIME = 0x40000000;  // ⭐ 混音时间同步 - 在混音缓冲区时立即触发，无延迟
+        private const int BASS_SAMPLE_LOOP = 4;
         private const uint BASS_UNICODE = 0x80000000;  // UTF-16 flag for Unicode strings
 
         [DllImport("bass.dll")]
@@ -72,6 +71,9 @@ namespace YTPlayer.Core
 
         [DllImport("bass.dll")]
         private static extern bool BASS_ChannelPlay(int handle, bool restart);
+
+        [DllImport("bass.dll")]
+        private static extern int BASS_ChannelFlags(int handle, int flags, int mask);
 
         [DllImport("bass.dll")]
         private static extern bool BASS_ChannelPause(int handle);
@@ -183,7 +185,6 @@ namespace YTPlayer.Core
         private readonly PlaybackStateMachine _stateMachine;
         private readonly SemaphoreSlim _playSemaphore = new SemaphoreSlim(1, 1);
         private readonly SYNCPROC _endSyncProc;
-        private readonly object _gaplessPreloadLock = new object();
         private readonly HashSet<int> _initializedDeviceIndices = new HashSet<int>();
 
         private CancellationTokenSource? _positionMonitorCts;
@@ -196,11 +197,14 @@ namespace YTPlayer.Core
 
         private int _currentStream;
         private int _endSyncHandle;
-        private int _nearEndSyncHandle;
+        private long _playbackVersion;
+        private long _preloadVersion;
+        private SongInfo? _endedSong;
+        private bool _reopenOnRepeat;
         private GaplessPreloadEntry? _gaplessPreload;
 
         private float _volume = 0.8f;
-        private PlayMode _playMode = PlayMode.Loop;
+        private volatile PlayMode _playMode = PlayMode.Loop;
         private bool _isInitialized;
         private bool _disposed;
         private bool _bassFlacLoaded;
@@ -208,8 +212,6 @@ namespace YTPlayer.Core
         private string _activeOutputDeviceId = AudioOutputDeviceInfo.WindowsDefaultId;
         private DateTime _lastDeviceResumeAttemptUtc = DateTime.MinValue;
         private static readonly TimeSpan MaxBufferingDuration = TimeSpan.FromSeconds(45);
-        private DateTime _bufferingStateSinceUtc = DateTime.MinValue;
-        private bool _bufferingTimeoutTriggered;
 
         #endregion
 
@@ -264,7 +266,30 @@ namespace YTPlayer.Core
         public PlayMode PlayMode
         {
             get => _playMode;
-            set => _playMode = value;
+            set
+            {
+                GaplessPreloadEntry? stale;
+                lock (_syncRoot)
+                {
+                    if (_playMode == value) return;
+                    _playMode = value;
+                    stale = InvalidatePreloadLocked();
+                }
+                ReleasePreloadInBackground(stale);
+                UpdateLoopFlag();
+            }
+        }
+
+        // The form owns the queue, including FM and pending insertions. The engine
+        // alone owns the live decoder and can replay it without a second download.
+        internal Func<bool>? CanRepeatCurrentSong { get; set; }
+        internal Func<SongInfo, bool>? IsOnlyQueueSong { get; set; }
+        internal Func<SongInfo, PlaybackMoveResult>? TryAdvanceGaplessQueue { get; set; }
+        internal long PlaybackVersion => Interlocked.Read(ref _playbackVersion);
+
+        internal bool IsCurrentEnd(SongInfo song)
+        {
+            lock (_syncRoot) return !_disposed && ReferenceEquals(_endedSong, song);
         }
 
         public string ActiveOutputDeviceId => _activeOutputDeviceId;
@@ -363,24 +388,34 @@ namespace YTPlayer.Core
             }
         }
 
-        public async Task<bool> PlayAsync(SongInfo song, CancellationToken cancellationToken = default, Playback.PreloadedData? preloadedData = null)
+        internal enum PlaybackStartResult { Started, RefreshLink, Failed }
+
+        public async Task<bool> PlayAsync(SongInfo song, CancellationToken cancellationToken = default,
+            Playback.PreloadedData? preloadedData = null) =>
+            await TryPlayAsync(song, cancellationToken, preloadedData, allowLinkRefresh: false).ConfigureAwait(false)
+                == PlaybackStartResult.Started;
+
+        internal async Task<PlaybackStartResult> TryPlayAsync(SongInfo song, CancellationToken cancellationToken,
+            Playback.PreloadedData? preloadedData, bool allowLinkRefresh)
         {
             if (song == null || string.IsNullOrEmpty(song.Url))
             {
                 if (preloadedData != null) await Task.Run(preloadedData.Dispose).ConfigureAwait(false);
                 OnPlaybackError(L.T("Invalid song information or URL"));
-                return false;
+                return PlaybackStartResult.Failed;
             }
             preloadedData ??= ConsumeGaplessPreload(song.Id);
             if (!await TryEnterPlaySemaphoreAsync(cancellationToken).ConfigureAwait(false))
             {
                 if (preloadedData != null)
                     await Task.Run(() => ReleasePreparedPlaybackResources(preloadedData.StreamHandle, preloadedData.StreamProvider, preloadedData.CacheManager)).ConfigureAwait(false);
-                return false;
+                return PlaybackStartResult.Failed;
             }
 
+            long expectedVersion = PlaybackVersion;
             bool transitionedToLoading = false, committed = false, started = false;
             int preparedStream = preloadedData?.StreamHandle ?? 0;
+            int preparedEndSync = 0;
             BassStreamProvider? preparedStreamProvider = preloadedData?.StreamProvider;
             SmartCacheManager? preparedCacheManager = preloadedData?.CacheManager;
             string stage = "preload";
@@ -395,14 +430,19 @@ namespace YTPlayer.Core
                     preparedStream = preloadedData.StreamHandle;
                     preparedStreamProvider = preloadedData.StreamProvider;
                     preparedCacheManager = preloadedData.CacheManager;
-                    string failure = "incomplete, disposed or mismatched preload";
-                    if (preloadedData.IsReady && preparedStream != 0 && preparedStreamProvider != null &&
-                        preparedCacheManager != null && !preparedCacheManager.IsDisposed &&
-                        string.Equals(preloadedData.Url, song.Url, StringComparison.Ordinal) &&
-                        (song.Size <= 0 || preloadedData.Size == song.Size))
+                    string failure = "";
+                    if (!preloadedData.IsReady || preparedStream == 0 || preparedStreamProvider == null || preparedCacheManager == null)
+                        failure = "incomplete preload";
+                    else if (preparedCacheManager.IsDisposed)
+                        failure = "disposed cache";
+                    else if (!string.Equals(preloadedData.Url, song.Url, StringComparison.Ordinal))
+                        failure = "media URL changed";
+                    else if (song.Size > 0 && preloadedData.Size != song.Size)
+                        failure = "media size changed";
+                    else
                     {
                         using (cancellationToken.Register(preparedStreamProvider.AbortPendingReads))
-                            started = await Task.Run(() => TryStartPreparedStream(preparedStream, song.Size, true, out failure), cancellationToken).ConfigureAwait(false);
+                            started = await Task.Run(() => TryStartPreparedStream(song, preparedStream, song.Size, true, out preparedEndSync, out failure), cancellationToken).ConfigureAwait(false);
                     }
                     cancellationToken.ThrowIfCancellationRequested();
                     if (!started)
@@ -436,7 +476,7 @@ namespace YTPlayer.Core
                         {
                             EnsureDeviceContext();
                             preparedStream = preparedStreamProvider.CreateStream();
-                            return TryStartPreparedStream(preparedStream, totalSize, false, out failure);
+                            return TryStartPreparedStream(song, preparedStream, totalSize, false, out preparedEndSync, out failure);
                         }, cancellationToken).ConfigureAwait(false);
                     cancellationToken.ThrowIfCancellationRequested();
                     if (!started) throw new InvalidOperationException(failure);
@@ -444,25 +484,26 @@ namespace YTPlayer.Core
 
                 stage = "commit";
                 cancellationToken.ThrowIfCancellationRequested();
-                CommitPreparedPlayback(song, preparedStream, preparedStreamProvider!, preparedCacheManager!);
+                if (!CommitPreparedPlayback(song, preparedStream, preparedEndSync, preparedStreamProvider!,
+                    preparedCacheManager!, expectedVersion, cancellationToken)) return PlaybackStartResult.Failed;
                 committed = true;
-                TransitionToPlayingAfterCommit();
-                if (BASS_ChannelIsActive(preparedStream) == BASS_ACTIVE_STALLED)
-                    _stateMachine.TransitionTo(PlaybackState.Buffering);
+                if (PlaybackVersion != expectedVersion + 1) return PlaybackStartResult.Failed;
                 OnPlaybackStarted(song);
                 DebugLogger.Log(DebugLogger.LogLevel.Info, "PlaybackStart", $"Committed song={song.Id}, elapsedMs={elapsed.ElapsedMilliseconds}");
-                return true;
+                return PlaybackStartResult.Started;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 DebugLogger.Log(DebugLogger.LogLevel.Info, "PlaybackStart", $"Cancelled song={song.Id}, stage={stage}");
-                return false;
+                return PlaybackStartResult.Failed;
             }
             catch (Exception ex)
             {
                 DebugLogger.Log(DebugLogger.LogLevel.Error, "PlaybackStart", $"Failed song={song.Id}, stage={stage}, error={ex.GetType().Name}, elapsedMs={elapsed.ElapsedMilliseconds}");
+                if (allowLinkRefresh && stage == "cache" && !cancellationToken.IsCancellationRequested &&
+                    !_disposed && expectedVersion == PlaybackVersion) return PlaybackStartResult.RefreshLink;
                 OnPlaybackError(L.F($"Playback error. {ex.Message}"));
-                return false;
+                return PlaybackStartResult.Failed;
             }
             finally
             {
@@ -475,8 +516,23 @@ namespace YTPlayer.Core
             }
         }
 
-        private bool TryStartPreparedStream(int stream, long expectedSize, bool rewind, out string failure)
+        private bool ShouldRepeat(SongInfo song) =>
+            CanRepeatCurrentSong?.Invoke() != false &&
+            (_playMode == PlayMode.LoopOne ||
+             (_playMode is PlayMode.Loop or PlayMode.Random && IsOnlyQueueSong?.Invoke(song) == true));
+
+        private void UpdateLoopFlag()
         {
+            int stream = _currentStream;
+            var song = _currentSong;
+            if (stream == 0 || song == null) return;
+            bool loop = !_reopenOnRepeat && ShouldRepeat(song);
+            BASS_ChannelFlags(stream, loop ? BASS_SAMPLE_LOOP : 0, BASS_SAMPLE_LOOP);
+        }
+
+        private bool TryStartPreparedStream(SongInfo song, int stream, long expectedSize, bool rewind, out int endSync, out string failure)
+        {
+            endSync = 0;
             failure = "";
             EnsureDeviceContext();
             if (stream == 0 || !ValidatePreparedStream(stream, expectedSize, reportFailure: false))
@@ -485,6 +541,13 @@ namespace YTPlayer.Core
             { failure = L.F($"Could not bind the output device (BASS={BASS_ErrorGetCode()})"); return false; }
             if (rewind && !BASS_ChannelSetPosition(stream, 0, BASS_POS_BYTE))
             { failure = L.F($"Could not seek in the preloaded stream (BASS={BASS_ErrorGetCode()})"); return false; }
+            // Register before rendering starts, including very short tracks. MIXTIME
+            // fires while the tail is still buffered and stopping there cuts it off.
+            endSync = BASS_ChannelSetSync(stream, BASS_SYNC_END, 0, _endSyncProc, IntPtr.Zero);
+            if (endSync == 0)
+            { failure = L.F($"Audio stream unavailable (BASS={BASS_ErrorGetCode()})"); return false; }
+            // Native looping renders across the boundary, even when the UI is busy.
+            if (ShouldRepeat(song)) BASS_ChannelFlags(stream, BASS_SAMPLE_LOOP, BASS_SAMPLE_LOOP);
             BASS_ChannelSetAttribute(stream, BASS_ATTRIB_VOL, _volume);
             if (!BASS_ChannelPlay(stream, false))
             { failure = L.F($"Playback could not start (BASS={BASS_ErrorGetCode()})"); return false; }
@@ -504,34 +567,12 @@ namespace YTPlayer.Core
 
         private void RestoreIdleAfterFailedPlayback(bool shouldRestore)
         {
-            if (!shouldRestore)
-            {
-                return;
-            }
-
+            if (!shouldRestore) return;
             lock (_syncRoot)
             {
-                if (_currentStream != 0)
-                {
-                    return;
-                }
+                if (_currentStream == 0 && _stateMachine.CurrentState == PlaybackState.Loading)
+                    _stateMachine.TransitionTo(PlaybackState.Idle);
             }
-
-            if (_stateMachine.CurrentState != PlaybackState.Idle)
-            {
-                _stateMachine.TransitionTo(PlaybackState.Idle);
-            }
-        }
-
-        private bool TransitionToPlayingAfterCommit()
-        {
-            PlaybackState currentState = _stateMachine.CurrentState;
-            if (currentState == PlaybackState.Idle || currentState == PlaybackState.Stopped)
-            {
-                _stateMachine.TransitionTo(PlaybackState.Loading);
-            }
-
-            return _stateMachine.TransitionTo(PlaybackState.Playing);
         }
 
         private bool ValidatePreparedStream(int stream, long expectedSize, bool reportFailure = true)
@@ -571,70 +612,55 @@ namespace YTPlayer.Core
             return true;
         }
 
-        private void CommitPreparedPlayback(
-            SongInfo song,
-            int newStream,
-            BassStreamProvider newStreamProvider,
-            SmartCacheManager newCacheManager)
+        private bool CommitPreparedPlayback(SongInfo song, int newStream, int endSync,
+            BassStreamProvider newStreamProvider, SmartCacheManager newCacheManager,
+            long expectedVersion, CancellationToken token, long? expectedPreload = null,
+            GaplessTransitionEventArgs? transition = null)
         {
-            BassStreamProvider? oldStreamProvider = null;
-            SmartCacheManager? oldCacheManager = null;
-            int oldStream = 0;
-            int oldEndSyncHandle = 0;
-            int oldNearEndSyncHandle = 0;
-            GaplessPreloadEntry? pendingPreload;
-
+            bool stalled = BASS_ChannelIsActive(newStream) == BASS_ACTIVE_STALLED;
+            BassStreamProvider? oldProvider;
+            SmartCacheManager? oldCache;
+            int oldStream, oldSync;
+            GaplessPreloadEntry? pending;
             lock (_syncRoot)
             {
-                pendingPreload = TakeGaplessPreload();
-                _positionMonitorCts?.Cancel();
-                _positionMonitorCts?.Dispose();
-                _positionMonitorCts = null;
-                _positionMonitorTask = null;
+                if (_disposed || token.IsCancellationRequested || _playbackVersion != expectedVersion ||
+                    (expectedPreload.HasValue && expectedPreload != _preloadVersion)) return false;
 
-                oldStream = _currentStream;
-                oldStreamProvider = _currentStreamProvider;
-                if (oldStreamProvider != null)
+                // The UI may not pump messages until the new track has itself
+                // ended. Commit the queue cursor together with its live stream.
+                if (transition != null && TryAdvanceGaplessQueue is { } advance)
                 {
-                    UnregisterStreamProviderCallbacks(oldStreamProvider);
+                    transition.QueueMove = advance(song);
+                    if (!transition.QueueMove.HasSong) return false;
                 }
 
-                oldCacheManager = _currentCacheManager;
-                oldEndSyncHandle = _endSyncHandle;
-                oldNearEndSyncHandle = _nearEndSyncHandle;
-
-                _endSyncHandle = 0;
-                _nearEndSyncHandle = 0;
+                pending = InvalidatePreloadLocked();
+                oldStream = _currentStream;
+                oldProvider = _currentStreamProvider;
+                oldCache = _currentCacheManager;
+                oldSync = _endSyncHandle;
+                UnregisterStreamProviderCallbacks(oldProvider);
                 _currentStream = newStream;
+                _endSyncHandle = endSync;
                 _currentStreamProvider = newStreamProvider;
                 _currentCacheManager = newCacheManager;
                 _currentSong = song;
+                _endedSong = null;
+                _reopenOnRepeat = false;
+                _playbackVersion++;
+                RegisterStreamProviderCallbacks(newStreamProvider);
+                AttachCacheManager(newCacheManager);
+                if (_stateMachine.CurrentState is PlaybackState.Idle or PlaybackState.Stopped)
+                    _stateMachine.TransitionTo(PlaybackState.Loading);
+                _stateMachine.TransitionTo(stalled ? PlaybackState.Buffering : PlaybackState.Playing);
+                StartPositionMonitor();
             }
 
-            if (pendingPreload != null && pendingPreload.Data.StreamHandle != newStream)
-                _ = Task.Run(() => ReleasePreloadedResources(pendingPreload));
-
-            RegisterStreamProviderCallbacks(newStreamProvider);
-            AttachCacheManager(newCacheManager);
-
-            SetupSyncs();
-            Debug.WriteLine("[BassAudioEngine] ✓ SetupSyncs完成");
-
-            StartPositionMonitor();
-            Debug.WriteLine("[BassAudioEngine] ✓ StartPositionMonitor完成");
-
+            if (pending?.Data.StreamHandle != newStream) ReleasePreloadInBackground(pending);
             newCacheManager.SetPlayingState();
-
-            ReleaseDetachedPlaybackResources(
-                oldStream,
-                oldStreamProvider,
-                oldCacheManager,
-                oldEndSyncHandle,
-                oldNearEndSyncHandle,
-                "CommitPreparedPlayback");
-
-            _bufferingStateSinceUtc = DateTime.MinValue;
-            _bufferingTimeoutTriggered = false;
+            ReleaseDetachedPlaybackResources(oldStream, oldProvider, oldCache, oldSync, "CommitPreparedPlayback");
+            return true;
         }
 
         private void ReleasePreparedPlaybackResources(int stream, BassStreamProvider? streamProvider, SmartCacheManager? cacheManager)
@@ -697,7 +723,6 @@ namespace YTPlayer.Core
             BassStreamProvider? oldStreamProvider,
             SmartCacheManager? oldCacheManager,
             int oldEndSyncHandle,
-            int oldNearEndSyncHandle,
             string reason)
         {
             if (oldStreamProvider != null)
@@ -717,11 +742,6 @@ namespace YTPlayer.Core
                 if (oldEndSyncHandle != 0)
                 {
                     BASS_ChannelRemoveSync(oldStream, oldEndSyncHandle);
-                }
-
-                if (oldNearEndSyncHandle != 0)
-                {
-                    BASS_ChannelRemoveSync(oldStream, oldNearEndSyncHandle);
                 }
 
                 Debug.WriteLine($"[BassAudioEngine] {reason}: stopping detached stream outside lock: {oldStream}");
@@ -770,7 +790,6 @@ namespace YTPlayer.Core
         public bool Stop()
         {
             StopInternal(raiseEvent: true);
-            _stateMachine.TransitionTo(PlaybackState.Stopped);
             return true;
         }
 
@@ -1222,38 +1241,6 @@ namespace YTPlayer.Core
             DispatchEvent(BufferingStateChanged, this, state);
         }
 
-        private void SetupSyncs()
-        {
-            if (_currentStream == 0)
-            {
-                return;
-            }
-
-            if (_endSyncHandle != 0)
-            {
-                BASS_ChannelRemoveSync(_currentStream, _endSyncHandle);
-                _endSyncHandle = 0;
-            }
-
-            if (_nearEndSyncHandle != 0)
-            {
-                BASS_ChannelRemoveSync(_currentStream, _nearEndSyncHandle);
-                _nearEndSyncHandle = 0;
-            }
-
-            // ⭐⭐⭐ 使用 BASS_SYNC_MIXTIME 实现真正的 gapless - 在混音时立即触发，立即切换
-            // 配合 OnStreamEnded 中的立即停止逻辑，实现无缝播放
-            _endSyncHandle = BASS_ChannelSetSync(_currentStream,
-                (int)(BASS_SYNC_END | BASS_SYNC_MIXTIME),
-                0,
-                _endSyncProc,
-                IntPtr.Zero);
-
-            Debug.WriteLine($"[BassAudioEngine] ⭐ 设置 MIXTIME sync，stream={_currentStream}, handle={_endSyncHandle}");
-
-            // ⭐ 不再设置 NearEnd sync - 改用进度监控触发预加载（播放到50%时）
-        }
-
         private void StartPositionMonitor()
         {
             _positionMonitorCts?.Cancel();
@@ -1261,24 +1248,26 @@ namespace YTPlayer.Core
 
             _positionMonitorCts = new CancellationTokenSource();
             var token = _positionMonitorCts.Token;
-            _bufferingStateSinceUtc = DateTime.MinValue;
-            _bufferingTimeoutTriggered = false;
-
+            DateTime bufferingSince = DateTime.MinValue;
+            int stream = _currentStream;
+            var positionCache = _currentCacheManager;
+            var positionProvider = _currentStreamProvider;
             bool endChunksRequested = false;
 
             _positionMonitorTask = Task.Run(async () =>
             {
                 while (!token.IsCancellationRequested)
                 {
-                    if (_currentStream != 0)
+                    if (stream != 0)
                     {
-                        int activeState = BASS_ChannelIsActive(_currentStream);
+                        int activeState = BASS_ChannelIsActive(stream);
+                        if (token.IsCancellationRequested) break;
 
                         if (activeState == BASS_ACTIVE_STALLED || activeState == BASS_ACTIVE_PAUSED_DEVICE)
                         {
-                            if (_bufferingStateSinceUtc == DateTime.MinValue)
+                            if (bufferingSince == DateTime.MinValue)
                             {
-                                _bufferingStateSinceUtc = DateTime.UtcNow;
+                                bufferingSince = DateTime.UtcNow;
                             }
 
                             _stateMachine.TransitionTo(PlaybackState.Buffering);
@@ -1291,20 +1280,17 @@ namespace YTPlayer.Core
                                 Debug.WriteLine($"[BassAudioEngine] Attempted BASS_Start after device pause: {resumed}");
                             }
 
-                            if (!_bufferingTimeoutTriggered && DateTime.UtcNow - _bufferingStateSinceUtc >= MaxBufferingDuration)
+                            if (DateTime.UtcNow - bufferingSince >= MaxBufferingDuration)
                             {
-                                _bufferingTimeoutTriggered = true;
                                 Debug.WriteLine($"[BassAudioEngine] Buffering timeout exceeded {MaxBufferingDuration.TotalSeconds:F0}s, stopping playback");
-                                StopInternal(raiseEvent: false);
-                                _stateMachine.TransitionTo(PlaybackState.Idle);
+                                if (!StopInternal(raiseEvent: false, expectedStream: stream)) break;
                                 OnPlaybackError(L.F($"Buffering timed out ({MaxBufferingDuration.TotalSeconds:F0} seconds)"));
                                 break;
                             }
                         }
                         else
                         {
-                            _bufferingStateSinceUtc = DateTime.MinValue;
-                            _bufferingTimeoutTriggered = false;
+                            bufferingSince = DateTime.MinValue;
 
                             if (activeState == BASS_ACTIVE_PLAYING && _stateMachine.CurrentState == PlaybackState.Buffering)
                             {
@@ -1312,12 +1298,11 @@ namespace YTPlayer.Core
                             }
                         }
 
-                        long positionBytes = BASS_ChannelGetPosition(_currentStream, BASS_POS_BYTE);
-                        long totalBytes = BASS_ChannelGetLength(_currentStream, BASS_POS_BYTE);
-                        double seconds = BASS_ChannelBytes2Seconds(_currentStream, positionBytes);
+                        long positionBytes = BASS_ChannelGetPosition(stream, BASS_POS_BYTE);
+                        long totalBytes = BASS_ChannelGetLength(stream, BASS_POS_BYTE);
+                        double seconds = BASS_ChannelBytes2Seconds(stream, positionBytes);
 
-                        var positionCache = _currentCacheManager;
-                        var positionProvider = _currentStreamProvider;
+                        if (token.IsCancellationRequested) break;
                         if (positionCache != null && positionProvider != null)
                             positionCache.UpdatePlaybackPosition(Math.Clamp(positionProvider.CurrentPosition, 0, positionCache.TotalSize - 1));
                         PositionChanged?.Invoke(this, TimeSpan.FromSeconds(seconds));
@@ -1334,7 +1319,7 @@ namespace YTPlayer.Core
                                 {
                                     try
                                     {
-                                        var cacheManager = _currentCacheManager;
+                                        var cacheManager = positionCache;
                                         if (cacheManager == null)
                                         {
                                             return;
@@ -1370,141 +1355,37 @@ namespace YTPlayer.Core
             }, token);
         }
 
-        private void StopInternal(bool raiseEvent)
+        private bool StopInternal(bool raiseEvent, int expectedStream = 0, SongInfo? endedSong = null)
         {
-            BassStreamProvider? oldStreamProvider = null;
-            SmartCacheManager? oldCacheManager = null;
-            int oldStream = 0;
-            int oldEndSyncHandle = 0;
-            int oldNearEndSyncHandle = 0;
-            var pendingPreload = TakeGaplessPreload();
-
-            if (pendingPreload != null)
-            {
-                ReleasePreloadedResources(pendingPreload);
-            }
-
+            BassStreamProvider? oldProvider;
+            SmartCacheManager? oldCache;
+            GaplessPreloadEntry? pending;
+            int oldStream, oldSync;
             lock (_syncRoot)
             {
-                _positionMonitorCts?.Cancel();
-                _positionMonitorCts?.Dispose();
-                _positionMonitorCts = null;
-                _positionMonitorTask = null;
-
+                if (expectedStream != 0 && _currentStream != expectedStream) return false;
+                pending = InvalidatePreloadLocked();
+                StopPositionMonitor();
                 oldStream = _currentStream;
-                oldStreamProvider = _currentStreamProvider;
-                if (oldStreamProvider != null)
-                {
-                    UnregisterStreamProviderCallbacks(oldStreamProvider);
-                }
-
-                oldCacheManager = _currentCacheManager;
-                oldEndSyncHandle = _endSyncHandle;
-                oldNearEndSyncHandle = _nearEndSyncHandle;
-
-                _endSyncHandle = 0;
-                _nearEndSyncHandle = 0;
+                oldProvider = _currentStreamProvider;
+                oldCache = _currentCacheManager;
+                oldSync = _endSyncHandle;
+                UnregisterStreamProviderCallbacks(oldProvider);
                 _currentStream = 0;
+                _endSyncHandle = 0;
                 _currentStreamProvider = null;
                 _currentCacheManager = null;
                 _currentSong = null;
+                _endedSong = endedSong;
+                _playbackVersion++;
+                if (!_disposed && _stateMachine.CurrentState != PlaybackState.Idle)
+                    _stateMachine.TransitionTo(raiseEvent ? PlaybackState.Stopped : PlaybackState.Idle);
             }
 
-            if (oldStreamProvider != null)
-            {
-                try
-                {
-                    oldStreamProvider.AbortPendingReads();
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"[BassAudioEngine] AbortPendingReads failed: {ex.Message}");
-                }
-            }
-
-            if (oldStream != 0)
-            {
-                if (oldEndSyncHandle != 0)
-                {
-                    BASS_ChannelRemoveSync(oldStream, oldEndSyncHandle);
-                }
-
-                if (oldNearEndSyncHandle != 0)
-                {
-                    BASS_ChannelRemoveSync(oldStream, oldNearEndSyncHandle);
-                }
-
-                Debug.WriteLine($"[BassAudioEngine] StopInternal stopping stream outside lock: {oldStream}");
-                BASS_ChannelStop(oldStream);
-            }
-
-            // Release resources asynchronously so native callbacks can unwind safely.
-            if (oldStream != 0 || oldStreamProvider != null || oldCacheManager != null)
-            {
-                Task.Run(async () =>
-                {
-                    try
-                    {
-                        Debug.WriteLine($"[BassAudioEngine] StopInternal: async release start (stream={oldStream})");
-
-                        if (oldStream != 0)
-                        {
-                            BASS_StreamFree(oldStream);
-                            Debug.WriteLine($"[BassAudioEngine] StopInternal: BASS_StreamFree called: {oldStream}");
-                        }
-
-                        Debug.WriteLine("[BassAudioEngine] StopInternal: waiting 200ms before managed dispose");
-                        await Task.Delay(200);
-                        Debug.WriteLine("[BassAudioEngine] StopInternal: disposing managed resources");
-
-                        if (oldStreamProvider != null)
-                        {
-                            oldStreamProvider.Dispose();
-                            Debug.WriteLine("[BassAudioEngine] StopInternal: disposed StreamProvider");
-                        }
-
-                        if (oldCacheManager != null)
-                        {
-                            DetachCacheManager(oldCacheManager);
-                            oldCacheManager.Dispose();
-                            Debug.WriteLine("[BassAudioEngine] StopInternal: disposed CacheManager");
-                        }
-
-                        Debug.WriteLine("[BassAudioEngine] StopInternal: async release completed");
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.WriteLine($"[BassAudioEngine] StopInternal release error: {ex.Message}");
-                    }
-                });
-            }
-
-            if (raiseEvent)
-            {
-                DispatchEvent(PlaybackStopped, this, EventArgs.Empty);
-            }
-
-            _bufferingStateSinceUtc = DateTime.MinValue;
-            _bufferingTimeoutTriggered = false;
-        }
-
-
-        private void RemoveSyncs()
-        {
-            if (_currentStream != 0)
-            {
-                if (_endSyncHandle != 0)
-                {
-                    BASS_ChannelRemoveSync(_currentStream, _endSyncHandle);
-                    _endSyncHandle = 0;
-                }
-
-                if (_nearEndSyncHandle != 0)
-                {
-                    BASS_ChannelRemoveSync(_currentStream, _nearEndSyncHandle);
-                    _nearEndSyncHandle = 0;
-                }
-            }
+            ReleasePreloadInBackground(pending);
+            ReleaseDetachedPlaybackResources(oldStream, oldProvider, oldCache, oldSync, "StopInternal");
+            if (raiseEvent) DispatchEvent(PlaybackStopped, this, EventArgs.Empty);
+            return true;
         }
 
         private void StopPositionMonitor()
@@ -1523,211 +1404,147 @@ namespace YTPlayer.Core
             }
         }
 
-        /// <summary>
-        /// ⭐ BASS sync 回调 - 歌曲播放结束时触发
-        /// </summary>
         private void OnStreamEnded(int handle, int channel, int data, IntPtr user)
         {
-            Debug.WriteLine($"[BassAudioEngine] SYNC_END callback fired (stream={channel})");
+            // Never wait for a native stream, network read or foreground play request
+            // on the BASS sync thread. A very short track may still be committing.
+            _ = Task.Run(() => FinishStreamAsync(handle, channel));
+        }
 
-            int oldStream;
-            BassStreamProvider? oldStreamProvider;
-            SmartCacheManager? oldCacheManager;
-            SongInfo? finishedSong;
-
-            lock (_syncRoot)
+        private async Task FinishStreamAsync(int handle, int channel)
+        {
+            if (!await TryEnterPlaySemaphoreAsync(CancellationToken.None).ConfigureAwait(false)) return;
+            GaplessPreloadEntry? entry = null;
+            try
             {
-                if (_currentStream == 0 || channel == 0 || channel != _currentStream)
+                SongInfo finished;
+                long version, preloadVersion;
+                bool reopen;
+                lock (_syncRoot)
                 {
-                    Debug.WriteLine($"[BassAudioEngine] Ignoring stale SYNC_END callback: callback={channel}, current={_currentStream}");
+                    if (_disposed || channel == 0 || channel != _currentStream ||
+                        handle != _endSyncHandle || _currentSong == null) return;
+                    finished = _currentSong;
+                    version = _playbackVersion;
+                    preloadVersion = _preloadVersion;
+                    reopen = _reopenOnRepeat;
+                    entry = _gaplessPreload;
+                    _gaplessPreload = null;
+                }
+
+                bool repeat = ShouldRepeat(finished);
+                if (version != PlaybackVersion) return;
+                // END is also raised while natively looping. Do not restart a
+                // running (or just paused) decoder. Some formats cannot loop, or
+                // the user may have enabled repeat after BASS rendered the tail.
+                if (repeat && !reopen && (BASS_ChannelIsActive(channel) != BASS_ACTIVE_STOPPED ||
+                    BASS_ChannelPlay(channel, true)))
+                {
+                    // Keep the cache, provider, end sync and position monitor alive.
+                    // A stopped/replaced stream must not announce itself as current.
+                    if (version != PlaybackVersion) return;
+                    OnPlaybackStarted(finished);
+                    DispatchEvent(GaplessTransitionCompleted, this,
+                        new GaplessTransitionEventArgs(finished, finished, version, isRepeat: true));
                     return;
                 }
 
-                oldStream = _currentStream;
-                oldStreamProvider = _currentStreamProvider;
-                if (oldStreamProvider != null)
+                if (!repeat && entry != null && TryStartGaplessPlayback(entry, finished, version, preloadVersion))
                 {
-                    UnregisterStreamProviderCallbacks(oldStreamProvider);
+                    entry = null; // Ownership passed to the newly committed stream.
+                    return;
                 }
-                oldCacheManager = _currentCacheManager;
-                finishedSong = _currentSong;
-                DebugLogger.Log(DebugLogger.LogLevel.Info, "PlaybackStart", $"Natural end: song={finishedSong?.Id}");
 
-                _positionMonitorCts?.Cancel();
-                _positionMonitorCts?.Dispose();
-                _positionMonitorCts = null;
-                _positionMonitorTask = null;
-
-                _currentStream = 0;
-                _currentStreamProvider = null;
-                _currentCacheManager = null;
-                _currentSong = null;
-                _endSyncHandle = 0;
-                _nearEndSyncHandle = 0;
+                // Unseekable streams and failed preloads use the normal resolver once.
+                if (!StopInternal(raiseEvent: false, expectedStream: channel, endedSong: finished)) return;
+                DebugLogger.Log(DebugLogger.LogLevel.Info, "PlaybackStart", $"Natural end: song={finished.Id}");
+                DispatchEvent(PlaybackEnded, this, finished);
             }
-
-            bool loopOneMode = _playMode == PlayMode.LoopOne;
-            var gaplessEntry = TakeGaplessPreload();
-            if (loopOneMode && gaplessEntry != null)
+            finally
             {
-                ReleasePreloadedResources(gaplessEntry);
-                gaplessEntry = null;
+                ReleasePreloadInBackground(entry);
+                try { _playSemaphore.Release(); } catch (ObjectDisposedException) { }
             }
-
-            bool gaplessStarted = false;
-            SongInfo? nextSong = null;
-
-            if (gaplessEntry != null)
-            {
-                gaplessStarted = TryStartGaplessPlayback(gaplessEntry, finishedSong, out nextSong);
-                if (!gaplessStarted)
-                {
-                    // A failed native stream is not a reusable preload. The normal next-track
-                    // path reopens it; release outside the BASS sync callback.
-                    _ = Task.Run(() => ReleasePreloadedResources(gaplessEntry));
-                }
-            }
-
-            if (oldStream != 0)
-            {
-                Debug.WriteLine($"[BassAudioEngine] Stopping finished stream immediately: {oldStream}");
-                oldStreamProvider?.AbortPendingReads();
-                BASS_ChannelStop(oldStream);
-                Debug.WriteLine("[BassAudioEngine] Finished stream stopped");
-            }
-
-            if (!gaplessStarted)
-            {
-                _stateMachine.TransitionTo(PlaybackState.Idle);
-
-                if (finishedSong != null)
-                {
-                    Debug.WriteLine($"[BassAudioEngine] Raising PlaybackEnded: {finishedSong.Name}");
-                    DispatchEvent(PlaybackEnded, this, finishedSong);
-                }
-            }
-
-            Task.Run(async () =>
-            {
-                try
-                {
-                    Debug.WriteLine($"[BassAudioEngine] Async release for ended stream start (stream={oldStream})");
-
-                    if (oldStream != 0)
-                    {
-                        BASS_StreamFree(oldStream);
-                        Debug.WriteLine($"[BassAudioEngine] BASS_StreamFree called for ended stream: {oldStream}");
-                    }
-
-                    Debug.WriteLine("[BassAudioEngine] Waiting 200ms before releasing managed ended-stream resources");
-                    await Task.Delay(200);
-                    Debug.WriteLine("[BassAudioEngine] Releasing managed ended-stream resources");
-
-                    if (oldStreamProvider != null)
-                    {
-                        oldStreamProvider.Dispose();
-                        Debug.WriteLine("[BassAudioEngine] Disposed ended StreamProvider");
-                    }
-
-                    if (oldCacheManager != null)
-                    {
-                        DetachCacheManager(oldCacheManager);
-                        oldCacheManager.Dispose();
-                        Debug.WriteLine("[BassAudioEngine] Disposed ended CacheManager");
-                    }
-
-                    Debug.WriteLine("[BassAudioEngine] Async release for ended stream completed");
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"[BassAudioEngine] Ended stream release error: {ex.Message}");
-                }
-            });
         }
 
-
-        private bool TryStartGaplessPlayback(GaplessPreloadEntry entry, SongInfo? previousSong, out SongInfo? nextSong)
+        private bool TryStartGaplessPlayback(GaplessPreloadEntry entry, SongInfo previousSong,
+            long expectedVersion, long preloadVersion)
         {
-            nextSong = null;
             var data = entry.Data;
-            if (data.StreamProvider == null || data.CacheManager == null || data.CacheManager.IsDisposed)
+            if (!data.IsReady || data.StreamProvider == null || data.CacheManager == null ||
+                data.CacheManager.IsDisposed || !string.Equals(data.Url, entry.Song.Url, StringComparison.Ordinal))
                 return false;
-            // Do not race a foreground track switch; its normal startup path owns recovery.
-            try { if (!_playSemaphore.Wait(0)) return false; }
-            catch (ObjectDisposedException) { return false; }
+            int sync;
             try
             {
-                if (!TryStartPreparedStream(data.StreamHandle, data.Size, true, out string failure))
+                if (!TryStartPreparedStream(entry.Song, data.StreamHandle, data.Size, true, out sync, out string failure))
                 {
                     DebugLogger.Log(DebugLogger.LogLevel.Warning, "PlaybackStart", $"Gapless fallback: song={entry.Song.Id}, reason={failure}");
                     return false;
                 }
-                CommitPreparedPlayback(entry.Song, data.StreamHandle, data.StreamProvider, data.CacheManager);
-                TransitionToPlayingAfterCommit();
-                nextSong = entry.Song;
-                OnPlaybackStarted(entry.Song);
-                DebugLogger.Log(DebugLogger.LogLevel.Info, "PlaybackStart", $"Gapless committed: previous={previousSong?.Id}, song={entry.Song.Id}");
-                DispatchEvent(GaplessTransitionCompleted, this, new GaplessTransitionEventArgs(previousSong, entry.Song));
-                return true;
-            }
-            finally { try { _playSemaphore.Release(); } catch (ObjectDisposedException) { } }
-        }
-
-        private GaplessPreloadEntry? TakeGaplessPreload()
-        {
-            lock (_gaplessPreloadLock)
-            {
-                var entry = _gaplessPreload;
-                _gaplessPreload = null;
-                return entry;
-            }
-        }
-
-        private void ReleasePreloadedResources(GaplessPreloadEntry entry)
-        {
-            try
-            {
-                entry.Data.StreamProvider?.AbortPendingReads();
-                if (entry.Data.StreamHandle != 0)
-                {
-                    BASS_StreamFree(entry.Data.StreamHandle);
-                }
-
-                if (entry.Data.StreamProvider != null)
-                {
-                    UnregisterStreamProviderCallbacks(entry.Data.StreamProvider);
-                    entry.Data.StreamProvider.Dispose();
-                }
-                entry.Data.CacheManager?.Dispose();
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[BassAudioEngine] 释放预加载资源异常: {ex.Message}");
+                DebugLogger.Log(DebugLogger.LogLevel.Warning, "PlaybackStart", $"Gapless fallback: song={entry.Song.Id}, error={ex.GetType().Name}");
+                return false;
             }
+            var transition = new GaplessTransitionEventArgs(previousSong, entry.Song, expectedVersion + 1);
+            if (!CommitPreparedPlayback(entry.Song, data.StreamHandle, sync, data.StreamProvider,
+                data.CacheManager, expectedVersion, CancellationToken.None, preloadVersion, transition)) return false;
+            if (PlaybackVersion != transition.PlaybackVersion) return true; // Stopped after commit.
+            OnPlaybackStarted(entry.Song);
+            DispatchEvent(GaplessTransitionCompleted, this, transition);
+            return true;
         }
 
-        public void RegisterGaplessPreload(SongInfo song, Playback.PreloadedData data, SongInfo? expectedCurrentSong = null)
+        private GaplessPreloadEntry? InvalidatePreloadLocked()
+        {
+            _preloadVersion++;
+            var entry = _gaplessPreload;
+            _gaplessPreload = null;
+            return entry;
+        }
+
+        internal long ResetGaplessPreload(bool qualityChanged = false)
+        {
+            GaplessPreloadEntry? old;
+            long version;
+            lock (_syncRoot)
+            {
+                if (qualityChanged) _reopenOnRepeat = true;
+                old = InvalidatePreloadLocked();
+                version = _preloadVersion;
+            }
+            ReleasePreloadInBackground(old);
+            UpdateLoopFlag();
+            return version;
+        }
+
+        private static void ReleasePreloadInBackground(GaplessPreloadEntry? entry)
+        {
+            if (entry != null) _ = Task.Run(entry.Data.Dispose);
+        }
+
+        public void RegisterGaplessPreload(SongInfo song, Playback.PreloadedData data,
+            SongInfo? expectedCurrentSong = null, long? expectedVersion = null)
         {
             if (song == null || data == null) return;
             GaplessPreloadEntry? discard;
             lock (_syncRoot)
             {
-                if (_disposed || _playMode == PlayMode.LoopOne ||
+                if (_disposed || (_playMode == PlayMode.LoopOne && CanRepeatCurrentSong?.Invoke() != false) ||
+                    (expectedVersion.HasValue && expectedVersion != _preloadVersion) ||
                     (expectedCurrentSong != null && !ReferenceEquals(expectedCurrentSong, _currentSong)))
                 {
                     discard = new GaplessPreloadEntry(song, data);
                 }
                 else
                 {
-                    lock (_gaplessPreloadLock)
-                    {
-                        discard = _gaplessPreload;
-                        _gaplessPreload = new GaplessPreloadEntry(song, data);
-                    }
+                    discard = _gaplessPreload;
+                    _gaplessPreload = new GaplessPreloadEntry(song, data);
                 }
             }
-            // Native disposal may wait for reads; never perform it while holding ownership locks.
-            if (discard != null) _ = Task.Run(() => ReleasePreloadedResources(discard));
+            ReleasePreloadInBackground(discard);
         }
 
         private BassDeviceDescriptor ResolvePreferredDescriptor(
@@ -2038,7 +1855,7 @@ namespace YTPlayer.Core
                 return null;
             }
 
-            lock (_gaplessPreloadLock)
+            lock (_syncRoot)
             {
                 if (_gaplessPreload != null && _gaplessPreload.Song != null && string.Equals(_gaplessPreload.Song.Id, songId, StringComparison.Ordinal))
                 {
@@ -2083,13 +1900,14 @@ namespace YTPlayer.Core
                 {
                     await _playSemaphore.WaitAsync().ConfigureAwait(false);
                     entered = true;
+                    int stream;
                     lock (_syncRoot)
                     {
                         if (_disposed || !ReferenceEquals(sender, _currentStreamProvider)) return;
+                        stream = _currentStream;
                     }
                     DebugLogger.Log(DebugLogger.LogLevel.Warning, "PlaybackRead", $"Read exhausted: song={_currentSong?.Id}, offset={e.Position}");
-                    StopInternal(raiseEvent: false);
-                    _stateMachine.TransitionTo(PlaybackState.Idle);
+                    if (!StopInternal(raiseEvent: false, expectedStream: stream)) return;
                     OnPlaybackError(L.F($"Could not read the audio stream. {e.Reason}"));
                 }
                 catch (ObjectDisposedException) { }
@@ -2181,12 +1999,17 @@ namespace YTPlayer.Core
 
     public sealed class GaplessTransitionEventArgs : EventArgs
     {
-        public GaplessTransitionEventArgs(SongInfo? previousSong, SongInfo nextSong)
+        public GaplessTransitionEventArgs(SongInfo? previousSong, SongInfo nextSong, long playbackVersion = 0, bool isRepeat = false)
         {
+            PlaybackVersion = playbackVersion;
+            IsRepeat = isRepeat;
             PreviousSong = previousSong;
             NextSong = nextSong ?? throw new ArgumentNullException(nameof(nextSong));
         }
 
+        internal PlaybackMoveResult QueueMove { get; set; } = PlaybackMoveResult.None;
+        public long PlaybackVersion { get; }
+        public bool IsRepeat { get; }
         public SongInfo? PreviousSong { get; }
         public SongInfo NextSong { get; }
     }

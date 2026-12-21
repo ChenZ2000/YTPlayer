@@ -181,14 +181,69 @@ namespace YTPlayer.Core.Playback
 
         private readonly List<SongInfo> _injectionChain = new List<SongInfo>();
         private int _injectionIndex = -1;
+        private bool _scheduledInjections;
         private readonly Dictionary<string, string> _injectionSources = new Dictionary<string, string>();
 
-        private PendingInjectionInfo? _pendingInjection;
         private readonly Random _random = new Random();
         private const int RandomTimelineLimit = 8192;
         private readonly List<int> _randomTimeline = new List<int>();
         private int _randomTimelineCursor = -1;
         private readonly List<int> _randomCycleRemaining = new List<int>();
+        private readonly List<int> _randomPreviousRemaining = new List<int>();
+
+        // Keep the local cursor, shuffle history and pending insertion intact while a
+        // temporary session navigates independently. The visible view owns its SongInfo
+        // objects, so creating a second queue must never rewrite their ViewSource.
+        internal PlaybackQueueManager CreateSessionCopy()
+        {
+            lock (_syncRoot)
+            {
+                var copy = new PlaybackQueueManager
+                {
+                    _queueSource = _queueSource,
+                    _queueIndex = _queueIndex,
+                    _injectionIndex = _injectionIndex,
+                    _randomTimelineCursor = _randomTimelineCursor
+                };
+                copy._queue.AddRange(_queue);
+                // The local "play next" list belongs to the saved context. Only
+                // copy the part through the track that is already playing.
+                foreach (var song in _injectionChain.Take(_injectionIndex + 1))
+                {
+                    copy._injectionChain.Add(song);
+                    if (_injectionSources.TryGetValue(song.Id, out var source))
+                        copy._injectionSources[song.Id] = source;
+                }
+                copy._randomTimeline.AddRange(_randomTimeline);
+                copy._randomCycleRemaining.AddRange(_randomCycleRemaining);
+                copy._randomPreviousRemaining.AddRange(_randomPreviousRemaining);
+                return copy;
+            }
+        }
+
+        internal void ReplaceSharedQueue(IReadOnlyList<SongInfo> songs, string source, SongInfo? current, bool newSelection = false)
+        {
+            lock (_syncRoot)
+            {
+                // An FM peer frequently appends one recommendation. Keep the
+                // listener's pending "play next" and shuffle history in that case.
+                if (!newSelection && _queueSource == source && songs.Count > _queue.Count &&
+                    _queue.Select(song => song.Id).SequenceEqual(songs.Take(_queue.Count).Select(song => song.Id)))
+                {
+                    int previousCount = _queue.Count;
+                    _queue.AddRange(songs.Skip(previousCount));
+                    IncludeNewShuffleItems(previousCount);
+                    return;
+                }
+                _queue.Clear();
+                _queue.AddRange(songs);
+                _queueSource = source;
+                _queueIndex = current == null ? -1 : FindSongIndex(_queue, current);
+                ClearInjectionInternal();
+                ResetRandomNavigationState();
+                SyncRandomHistoryWithQueueIndex();
+            }
+        }
 
         public PlaybackSelectionResult ManualSelect(SongInfo song, IReadOnlyList<SongInfo> viewSongs, string viewSource)
         {
@@ -199,8 +254,8 @@ namespace YTPlayer.Core.Playback
 
             lock (_syncRoot)
             {
-                int indexInView = FindSongIndex(viewSongs, song.Id);
-                int indexInQueue = FindSongIndex(_queue, song.Id);
+                int indexInView = FindSongIndex(viewSongs, song);
+                int indexInQueue = FindSongIndex(_queue, song);
 
                 if (indexInView >= 0)
                 {
@@ -230,7 +285,8 @@ namespace YTPlayer.Core.Playback
 
             lock (_syncRoot)
             {
-                RebuildQueueFromView(viewSongs, viewSource, anchorIndex);
+                RebuildQueueFromView(viewSongs, viewSource, anchorIndex,
+                    preserveInjections: string.Equals(viewSource, _queueSource, StringComparison.OrdinalIgnoreCase));
                 return _queue.Count > 0;
             }
         }
@@ -259,6 +315,7 @@ namespace YTPlayer.Core.Playback
                     }
                 }
 
+                int originalCount = _queue.Count;
                 bool appended = false;
                 foreach (SongInfo song in songs)
                 {
@@ -283,6 +340,7 @@ namespace YTPlayer.Core.Playback
                     }
                 }
 
+                if (appended) IncludeNewShuffleItems(originalCount);
                 if (appended && _queueIndex < 0 && _queue.Count > 0)
                 {
                     _queueIndex = 0;
@@ -312,6 +370,7 @@ namespace YTPlayer.Core.Playback
                     return false;
                 }
 
+                int originalCount = _queue.Count;
                 while (_queue.Count < desiredCount)
                 {
                     var placeholder = new SongInfo
@@ -321,6 +380,7 @@ namespace YTPlayer.Core.Playback
                     };
                     _queue.Add(placeholder);
                 }
+                IncludeNewShuffleItems(originalCount);
 
                 if (_queueIndex < 0 && _queue.Count > 0)
                 {
@@ -357,54 +417,92 @@ namespace YTPlayer.Core.Playback
             return $"meta:{name}|{artist}|{album}";
         }
 
-        public void SetPendingInjection(SongInfo song, string source)
+        // The prefix through _injectionIndex is playback history. Everything
+        // after it is pending. Moving through either part never moves _queueIndex.
+        public void SetPendingInjection(SongInfo? song, string source)
         {
             lock (_syncRoot)
             {
-                if (song == null)
-                {
-                    _pendingInjection = null;
-                }
-                else
-                {
-                    _pendingInjection = new PendingInjectionInfo(song, source);
-                }
+                if (song == null) TrimInjectionTail();
+                else EnqueueInjections(new[] { song }, source);
             }
+        }
+
+        public int EnqueueInjections(IEnumerable<SongInfo> songs, string source)
+        {
+            lock (_syncRoot)
+            {
+                int before = _injectionChain.Count;
+                var seen = new HashSet<string>(_injectionChain.Select(s => s.Id), StringComparer.Ordinal);
+                foreach (var song in songs)
+                {
+                    if (song == null || string.IsNullOrWhiteSpace(song.Id) || !seen.Add(song.Id)) continue;
+                    _injectionChain.Add(song);
+                    // A song can appear in the original playlist too. Changing its
+                    // ViewSource here would redirect focus and FM after the insert.
+                    UpdateInjectionSource(song, string.IsNullOrWhiteSpace(source) ? song.ViewSource : source);
+                }
+                if (_injectionChain.Count > before) _scheduledInjections = true;
+                return _injectionChain.Count - before;
+            }
+        }
+
+        internal void SetSharedInjections(IReadOnlyList<SongInfo> songs, int playingIndex, string source)
+        {
+            lock (_syncRoot)
+            {
+                var oldSources = new Dictionary<string, string>(_injectionSources);
+                ClearInjectionInternal();
+                foreach (var song in songs)
+                {
+                    _injectionChain.Add(song);
+                    UpdateInjectionSource(song, oldSources.TryGetValue(song.Id, out var known) ? known : source);
+                }
+                _scheduledInjections = _injectionChain.Count > 0;
+                _injectionIndex = playingIndex >= 0 && playingIndex < songs.Count ? playingIndex : -1;
+            }
+        }
+
+        internal (int Index, int Count) InsertionPosition
+        {
+            get { lock (_syncRoot) return (_injectionIndex, _injectionChain.Count); }
+        }
+
+        internal bool HasInjections
+        {
+            get { lock (_syncRoot) return _injectionChain.Count != 0; }
         }
 
         public bool HasPendingInjection
         {
-            get
-            {
-                lock (_syncRoot)
-                {
-                    return _pendingInjection != null && _pendingInjection.Song != null;
-                }
-            }
+            get { lock (_syncRoot) return _injectionIndex + 1 < _injectionChain.Count; }
         }
 
         public PlaybackMoveResult MoveNext(PlayMode playMode, bool isManual, string currentViewSource)
         {
             lock (_syncRoot)
             {
-                var pending = ConsumePendingInjection(currentViewSource);
-                if (pending.HasSong)
+                // Loop-one repeats the base song only. An explicitly queued
+                // interlude plays once, then returns to the same base cursor.
+                if (playMode == PlayMode.LoopOne && !isManual && _injectionChain.Count == 0 && _queueIndex >= 0)
+                    return PlaybackMoveResult.ForQueue(_queue[_queueIndex], _queueIndex, false);
+
+                if (_injectionIndex + 1 < _injectionChain.Count)
                 {
-                    return pending;
+                    int index = ++_injectionIndex;
+                    return PlaybackMoveResult.ForInjection(_injectionChain[index], index,
+                        index == 0 ? PlaybackRoute.PendingInjection : PlaybackRoute.Injection);
                 }
 
                 if (_injectionIndex >= 0)
                 {
-                    int nextIndex = _injectionIndex + 1;
-                    if (nextIndex < _injectionChain.Count)
-                    {
-                        _injectionIndex = nextIndex;
-                        var nextSong = _injectionChain[nextIndex];
-                        return PlaybackMoveResult.ForInjection(nextSong, nextIndex, PlaybackRoute.Injection);
-                    }
-
-                    // 插播链表结束 → 清除并尝试原队列
+                    // A manual Next at the final sequential boundary leaves the
+                    // current insertion intact. A natural end actually finishes it.
+                    if (isManual && playMode == PlayMode.Sequential && _queueIndex + 1 >= _queue.Count)
+                        return PlaybackMoveResult.Boundary(_queue.Count == 0);
                     ClearInjectionInternal();
+                    if (playMode == PlayMode.LoopOne && _queueIndex >= 0)
+                        return PlaybackMoveResult.ForReturnToQueue(_queue[_queueIndex], _queueIndex);
                 }
 
                 if (_queue.Count == 0)
@@ -422,7 +520,7 @@ namespace YTPlayer.Core.Playback
 
                 bool wrapped;
                 bool reachedBoundary;
-                int? candidate = GetNextQueueIndex(playMode, isManual, out wrapped, out reachedBoundary);
+                int? candidate = GetNextQueueIndex(playMode, consume: true, out wrapped, out reachedBoundary);
                 if (!candidate.HasValue)
                 {
                     return reachedBoundary
@@ -451,10 +549,11 @@ namespace YTPlayer.Core.Playback
                         return PlaybackMoveResult.ForInjection(injectionSong, prevIndex, PlaybackRoute.Injection);
                     }
 
-                    // 回到原队列位置
-                    bool cleared = ClearInjectionInternal();
-                    if (_queue.Count > 0 && _queueIndex >= 0 && _queueIndex < _queue.Count)
+                    // Stepping back across the insertion boundary leaves the
+                    // batch queued so Next is the inverse of Previous.
+                    if (_queueIndex >= 0 && _queueIndex < _queue.Count)
                     {
+                        _injectionIndex = -1;
                         SyncRandomHistoryWithQueueIndex();
                         var currentQueueSong = _queue[_queueIndex];
                         return PlaybackMoveResult.ForReturnToQueue(currentQueueSong, _queueIndex);
@@ -494,7 +593,7 @@ namespace YTPlayer.Core.Playback
 
                 if (prevCandidate < 0)
                 {
-                    if (isManual)
+                    if (playMode == PlayMode.Sequential)
                     {
                         return PlaybackMoveResult.Boundary();
                     }
@@ -510,173 +609,39 @@ namespace YTPlayer.Core.Playback
             }
         }
 
+        // Inspecting the next item must not move the cursor or consume shuffle history.
         public SongInfo PredictNext(PlayMode playMode)
         {
             lock (_syncRoot)
             {
-                if (_pendingInjection != null && _pendingInjection.Song != null)
-                {
-                    return _pendingInjection.Song;
-                }
-
-                if (_injectionIndex >= 0 && _injectionIndex + 1 < _injectionChain.Count)
-                {
+                if (_injectionIndex + 1 < _injectionChain.Count)
                     return _injectionChain[_injectionIndex + 1];
-                }
-
                 return PredictFromQueue(playMode);
             }
         }
 
         public SongInfo PredictFromQueue(PlayMode playMode)
         {
-            if (_queue.Count == 0)
-                return null;
-
-            int nextIndex = -1;
-
-            switch (playMode)
-            {
-                case PlayMode.Sequential:
-                    nextIndex = _queueIndex + 1;
-                    if (nextIndex >= _queue.Count)
-                        return null;
-                    break;
-
-                case PlayMode.Loop:
-                case PlayMode.LoopOne:
-                    nextIndex = _queueIndex + 1;
-                    if (nextIndex >= _queue.Count)
-                        nextIndex = 0;
-                    break;
-
-                case PlayMode.Random:
-                    if (_queue.Count > 1)
-                    {
-                        int candidate = _random.Next(_queue.Count);
-                        if (candidate == _queueIndex)
-                        {
-                            candidate = (candidate + 1) % _queue.Count;
-                        }
-                        nextIndex = candidate;
-                    }
-                    else
-                    {
-                        nextIndex = 0;
-                    }
-                    break;
-
-                default:
-                    nextIndex = _queueIndex + 1;
-                    if (nextIndex >= _queue.Count)
-                        nextIndex = 0;
-                    break;
-            }
-
-            if (nextIndex >= 0 && nextIndex < _queue.Count)
-            {
-                return _queue[nextIndex];
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// 预测下一首可用的歌曲（跳过不可用的歌曲）
-        /// </summary>
-        /// <param name="playMode">播放模式</param>
-        /// <param name="maxAttempts">最大尝试次数（防止无限循环）</param>
-        /// <returns>下一首可用的歌曲，如果没有则返回 null</returns>
-        public SongInfo PredictNextAvailable(PlayMode playMode, int maxAttempts = 10)
-        {
             lock (_syncRoot)
             {
-                // 首先检查 pending injection 和 injection chain
-                if (_pendingInjection != null && _pendingInjection.Song != null)
-                {
-                    // Pending injection 总是返回，不检查可用性（因为这是手动触发的）
-                    return _pendingInjection.Song;
-                }
-
-                if (_injectionIndex >= 0 && _injectionIndex + 1 < _injectionChain.Count)
-                {
-                    // Injection chain 中的歌曲也直接返回
-                    return _injectionChain[_injectionIndex + 1];
-                }
-
-                // 从队列中查找可用歌曲
-                if (_queue.Count == 0)
-                    return null;
-
-                // 对于随机模式，不进行多次尝试（因为每次预测的结果可能不同）
-                if (playMode == PlayMode.Random)
-                {
-                    return PredictFromQueue(playMode);
-                }
-
-                int startIndex = _queueIndex;
-                int attempts = 0;
-                int checkedIndex = startIndex;
-
-                while (attempts < maxAttempts && attempts < _queue.Count)
-                {
-                    attempts++;
-
-                    // 计算下一个索引
-                    int nextIndex = -1;
-                    switch (playMode)
-                    {
-                        case PlayMode.Sequential:
-                            nextIndex = checkedIndex + 1;
-                            if (nextIndex >= _queue.Count)
-                                return null; // 顺序播放到末尾，没有下一首
-                            break;
-
-                        case PlayMode.Loop:
-                        case PlayMode.LoopOne:
-                            nextIndex = checkedIndex + 1;
-                            if (nextIndex >= _queue.Count)
-                                nextIndex = 0; // 循环回到开头
-                            break;
-
-                        default:
-                            nextIndex = checkedIndex + 1;
-                            if (nextIndex >= _queue.Count)
-                                nextIndex = 0;
-                            break;
-                    }
-
-                    // 防止无限循环（已经回到起点）
-                    if (nextIndex == startIndex)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"[PlaybackQueue] PredictNextAvailable 已循环回到起点，停止查找");
-                        break;
-                    }
-
-                    if (nextIndex >= 0 && nextIndex < _queue.Count)
-                    {
-                        var song = _queue[nextIndex];
-
-                        // 检查歌曲是否可用
-                        // IsAvailable == null 表示未检查，认为可能可用
-                        // IsAvailable == true 表示可用
-                        // IsAvailable == false means previously marked unavailable.
-                        // Do not hard-skip here; unified resolve may recover via unblock.
-                        if (song.IsAvailable == false)
-                        {
-                            System.Diagnostics.Debug.WriteLine($"[PlaybackQueue] Candidate is marked unavailable, but keep it for unified resolve: {song.Name} (index {nextIndex})");
-                        }
-
-                        System.Diagnostics.Debug.WriteLine($"[PlaybackQueue] Predict candidate: {song.Name} (index {nextIndex}, attempt {attempts}, IsAvailable={song.IsAvailable})");
-                        return song;
-                    }
-
-                    break; // 超出范围，停止
-                }
-
-                System.Diagnostics.Debug.WriteLine($"[PlaybackQueue] PredictNextAvailable 未找到可用歌曲（尝试了 {attempts} 次）");
-                return null;
+                if (_queue.Count == 0) return null;
+                if (_queueIndex < 0) return _queue[0];
+                if (playMode == PlayMode.LoopOne) return _queue[_queueIndex];
+                int? next = GetNextQueueIndex(playMode, consume: false, out _, out _);
+                return next.HasValue ? _queue[next.Value] : null;
             }
+        }
+
+        // A previous availability check can be stale. Leave the actual decision to the
+        // resolver, so that a recovered track is never skipped by gapless playback.
+        public SongInfo PredictNextAvailable(PlayMode playMode, int maxAttempts = 10) =>
+            maxAttempts > 0 ? PredictNext(playMode) : null;
+
+        internal bool IsOnlyQueueSong(SongInfo current)
+        {
+            lock (_syncRoot)
+                return _queue.Count == 1 && _queueIndex == 0 && _injectionIndex < 0 &&
+                    _injectionChain.Count == 0 && _queue[0].Id == current.Id;
         }
 
         public PlaybackMoveResult AdvanceForPlayback(SongInfo actualSong, PlayMode playMode, string currentViewSource)
@@ -686,38 +651,43 @@ namespace YTPlayer.Core.Playback
                 return PlaybackMoveResult.None;
             }
 
-            _ = playMode;
-
             lock (_syncRoot)
             {
-                if (_pendingInjection != null && _pendingInjection.Song != null &&
-                    _pendingInjection.Song.Id == actualSong.Id)
-                {
-                    int injectionIndex = AppendInjection(actualSong, currentViewSource);
-                    _pendingInjection = null;
-                    return PlaybackMoveResult.ForInjection(actualSong, injectionIndex, PlaybackRoute.PendingInjection);
-                }
+                // A successful preload commits the exact move a cold start would make,
+                // including the shuffle cursor and the pending injection's source.
+                var predicted = PredictNext(playMode);
+                if (predicted != null && (ReferenceEquals(predicted, actualSong) ||
+                    (!string.IsNullOrEmpty(actualSong.Id) && actualSong.Id == predicted.Id)))
+                    return MoveNext(playMode, isManual: false, currentViewSource);
 
+                // The mode, queue or pending insertion changed during preload.
+                // Do not reposition the queue to match a stale prediction.
+                return PlaybackMoveResult.None;
+            }
+        }
+
+        internal PlaybackMoveResult SynchronizeCurrent(SongInfo actualSong, string currentViewSource)
+        {
+            lock (_syncRoot)
+            {
                 if (_injectionIndex >= 0)
                 {
-                    int nextIndex = _injectionIndex + 1;
-                    if (nextIndex < _injectionChain.Count && _injectionChain[nextIndex]?.Id == actualSong.Id)
-                    {
-                        _injectionIndex = nextIndex;
-                        UpdateInjectionSource(actualSong, currentViewSource);
-                        return PlaybackMoveResult.ForInjection(actualSong, nextIndex, PlaybackRoute.Injection);
-                    }
-
                     if (_injectionIndex < _injectionChain.Count && _injectionChain[_injectionIndex]?.Id == actualSong.Id)
                     {
                         UpdateInjectionSource(actualSong, currentViewSource);
                         return PlaybackMoveResult.ForInjection(actualSong, _injectionIndex, PlaybackRoute.Injection);
                     }
 
-                    ClearInjectionInternal();
+                    // Keep the pending suffix when a room closes on a different
+                    // song, or a manual seek returns to the original queue.
+                    _injectionChain.RemoveRange(0, _injectionIndex + 1);
+                    _injectionIndex = -1;
+                    foreach (var id in _injectionSources.Keys.Except(_injectionChain.Select(s => s.Id)).ToArray())
+                        _injectionSources.Remove(id);
                 }
 
-                int indexInQueue = FindSongIndex(_queue, actualSong.Id);
+                int indexInQueue = _queueIndex >= 0 && _queue[_queueIndex].Id == actualSong.Id
+                    ? _queueIndex : FindSongIndex(_queue, actualSong);
                 if (indexInQueue >= 0)
                 {
                     _queueIndex = indexInQueue;
@@ -727,6 +697,18 @@ namespace YTPlayer.Core.Playback
 
                 int appendedIndex = AppendInjection(actualSong, currentViewSource);
                 return PlaybackMoveResult.ForInjection(actualSong, appendedIndex, PlaybackRoute.Injection);
+            }
+        }
+
+        // Take both lists and the cursor under the same lock as a gapless
+        // commit. A foreign stream being finished after leave is not a request.
+        internal (string[] Queue, string[] Insertions, int Index) CaptureRoomQueue()
+        {
+            lock (_syncRoot)
+            {
+                return (_queue.Select(s => s.Id).ToArray(),
+                    _scheduledInjections ? _injectionChain.Select(s => s.Id).ToArray() : Array.Empty<string>(),
+                    _scheduledInjections ? _injectionIndex : -1);
             }
         }
 
@@ -741,7 +723,7 @@ namespace YTPlayer.Core.Playback
                     _injectionChain.ToList(),
                     _injectionIndex,
                     new Dictionary<string, string>(_injectionSources),
-                    _pendingInjection?.Song);
+                    PendingInjection);
             }
         }
 
@@ -754,6 +736,11 @@ namespace YTPlayer.Core.Playback
                     return _queueSource;
                 }
             }
+        }
+
+        public int QueueCount
+        {
+            get { lock (_syncRoot) return _queue.Count; }
         }
 
         public int QueueIndex
@@ -815,7 +802,7 @@ namespace YTPlayer.Core.Playback
         }
 
         /// <summary>
-        /// 移除所有匹配指定歌曲 ID 的队列/插播项，用于处理无法播放的歌曲。
+        /// 跳过失效的插播项时保留原歌单和游标，普通队列仍按歌曲 ID 移除。
         /// </summary>
         public bool RemoveSongById(string songId)
         {
@@ -828,40 +815,27 @@ namespace YTPlayer.Core.Playback
             {
                 bool removed = false;
                 bool removedFromQueue = false;
+                bool inserted = _injectionIndex >= 0 && _injectionChain[_injectionIndex].Id == songId;
 
-                if (_pendingInjection?.Song?.Id == songId)
-                {
-                    _pendingInjection = null;
-                    removed = true;
-                }
-
-                bool removedFromInjection = false;
                 for (int i = _injectionChain.Count - 1; i >= 0; i--)
                 {
-                    if (_injectionChain[i]?.Id == songId)
-                    {
-                        _injectionChain.RemoveAt(i);
-                        removedFromInjection = true;
-                    }
-                }
-
-                if (removedFromInjection)
-                {
+                    if (_injectionChain[i]?.Id != songId) continue;
+                    _injectionChain.RemoveAt(i);
+                    if (i <= _injectionIndex) _injectionIndex--;
                     _injectionSources.Remove(songId);
-                    ClearInjectionInternal();
                     removed = true;
                 }
-                else
-                {
-                    // 确保插播来源表不会无限增长
-                    _injectionSources.Remove(songId);
-                }
+                if (_injectionChain.Count == 0) _scheduledInjections = false;
+                if (inserted) return removed;
 
                 for (int i = _queue.Count - 1; i >= 0; i--)
                 {
                     if (_queue[i]?.Id == songId)
                     {
                         _queue.RemoveAt(i);
+                        _randomTimelineCursor = RemoveShuffleIndex(_randomTimeline, i, _randomTimelineCursor);
+                        RemoveShuffleIndex(_randomCycleRemaining, i);
+                        RemoveShuffleIndex(_randomPreviousRemaining, i);
                         removed = true;
                         removedFromQueue = true;
 
@@ -877,21 +851,13 @@ namespace YTPlayer.Core.Playback
                     _queueIndex = -1;
                     _queueSource = string.Empty;
                 }
-                else
-                {
-                    if (_queueIndex < 0)
-                    {
-                        _queueIndex = 0;
-                    }
-                    else if (_queueIndex >= _queue.Count)
-                    {
-                        _queueIndex = _queue.Count - 1;
-                    }
-                }
 
                 if (removedFromQueue)
                 {
-                    ResetRandomNavigationState();
+                    // In shuffle the previous item is the last one actually played,
+                    // not the neighbor of a failed candidate in the original list.
+                    // Ordered playback can also be just before the new first item.
+                    if (_randomTimelineCursor >= 0) _queueIndex = _randomTimeline[_randomTimelineCursor];
                     SyncRandomHistoryWithQueueIndex();
                 }
 
@@ -910,11 +876,6 @@ namespace YTPlayer.Core.Playback
             {
                 changed |= ReplaceSongIfMatch(_queue, updated);
                 changed |= ReplaceSongIfMatch(_injectionChain, updated);
-                if (_pendingInjection?.Song != null && _pendingInjection.Song.Id == updated.Id)
-                {
-                    _pendingInjection = new PendingInjectionInfo(updated, _pendingInjection.Source);
-                    changed = true;
-                }
             }
             return changed;
         }
@@ -949,11 +910,6 @@ namespace YTPlayer.Core.Playback
                 if (!string.IsNullOrWhiteSpace(updated.Id))
                 {
                     ReplaceSongIfMatch(_injectionChain, updated);
-                    if (_pendingInjection?.Song != null &&
-                        string.Equals(_pendingInjection.Song.Id, updated.Id, StringComparison.OrdinalIgnoreCase))
-                    {
-                        _pendingInjection = new PendingInjectionInfo(updated, _pendingInjection.Source);
-                    }
                 }
 
                 return true;
@@ -984,28 +940,13 @@ namespace YTPlayer.Core.Playback
             {
                 lock (_syncRoot)
                 {
-                    return _pendingInjection?.Song;
+                    return _injectionIndex + 1 < _injectionChain.Count ? _injectionChain[_injectionIndex + 1] : null;
                 }
             }
         }
 
-        private PlaybackMoveResult ConsumePendingInjection(string currentViewSource)
-        {
-            if (_pendingInjection == null || _pendingInjection.Song == null)
-            {
-                return PlaybackMoveResult.None;
-            }
-
-            SongInfo song = _pendingInjection.Song;
-            string pendingSource = _pendingInjection.Source;
-            _pendingInjection = null;
-
-            string effectiveSource = string.IsNullOrWhiteSpace(pendingSource) ? currentViewSource : pendingSource;
-            int injectionIndex = AppendInjection(song, effectiveSource);
-            return PlaybackMoveResult.ForInjection(song, injectionIndex, PlaybackRoute.PendingInjection);
-        }
-
-        private void RebuildQueueFromView(IReadOnlyList<SongInfo> viewSongs, string viewSource, int selectedIndex)
+        private void RebuildQueueFromView(IReadOnlyList<SongInfo> viewSongs, string viewSource, int selectedIndex,
+            bool preserveInjections = false)
         {
             _queue.Clear();
 
@@ -1033,7 +974,7 @@ namespace YTPlayer.Core.Playback
             _queueIndex = Math.Max(0, Math.Min(selectedIndex, _queue.Count - 1));
             ResetRandomNavigationState();
             SyncRandomHistoryWithQueueIndex();
-            ClearInjectionInternal();
+            if (!preserveInjections) ClearInjectionInternal();
         }
 
         private int AppendInjection(SongInfo song, string viewSource)
@@ -1043,19 +984,9 @@ namespace YTPlayer.Core.Playback
                 return -1;
             }
 
-            if (_injectionIndex >= 0)
-            {
-                TrimInjectionTail();
-            }
-            else
-            {
-                _injectionChain.Clear();
-                _injectionSources.Clear();
-            }
-
-            AssignSongViewSource(song, viewSource);
-            _injectionChain.Add(song);
-            _injectionIndex = _injectionChain.Count - 1;
+            // An already-playing outside song goes before, never instead of,
+            // the songs the user queued for later.
+            _injectionChain.Insert(++_injectionIndex, song);
             UpdateInjectionSource(song, viewSource);
             return _injectionIndex;
         }
@@ -1077,10 +1008,12 @@ namespace YTPlayer.Core.Playback
             }
 
             _injectionChain.RemoveRange(_injectionIndex + 1, _injectionChain.Count - _injectionIndex - 1);
+            if (_injectionChain.Count == 0) _scheduledInjections = false;
         }
 
         private bool ClearInjectionInternal()
         {
+            _scheduledInjections = false;
             if (_injectionChain.Count == 0 && _injectionIndex < 0 && _injectionSources.Count == 0)
             {
                 return false;
@@ -1092,7 +1025,7 @@ namespace YTPlayer.Core.Playback
             return true;
         }
 
-        private int? GetNextQueueIndex(PlayMode playMode, bool isManual, out bool wrapped, out bool reachedBoundary)
+        private int? GetNextQueueIndex(PlayMode playMode, bool consume, out bool wrapped, out bool reachedBoundary)
         {
             wrapped = false;
             reachedBoundary = false;
@@ -1116,31 +1049,8 @@ namespace YTPlayer.Core.Playback
                     }
                     break;
 
-                case PlayMode.Loop:
-                case PlayMode.LoopOne:
-                    nextIndex = _queueIndex + 1;
-                    if (nextIndex >= _queue.Count)
-                    {
-                        if (isManual)
-                        {
-                            reachedBoundary = true;
-                            return null;
-                        }
-
-                        wrapped = true;
-                        nextIndex = 0;
-                    }
-                    break;
-
                 case PlayMode.Random:
-                    int? randomNext = GetRandomNextQueueIndex();
-                    if (!randomNext.HasValue)
-                    {
-                        reachedBoundary = isManual && _queue.Count <= 1;
-                        return null;
-                    }
-                    nextIndex = randomNext.Value;
-                    break;
+                    return GetRandomNextQueueIndex(consume);
 
                 default:
                     nextIndex = _queueIndex + 1;
@@ -1155,11 +1065,26 @@ namespace YTPlayer.Core.Playback
             return nextIndex;
         }
 
+        private static int RemoveShuffleIndex(List<int> indices, int removed, int cursor = -1)
+        {
+            int count = 0, newCursor = -1;
+            for (int i = 0; i < indices.Count; i++)
+            {
+                int index = indices[i];
+                if (index == removed) continue;
+                if (i <= cursor) newCursor = count;
+                indices[count++] = index > removed ? index - 1 : index;
+            }
+            indices.RemoveRange(count, indices.Count - count);
+            return newCursor;
+        }
+
         private void ResetRandomNavigationState()
         {
             _randomTimeline.Clear();
             _randomTimelineCursor = -1;
             _randomCycleRemaining.Clear();
+            _randomPreviousRemaining.Clear();
         }
 
         private void SyncRandomHistoryWithQueueIndex()
@@ -1180,64 +1105,67 @@ namespace YTPlayer.Core.Playback
             _randomTimeline.Clear();
             _randomTimeline.Add(_queueIndex);
             _randomTimelineCursor = 0;
-            RebuildRandomCycleRemaining();
-            System.Diagnostics.Debug.WriteLine($"[PlaybackQueue][Random] timeline reset to queueIndex={_queueIndex}, queueCount={_queue.Count}, remaining={_randomCycleRemaining.Count}");
-        }
-
-        private void RebuildRandomCycleRemaining()
-        {
+            // Defer the O(n) shuffle until it is needed, especially in ordered playback.
             _randomCycleRemaining.Clear();
-            if (_queue.Count <= 1)
-            {
-                return;
-            }
+            _randomPreviousRemaining.Clear();
+        }
 
-            for (int i = 0; i < _queue.Count; i++)
+        private void IncludeNewShuffleItems(int originalCount)
+        {
+            _randomPreviousRemaining.Clear();
+            if (_randomCycleRemaining.Count == 0) return;
+            // Keep the already predicted next item at the end of the bag.
+            for (int i = originalCount; i < _queue.Count; i++)
             {
-                if (i != _queueIndex)
-                {
-                    _randomCycleRemaining.Add(i);
-                }
+                int slot = _random.Next(_randomCycleRemaining.Count);
+                _randomCycleRemaining.Add(_randomCycleRemaining[^1]);
+                _randomCycleRemaining[^2] = _randomCycleRemaining[slot];
+                _randomCycleRemaining[slot] = i;
             }
         }
 
-        private int? GetRandomNextQueueIndex()
+        private int PeekShuffleIndex(List<int> remaining)
+        {
+            if (remaining.Count == 0 || (remaining.Count == 1 && remaining[0] == _queueIndex))
+            {
+                // The very first cycle already includes the song selected by the user.
+                remaining.Clear();
+                for (int i = 0; i < _queue.Count; i++)
+                {
+                    if (_randomTimeline.Count > 1 || i != _queueIndex) remaining.Add(i);
+                }
+                _random.Shuffle(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(remaining));
+            }
+
+            // Never repeat at a cycle boundary, even after a deletion or history trim.
+            if (remaining[^1] == _queueIndex)
+            {
+                int swap = _random.Next(remaining.Count - 1);
+                (remaining[^1], remaining[swap]) = (remaining[swap], remaining[^1]);
+            }
+            return remaining[^1];
+        }
+
+        private int? GetRandomNextQueueIndex(bool consume)
         {
             SyncRandomHistoryWithQueueIndex();
-            if (_queue.Count == 0)
+            if (_queue.Count == 0) return null;
+            if (_queue.Count == 1) return 0;
+
+            if (_randomTimelineCursor + 1 < _randomTimeline.Count)
             {
-                return null;
+                int index = _randomTimeline[_randomTimelineCursor + 1];
+                if (consume) _randomTimelineCursor++;
+                return index;
             }
 
-            if (_queue.Count == 1)
+            int next = PeekShuffleIndex(_randomCycleRemaining);
+            if (consume)
             {
-                return 0;
+                _randomCycleRemaining.RemoveAt(_randomCycleRemaining.Count - 1);
+                AppendRandomTimeline(next);
             }
-
-            if (_randomTimelineCursor >= 0 && _randomTimelineCursor + 1 < _randomTimeline.Count)
-            {
-                _randomTimelineCursor++;
-                int historyIndex = _randomTimeline[_randomTimelineCursor];
-                System.Diagnostics.Debug.WriteLine($"[PlaybackQueue][Random] next from timeline: index={historyIndex}, cursor={_randomTimelineCursor}/{_randomTimeline.Count - 1}");
-                return historyIndex;
-            }
-
-            if (_randomCycleRemaining.Count == 0)
-            {
-                RebuildRandomCycleRemaining();
-            }
-
-            if (_randomCycleRemaining.Count == 0)
-            {
-                return null;
-            }
-
-            int slot = _random.Next(_randomCycleRemaining.Count);
-            int nextIndex = _randomCycleRemaining[slot];
-            _randomCycleRemaining.RemoveAt(slot);
-            AppendRandomTimeline(nextIndex);
-            System.Diagnostics.Debug.WriteLine($"[PlaybackQueue][Random] next from cycle: index={nextIndex}, slot={slot}, remaining={_randomCycleRemaining.Count}, queueCount={_queue.Count}");
-            return nextIndex;
+            return next;
         }
 
         private bool TryGetRandomPreviousQueueIndex(bool allowExpand, out int previousIndex)
@@ -1247,7 +1175,8 @@ namespace YTPlayer.Core.Playback
 
             if (_queue.Count <= 1)
             {
-                return false;
+                previousIndex = _queue.Count - 1;
+                return previousIndex == 0;
             }
 
             if (_randomTimelineCursor > 0)
@@ -1258,45 +1187,13 @@ namespace YTPlayer.Core.Playback
                 return previousIndex >= 0 && previousIndex < _queue.Count;
             }
 
-            if (!allowExpand || !TryExpandRandomPreviousQueueIndex(out previousIndex))
-            {
-                return false;
-            }
-
-            return previousIndex >= 0 && previousIndex < _queue.Count;
-        }
-
-        private bool TryExpandRandomPreviousQueueIndex(out int previousIndex)
-        {
-            previousIndex = -1;
-            if (!TryTakeRandomIndexFromCycle(out int candidateIndex))
-            {
-                return false;
-            }
-
-            PrependRandomTimeline(candidateIndex);
-            previousIndex = candidateIndex;
-            System.Diagnostics.Debug.WriteLine($"[PlaybackQueue][Random] previous expanded from cycle: index={candidateIndex}, remaining={_randomCycleRemaining.Count}, queueCount={_queue.Count}");
+            if (!allowExpand) return false;
+            // Going further back than the recorded history must not consume
+            // a promised next track or distort the forward shuffle cycle.
+            previousIndex = PeekShuffleIndex(_randomPreviousRemaining);
+            _randomPreviousRemaining.RemoveAt(_randomPreviousRemaining.Count - 1);
+            PrependRandomTimeline(previousIndex);
             return true;
-        }
-
-        private bool TryTakeRandomIndexFromCycle(out int queueIndex)
-        {
-            queueIndex = -1;
-            if (_randomCycleRemaining.Count == 0)
-            {
-                RebuildRandomCycleRemaining();
-            }
-
-            if (_randomCycleRemaining.Count == 0)
-            {
-                return false;
-            }
-
-            int slot = _random.Next(_randomCycleRemaining.Count);
-            queueIndex = _randomCycleRemaining[slot];
-            _randomCycleRemaining.RemoveAt(slot);
-            return queueIndex >= 0 && queueIndex < _queue.Count;
         }
 
         private void PrependRandomTimeline(int queueIndex)
@@ -1339,22 +1236,21 @@ namespace YTPlayer.Core.Playback
             _randomTimelineCursor = Math.Max(0, _randomTimelineCursor - overflow);
         }
 
-        private static int FindSongIndex(IReadOnlyList<SongInfo> list, string songId)
+        private static int FindSongIndex(IReadOnlyList<SongInfo> list, SongInfo song)
         {
+            string songId = song.Id;
             if (list == null || list.Count == 0 || string.IsNullOrEmpty(songId))
             {
                 return -1;
             }
 
+            int firstMatch = -1;
             for (int i = 0; i < list.Count; i++)
             {
-                if (list[i]?.Id == songId)
-                {
-                    return i;
-                }
+                if (ReferenceEquals(list[i], song)) return i;
+                if (firstMatch < 0 && list[i]?.Id == songId) firstMatch = i;
             }
-
-            return -1;
+            return firstMatch;
         }
 
         private void UpdateInjectionSource(SongInfo song, string viewSource)
@@ -1383,18 +1279,6 @@ namespace YTPlayer.Core.Playback
             song.ViewSource = string.IsNullOrWhiteSpace(viewSource) ? string.Empty : viewSource;
         }
 
-        private class PendingInjectionInfo
-        {
-            public PendingInjectionInfo(SongInfo song, string source)
-            {
-                Song = song;
-                Source = source;
-            }
-
-            public SongInfo Song { get; }
-
-            public string Source { get; }
-        }
     }
 }
 

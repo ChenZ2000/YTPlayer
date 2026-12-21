@@ -1127,9 +1127,9 @@ public partial class MainForm : Form
 
 	private string _lastKeyword = "";
 
-	private readonly PlaybackQueueManager _playbackQueue = new PlaybackQueueManager();
+	private volatile PlaybackQueueManager _playbackQueue = new PlaybackQueueManager();
 
-	private bool _suppressAutoAdvance = false;
+	private long _committedPlayRequestVersion;
 
 	private string _currentViewSource = "";
 
@@ -1281,7 +1281,6 @@ public partial class MainForm : Form
 	private string? _statusTextBeforeLoading = null;
 
 	private NextSongPreloader? _nextSongPreloader = null;
-	private long _preloadRequestVersion;
 
 	private bool _leftKeyPressed = false;
 
@@ -1610,7 +1609,8 @@ public partial class MainForm : Form
 
 	private static readonly TimeSpan AnnouncementRepeatCooldown = TimeSpan.FromMilliseconds(350.0);
 
-	private IContainer components = null;
+	// Context menus are separate windows, even when shared with a menu bar.
+	private readonly IContainer components = new Container();
 
 	private MenuStrip menuStrip1;
 
@@ -5547,6 +5547,18 @@ public partial class MainForm : Form
 	{
 		if (_audioEngine != null)
 		{
+			// Repeating the very same decoder is safe on both sides when the
+			// initiator selected repeat-one. Only a new track needs a remote GOTO.
+			_audioEngine.CanRepeatCurrentSong = () => !_playbackQueue.HasInjections &&
+				(!FollowingRoomQueue || _audioEngine.PlayMode == PlayMode.LoopOne);
+			_audioEngine.IsOnlyQueueSong = song =>
+				_playbackQueue.IsOnlyQueueSong(song) && !IsPersonalFmPlaybackActive(song);
+			_audioEngine.TryAdvanceGaplessQueue = next =>
+			{
+				if (HasPendingTrackChange || FollowingRoomQueue) return PlaybackMoveResult.None;
+				var mode = ResolveEffectivePlayModeForPlayback(_audioEngine?.PlayMode ?? PlayMode.Sequential);
+				return _playbackQueue.AdvanceForPlayback(next, mode, _currentViewSource);
+			};
 			_audioEngine.PlaybackStopped += AudioEngine_PlaybackStopped;
 			_audioEngine.PlaybackEnded += AudioEngine_PlaybackEnded;
 			_audioEngine.GaplessTransitionCompleted += AudioEngine_GaplessTransitionCompleted;
@@ -5600,22 +5612,9 @@ public partial class MainForm : Form
                 volumeLabel.Text = $"{volumeTrackBar.Value}%";
                 SetVolumeTrackBarAccessibleValue(volumeLabel.Text, announceWhenFocused: false);
         }
-		PlayMode playMode = PlayMode.Sequential;
-		if (configModel.PlaybackOrder == "列表循环")
-		{
-			playMode = PlayMode.Loop;
-		}
-		else if (configModel.PlaybackOrder == "单曲循环")
-		{
-			playMode = PlayMode.LoopOne;
-		}
-		else if (configModel.PlaybackOrder == "随机播放")
-		{
-			playMode = PlayMode.Random;
-		}
 		if (_audioEngine != null)
 		{
-			_audioEngine.PlayMode = playMode;
+			_audioEngine.PlayMode = ConfiguredPlaybackMode;
 		}
 		UpdatePlaybackOrderMenuCheck();
 		UpdateQualityMenuCheck();
@@ -5956,6 +5955,8 @@ public partial class MainForm : Form
 
 	private void PersistPlaybackState(bool includeQueue = true, bool persistToDisk = true)
 	{
+		// A room can temporarily play a different queue, even while saving other preferences.
+		if (_queueBeforeListenTogether != null) return;
 		try
 		{
 			ConfigModel configModel = EnsureConfigInitialized();
@@ -5964,6 +5965,10 @@ public partial class MainForm : Form
 				return;
 			}
 			SongInfo currentSong = _audioEngine.CurrentSong;
+			// A room-only track may finish after leaving. Do not save it as the
+			// current row of a local playlist which never contained it.
+			if (_finishingRoomSong != null && ReferenceEquals(_finishingRoomSong, currentSong)) return;
+			_finishingRoomSong = null;
 			if (currentSong == null)
 			{
 				return;
@@ -6386,6 +6391,7 @@ public partial class MainForm : Form
 		}
 		else
 		{
+			_userLikedPlaylist = null;
 			UpdateLoginMenuItemText();
 			InvalidateLibraryCaches();
 		}
@@ -7359,6 +7365,7 @@ public partial class MainForm : Form
 				{
 					_audioEngine.Pause();
 				}).ConfigureAwait(continueOnCapturedContext: true);
+				if (_audioEngine.IsPaused) Interlocked.Increment(ref _listenTogetherPlayPauseVersion);
 				break;
 			case PlaybackState.Paused:
 				NotifyListenTogetherLocalControl();
@@ -7367,10 +7374,20 @@ public partial class MainForm : Form
 				{
 					_audioEngine.Resume();
 				}).ConfigureAwait(continueOnCapturedContext: true);
+				if (_audioEngine.GetPlaybackState() == PlaybackState.Playing)
+					Interlocked.Increment(ref _listenTogetherPlayPauseVersion);
 				break;
 			case PlaybackState.Loading:
 				return;
 			default:
+				if (_queueBeforeListenTogether != null && _listenTogetherSession is { IsReady: true } room)
+				{
+					// A follower waiting for the next command must never publish
+					// its pre-room resume history, including after a sequential stop.
+					if (room.IsStopped) UpdateStatusBar(L.T("Reached the end of the queue"));
+					else room.RequestSync();
+					return;
+				}
 				if (!(await TryResumeLastPlaybackAsync()))
 				{
 					UpdateStatusBar(L.T("No playback history to resume"));
@@ -7381,6 +7398,7 @@ public partial class MainForm : Form
 		finally
 		{
 			Interlocked.Exchange(ref _playPauseCommandInFlight, 0);
+			_listenTogetherSession?.RequestSync();
 		}
 	}
 
@@ -7393,19 +7411,19 @@ public partial class MainForm : Form
 			NotifyListenTogetherLocalControl();
 			CancelActivePlaybackRequest("stop playback");
 			CancelPendingPlaceholderPlayback("stop playback");
-			if (_listenTogetherSession?.IsReady == true && _audioEngine.CurrentSong != null)
+			if (_queueBeforeListenTogether != null && _listenTogetherSession?.IsReady == true && _audioEngine.CurrentSong != null)
 			{
 				// The room protocol represents stopping as a pause at the beginning.
 				_seekManager?.CancelPendingSeeks();
 				_audioEngine.Pause();
 				bool resetPosition = _audioEngine.SetPosition(0);
-				if (resetPosition) Interlocked.Increment(ref _listenTogetherSeekVersion);
+				if (resetPosition) NotifyRoomSeekCompleted();
 				RefreshListenTogetherPlaybackUi(timelineChanged: true);
 				PersistPlaybackState();
 				UpdateStatusBar(resetPosition ? L.T("Paused and returned to the beginning. Syncing the room.") : L.T("Paused. Cannot return to the beginning of this track right now."));
 				return;
 			}
-			_suppressAutoAdvance = true;
+			_nextSongPreloader?.Clear();
 			_audioEngine.Stop();
 			ResetTrackLyrics();
 			currentSongLabel.Text = L.T("Nothing playing");
@@ -8339,46 +8357,16 @@ public partial class MainForm : Form
 
 	private void AudioEngine_PlaybackStopped(object sender, EventArgs e)
 	{
-		Debug.WriteLine("[MainForm] AudioEngine_PlaybackStopped 被调用");
-		if (base.InvokeRequired)
+		// Only a natural end is allowed to advance. Stop can arrive on the UI
+		// thread after a new track has already started, even with the same ID.
+		if (IsDisposed || _isFormClosing || !ReferenceEquals(sender, _audioEngine)) return;
+		SafeInvoke(() =>
 		{
-			Debug.WriteLine("[MainForm] 需要切换到 UI 线程");
-			BeginInvoke(delegate
-			{
-				AudioEngine_PlaybackStopped(sender, e);
-			});
-			return;
-		}
-		Debug.WriteLine($"[MainForm] 当前播放模式: {_audioEngine?.PlayMode}");
-		CompleteActivePlaybackSession(PlaybackEndReason.Stopped);
-		SyncPlayPauseButtonText();
-		UpdateTrayIconTooltip(null);
-		bool suppressAutoAdvance = _suppressAutoAdvance;
-		if (suppressAutoAdvance)
-		{
-			Debug.WriteLine("[MainForm] 自动跳转已被手动播放停止抑制");
-			_suppressAutoAdvance = false;
-			return;
-		}
-		BassAudioEngine audioEngine = _audioEngine;
-		if (audioEngine != null && audioEngine.PlayMode == PlayMode.LoopOne)
-		{
-			SongInfo currentSong = _audioEngine.CurrentSong;
-			Debug.WriteLine("[MainForm WARNING] 单曲循环后备处理被调用，歌曲: " + currentSong?.Name);
-			if (currentSong != null)
-			{
-                                PlaySongDirectAsync(currentSong).SafeFireAndForget("Loop one fallback");
-			}
-			else
-			{
-				Debug.WriteLine("[MainForm ERROR] 单曲循环后备处理失败：CurrentSong 为 null");
-			}
-		}
-		else if (!suppressAutoAdvance)
-		{
-			Debug.WriteLine("[MainForm] 调用 PlayNext() (自动播放)");
-                        PlayNextAsync(isManual: false).SafeFireAndForget("Auto advance");
-		}
+			if (IsDisposed || _isFormClosing || _audioEngine?.CurrentSong != null) return;
+			CompleteActivePlaybackSession(PlaybackEndReason.Stopped);
+			SyncPlayPauseButtonText();
+			UpdateTrayIconTooltip(null);
+		});
 	}
 
 	private void AudioEngine_PlaybackEnded(object sender, SongInfo? e)
@@ -8405,33 +8393,26 @@ public partial class MainForm : Form
 				return;
 			}
 		}
-		PlayMode playMode = _audioEngine?.PlayMode ?? PlayMode.Loop;
-		Debug.WriteLine($"[MainForm] 播放模式: {playMode}");
-		if (e != null)
+		if (e == null || IsDisposed || _isFormClosing || _isApplicationExitRequested ||
+			!ReferenceEquals(sender, _audioEngine) || !_audioEngine.IsCurrentEnd(e)) return;
+		CompleteActivePlaybackSession(PlaybackEndReason.Completed, e.Id);
+		if (HasPendingTrackChange) return;
+		if (FollowingRoomQueue)
 		{
-			CompleteActivePlaybackSession(PlaybackEndReason.Completed, e.Id);
-		}
-		if (Interlocked.CompareExchange(ref _switchingTrackCount, 0, 0) > 0)
-		{
-			Debug.WriteLine("[MainForm] 播放切换中，忽略旧曲自然结束触发的自动下一首");
+			// Only the current queue's initiator chooses an automatic successor.
+			double duration = GetCachedDuration();
+			_listenTogetherSession?.AwaitOwnerTransition(e.Id, duration > 0 ? duration : e.Duration);
 			return;
 		}
-		if (playMode == PlayMode.LoopOne && e != null)
-		{
-			Debug.WriteLine("[MainForm] 单曲循环，重新播放当前歌曲");
-			PlaySongDirectWithCancellation(e, isAutoPlayback: true);
-		}
+		if (_queueBeforeListenTogether != null) _lastRoomSongEnded = e.Id;
+		if (_audioEngine.PlayMode == PlayMode.LoopOne && !_playbackQueue.HasInjections)
+			PlaySongDirectWithCancellation(e, isAutoPlayback: true).SafeFireAndForget("Repeat fallback");
 		else
-		{
-			Debug.WriteLine("[MainForm] 调用 PlayNext() (自动播放)");
-                        PlayNextAsync(isManual: false).SafeFireAndForget("Auto advance");
-		}
+			PlayNextAsync(isManual: false).SafeFireAndForget("Auto advance");
 	}
 
 	private void AudioEngine_GaplessTransitionCompleted(object sender, GaplessTransitionEventArgs e)
 	{
-		CancelProgressGestureForTrackChange();
-		_seekManager?.CancelPendingSeeks();
 		if (base.IsDisposed)
 		{
 			return;
@@ -8460,71 +8441,66 @@ public partial class MainForm : Form
 
 	private void ApplyGaplessTransitionUi(object sender, GaplessTransitionEventArgs e)
 	{
-		if (IsDisposed) return;
-		if (e?.NextSong != null)
+		if (IsDisposed || _isFormClosing || _isApplicationExitRequested || _audioEngine == null ||
+			!ReferenceEquals(sender, _audioEngine) || e.PlaybackVersion != _audioEngine.PlaybackVersion ||
+			!ReferenceEquals(e.NextSong, _audioEngine.CurrentSong)) return;
+		CancelProgressGestureForTrackChange();
+		_seekManager?.CancelPendingSeeks();
+		ResetBufferingRecoveryTracking();
+		_positionCoordinator?.ResetForTrack(e.NextSong.Id);
+		if (e.PreviousSong != null)
+			CompleteActivePlaybackSession(PlaybackEndReason.Completed, e.PreviousSong.Id);
+		BeginPlaybackReportingSession(e.NextSong);
+		if (_queueBeforeListenTogether != null && !FollowingRoomQueue)
 		{
-			if (e.PreviousSong != null)
-			{
-				CompleteActivePlaybackSession(PlaybackEndReason.Completed, e.PreviousSong.Id);
-			}
-			BeginPlaybackReportingSession(e.NextSong);
-			SongInfo nextSong = e.NextSong;
-			PlayMode playMode = _audioEngine?.PlayMode ?? PlayMode.Loop;
-			PlaybackMoveResult playbackMoveResult = _playbackQueue.AdvanceForPlayback(nextSong, playMode, _currentViewSource);
-			switch (playbackMoveResult.Route)
-			{
-			case PlaybackRoute.Queue:
-			case PlaybackRoute.ReturnToQueue:
-				UpdateFocusForQueue(playbackMoveResult.QueueIndex, nextSong);
-				Debug.WriteLine($"[MainForm] 无缝切歌焦点跟随（队列）: 索引={playbackMoveResult.QueueIndex}, 歌曲={nextSong.Name}");
-				break;
-			case PlaybackRoute.Injection:
-			case PlaybackRoute.PendingInjection:
-				UpdateFocusForInjection(nextSong, playbackMoveResult.InjectionIndex);
-				Debug.WriteLine($"[MainForm] 无缝切歌焦点跟随（插播）: 索引={playbackMoveResult.InjectionIndex}, 歌曲={nextSong.Name}");
-				break;
-			default:
-				Debug.WriteLine($"[MainForm] 无缝切歌：未匹配焦点跟随路由，Route={playbackMoveResult.Route}");
-				break;
-			}
-			string message = (nextSong.IsTrial ? (L.F($"Now playing: {nextSong.Name} [preview]")) : (L.F($"Now playing: {nextSong.Name}")));
-			UpdateStatusBar(message);
-			SafeInvoke(delegate
-			{
-				string text = (nextSong.IsTrial ? (L.F($"{nextSong.Name} (preview)")) : nextSong.Name);
-				currentSongLabel.Text = text + " - " + nextSong.Artist;
-				playPauseButton.Text = BuildPlayPauseButtonText(PlaybackState.Playing, nextSong);
-				UpdatePlayButtonDescription(nextSong);
-				UpdateTrayIconTooltip(nextSong);
-				SyncPlayPauseButtonText();
-			});
-			_positionCoordinator?.ResetForTrack(nextSong.Id);
-			ResetTrackLyrics();
-			LoadLyrics(nextSong);
-			SafeInvoke(delegate
-			{
-				RefreshNextSongPreload();
-			});
+			if (e.IsRepeat || e.PreviousSong?.Id == e.NextSong.Id) NotifyRoomSeekCompleted();
+			else _listenTogetherSession?.RequestSync();
 		}
+		if (e.IsRepeat)
+		{
+			// Reuse loaded lyrics and the original queue position, even for an injection.
+			_lyricSeekTarget = _keyboardScrubTarget = null;
+			_lyricSeekVersion = 0;
+			CancelPendingLyricSpeech();
+			AcceptLyricPosition(_audioEngine.GetPosition());
+			return;
+		}
+		if (_audioEngine.CurrentCacheManager is { } cache) _seekManager?.SetCacheStream(cache);
+		else _seekManager?.SetDirectStream();
+		SongInfo nextSong = e.NextSong;
+		PlaybackMoveResult playbackMoveResult = e.QueueMove;
+		switch (playbackMoveResult.Route)
+		{
+		case PlaybackRoute.Queue:
+		case PlaybackRoute.ReturnToQueue:
+			UpdateFocusForQueue(playbackMoveResult.QueueIndex, nextSong);
+			Debug.WriteLine($"[MainForm] 无缝切歌焦点跟随（队列）: 索引={playbackMoveResult.QueueIndex}, 歌曲={nextSong.Name}");
+			break;
+		case PlaybackRoute.Injection:
+		case PlaybackRoute.PendingInjection:
+			UpdateFocusForInjection(nextSong, playbackMoveResult.InjectionIndex);
+			Debug.WriteLine($"[MainForm] 无缝切歌焦点跟随（插播）: 索引={playbackMoveResult.InjectionIndex}, 歌曲={nextSong.Name}");
+			break;
+		default:
+			Debug.WriteLine($"[MainForm] 无缝切歌：未匹配焦点跟随路由，Route={playbackMoveResult.Route}");
+			break;
+		}
+		string message = (nextSong.IsTrial ? (L.F($"Now playing: {nextSong.Name} [preview]")) : (L.F($"Now playing: {nextSong.Name}")));
+		UpdateStatusBar(message);
+		SafeInvoke(delegate
+		{
+			string text = (nextSong.IsTrial ? (L.F($"{nextSong.Name} (preview)")) : nextSong.Name);
+			currentSongLabel.Text = text + " - " + nextSong.Artist;
+			playPauseButton.Text = BuildPlayPauseButtonText(PlaybackState.Playing, nextSong);
+			UpdatePlayButtonDescription(nextSong);
+			UpdateTrayIconTooltip(nextSong);
+			SyncPlayPauseButtonText();
+		});
+		ResetTrackLyrics();
+		LoadLyrics(nextSong).SafeFireAndForget("Gapless lyrics");
+		RefreshNextSongPreload();
+		PersistPlaybackState();
 	}
-
-        private async Task PlaySongDirectAsync(SongInfo song)
-        {
-		if (song == null)
-		{
-			throw new ArgumentNullException("song");
-		}
-		try
-		{
-			Debug.WriteLine("[MainForm] PlaySongDirectAsync 开始播放: " + song.Name);
-			await PlaySongDirectWithCancellation(song);
-		}
-                catch (Exception ex)
-                {
-                        Debug.WriteLine("[MainForm ERROR] PlaySongDirectAsync 异常: " + ex.Message);
-                        AnnouncePlaybackFailure(ex.Message);
-                }
-        }
 
 	private void ClearAllSongUrlCache()
 	{
@@ -8572,102 +8548,34 @@ public partial class MainForm : Form
 		}
 	}
 
-	private void RefreshNextSongPreload()
+	private void RefreshNextSongPreload(bool qualityChanged = false) =>
+		PrepareNextSongPreload(qualityChanged, expandPersonalFm: true);
+
+	private void PrepareNextSongPreload(bool qualityChanged, bool expandPersonalFm)
 	{
-		try
-		{
-			string qualityName = _config?.DefaultQuality ?? "超清母带";
-			QualityLevel qualityLevelFromName = NeteaseApiClient.GetQualityLevelFromName(qualityName);
-			RecursivePreloadNextAvailableAsync(qualityLevelFromName, Interlocked.Increment(ref _preloadRequestVersion));
-		}
-		catch (Exception ex)
-		{
-			Debug.WriteLine("[MainForm] 预加载失败: " + ex.Message);
-		}
+		var engine = _audioEngine;
+		if (engine == null || _isFormClosing) return;
+		long version = engine.ResetGaplessPreload(qualityChanged);
+		var preloader = _nextSongPreloader;
+		preloader?.Clear();
+		var origin = engine.CurrentSong;
+		if (origin == null || preloader == null) return;
+		SongInfo next = PredictNextSong(expandPersonalFm);
+		if (next == null) return;
+		PreloadNextAsync(engine, preloader, origin, next, SelectedPlaybackQuality, version).SafeFireAndForget("Preload next song");
 	}
 
-	private async Task<bool> RecursivePreloadNextAvailableAsync(QualityLevel quality, long requestVersion, int maxAttempts = 10)
+	private async Task PreloadNextAsync(BassAudioEngine engine, NextSongPreloader preloader,
+		SongInfo origin, SongInfo next, QualityLevel quality, long version)
 	{
-		var originSong = _audioEngine?.CurrentSong;
-		bool IsCurrent() => requestVersion == Interlocked.Read(ref _preloadRequestVersion) && ReferenceEquals(originSong, _audioEngine?.CurrentSong);
-		for (int attempt = 0; attempt < maxAttempts; attempt++)
-		{
-			if (!IsCurrent()) return false;
-			SongInfo nextSong = PredictNextSong();
-			if (nextSong == null)
-			{
-				Debug.WriteLine($"[MainForm] Preload: no candidate song ({attempt + 1}/{maxAttempts})");
-				return false;
-			}
-			Debug.WriteLine($"[MainForm] Preload attempt {attempt + 1}: {nextSong.Name}, IsAvailable={nextSong.IsAvailable}");
-			if (nextSong.IsAvailable != true)
-			{
-				try
-				{
-					using CancellationTokenSource resolveCts = new CancellationTokenSource(TimeSpan.FromSeconds(20.0));
-					SongResolveResult resolveResult = await ResolveSongPlaybackAsync(nextSong, quality, resolveCts.Token, suppressStatusUpdates: true).ConfigureAwait(continueOnCapturedContext: false);
-					if (!IsCurrent()) return false;
-					if (resolveResult.Status == SongResolveStatus.NotAvailable)
-					{
-						nextSong.IsAvailable = false;
-						Debug.WriteLine("[MainForm] Preload skip not-available song (after unblock flow): " + nextSong.Name);
-						continue;
-					}
-					if (resolveResult.Status != SongResolveStatus.Success)
-					{
-						Debug.WriteLine("[MainForm] Preload resolve deferred: " + nextSong.Name + ", status=" + resolveResult.Status);
-						return false;
-					}
-				}
-				catch (OperationCanceledException)
-				{
-					Debug.WriteLine("[MainForm] Preload resolve canceled/timeout: " + nextSong.Name);
-					return false;
-				}
-				catch (Exception ex)
-				{
-					Debug.WriteLine("[MainForm] Preload resolve exception: " + nextSong.Name + ", " + ex.Message);
-					return false;
-				}
-			}
-			if (nextSong.IsAvailable == false)
-			{
-				Debug.WriteLine("[MainForm] Preload skip unavailable song: " + nextSong.Name);
-				continue;
-			}
-			SongInfo currentSong = _audioEngine?.CurrentSong;
-			if (currentSong != null)
-			{
-				_nextSongPreloader?.CleanupStaleData(currentSong.Id, nextSong.Id);
-			}
-			Debug.WriteLine("[MainForm] Start preloading candidate: " + nextSong.Name);
-			if (_nextSongPreloader == null)
-			{
-				Debug.WriteLine("[MainForm] Preloader is not initialized");
-				return false;
-			}
-			if (await _nextSongPreloader.StartPreloadAsync(nextSong, quality))
-			{
-				PreloadedData gaplessData = _nextSongPreloader.TryGetPreloadedData(nextSong.Id);
-				if (gaplessData != null)
-				{
-					if (!IsCurrent() || _audioEngine == null)
-					{
-						await Task.Run(gaplessData.Dispose).ConfigureAwait(false);
-						return false;
-					}
-					_audioEngine?.RegisterGaplessPreload(nextSong, gaplessData, originSong);
-				}
-				Debug.WriteLine("[MainForm] Preload succeeded: " + nextSong.Name);
-				return true;
-			}
-			// Transport already retries transient failures. Avoid replaying the entire
-			// resolver/download pipeline ten times for the same temporary failure.
-			DebugLogger.Log(DebugLogger.LogLevel.Info, "Preload", $"Deferred to foreground playback: song={nextSong.Id}");
-			return false;
-		}
-		Debug.WriteLine($"[MainForm] Preload exhausted after {maxAttempts} attempts");
-		return false;
+		// StartPreloadAsync already resolves availability and quality. If it fails,
+		// leave the candidate for foreground playback and its link refresh path.
+		if (!await preloader.StartPreloadAsync(next, quality).ConfigureAwait(false)) return;
+		// Followers can reuse the warm stream on GOTO. Do not let BASS
+		// start it before the queue owner has chosen the actual successor.
+		if (FollowingRoomQueue) return;
+		var data = preloader.TryGetPreloadedData(next.Id);
+		if (data != null) engine.RegisterGaplessPreload(next, data, origin, version);
 	}
 
 	private async Task BatchCheckSongsAvailabilityAsync(List<SongInfo> songs, CancellationToken cancellationToken)
@@ -9350,30 +9258,6 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		return true;
 	}
 
-	private bool TryHandleInsertPlayShortcut()
-	{
-		if (!TryBuildListShortcutSnapshot(out MenuContextSnapshot snapshot, requireListFocus: true))
-		{
-			return false;
-		}
-		switch (snapshot.PrimaryEntity)
-		{
-		case MenuEntityKind.Song:
-		case MenuEntityKind.PodcastEpisode:
-		{
-			SongInfo song = ResolveSongFromShortcutSnapshot(snapshot);
-			if (song == null)
-			{
-				return false;
-			}
-			insertPlayMenuItem_Click(song, EventArgs.Empty);
-			return true;
-		}
-		default:
-			return false;
-		}
-	}
-
 	private bool TryResolveShareRootMenuForShortcut(MenuContextSnapshot snapshot, out ToolStripMenuItem shareRootMenuItem)
 	{
 		shareRootMenuItem = null;
@@ -9637,30 +9521,15 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		{
 			return false;
 		}
-		switch (_audioEngine.PlayMode)
+		var next = (FollowingRoomQueue ? _listenTogetherLocalMode : _audioEngine.PlayMode) switch
 		{
-		case PlayMode.Sequential:
-			_audioEngine.PlayMode = PlayMode.Loop;
-			_config.PlaybackOrder = "列表循环";
-			break;
-		case PlayMode.Loop:
-			_audioEngine.PlayMode = PlayMode.LoopOne;
-			_config.PlaybackOrder = "单曲循环";
-			break;
-		case PlayMode.LoopOne:
-			_audioEngine.PlayMode = PlayMode.Random;
-			_config.PlaybackOrder = "随机播放";
-			break;
-		default:
-			_audioEngine.PlayMode = _listenTogetherSession?.IsActive == true ? PlayMode.Loop : PlayMode.Sequential;
-			_config.PlaybackOrder = _listenTogetherSession?.IsActive == true ? "列表循环" : "顺序播放";
-			break;
-		}
-		SaveConfig();
-		UpdatePlaybackOrderMenuCheck();
-		RefreshNextSongPreload();
-		string text = PlaybackOrderDisplayName(_config.PlaybackOrder);
-		NotifyListenTogetherLocalControl();
+			PlayMode.Sequential => PlayMode.Loop,
+			PlayMode.Loop => PlayMode.LoopOne,
+			PlayMode.LoopOne => PlayMode.Random,
+			_ => PlayMode.Sequential
+		};
+		SelectPlaybackOrder(next);
+		string text = PlaybackOrderDisplayName(PlaybackOrderKey(next));
 		AnnounceUiMessage(text, interrupt: true);
 		UpdateStatusBar(text);
 		return true;
@@ -10625,64 +10494,54 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		UpdateStatusBar(L.F($"Audio output: {appliedDevice.DisplayName}"));
 	}
 
-	private void sequentialMenuItem_Click(object sender, EventArgs e)
+	private PlayMode ConfiguredPlaybackMode => _config?.PlaybackOrder switch
 	{
-		if (_audioEngine != null)
-		{
-			_audioEngine.PlayMode = PlayMode.Sequential;
-			NotifyListenTogetherLocalControl();
-			_config.PlaybackOrder = "顺序播放";
-			SaveConfig();
-			UpdatePlaybackOrderMenuCheck();
-			RefreshNextSongPreload();
-		}
-	}
+		"列表循环" => PlayMode.Loop,
+		"单曲循环" => PlayMode.LoopOne,
+		"随机播放" => PlayMode.Random,
+		_ => PlayMode.Sequential
+	};
 
-	private void loopMenuItem_Click(object sender, EventArgs e)
+	private static string PlaybackOrderKey(PlayMode mode) => mode switch
 	{
-		if (_audioEngine != null)
-		{
-			_audioEngine.PlayMode = PlayMode.Loop;
-			NotifyListenTogetherLocalControl();
-			_config.PlaybackOrder = "列表循环";
-			SaveConfig();
-			UpdatePlaybackOrderMenuCheck();
-			RefreshNextSongPreload();
-		}
-	}
+		PlayMode.Loop => "列表循环",
+		PlayMode.LoopOne => "单曲循环",
+		PlayMode.Random => "随机播放",
+		_ => "顺序播放"
+	};
 
-	private void loopOneMenuItem_Click(object sender, EventArgs e)
-	{
-		if (_audioEngine != null)
-		{
-			_audioEngine.PlayMode = PlayMode.LoopOne;
-			NotifyListenTogetherLocalControl();
-			_config.PlaybackOrder = "单曲循环";
-			SaveConfig();
-			UpdatePlaybackOrderMenuCheck();
-			RefreshNextSongPreload();
-		}
-	}
+	private void sequentialMenuItem_Click(object sender, EventArgs e) => SelectPlaybackOrder(PlayMode.Sequential);
+	private void loopMenuItem_Click(object sender, EventArgs e) => SelectPlaybackOrder(PlayMode.Loop);
+	private void loopOneMenuItem_Click(object sender, EventArgs e) => SelectPlaybackOrder(PlayMode.LoopOne);
+	private void randomMenuItem_Click(object sender, EventArgs e) => SelectPlaybackOrder(PlayMode.Random);
 
-	private void randomMenuItem_Click(object sender, EventArgs e)
+	private void SelectPlaybackOrder(PlayMode mode)
 	{
-		if (_audioEngine != null)
+		if (_audioEngine == null || _config == null) return;
+		if (_queueBeforeListenTogether != null)
 		{
-			_audioEngine.PlayMode = PlayMode.Random;
-			NotifyListenTogetherLocalControl();
-			_config.PlaybackOrder = "随机播放";
-			SaveConfig();
-			UpdatePlaybackOrderMenuCheck();
-			RefreshNextSongPreload();
+			_listenTogetherLocalMode = mode;
+			if (FollowingRoomQueue) return;
 		}
+		NotifyListenTogetherLocalControl();
+		_audioEngine.PlayMode = mode;
+		if (_queueBeforeListenTogether == null)
+		{
+			_config.PlaybackOrder = PlaybackOrderKey(mode);
+			SaveConfig();
+		}
+		UpdatePlaybackOrderMenuCheck();
+		RefreshNextSongPreload();
+		RefreshListenTogetherPlaybackDisplay();
 	}
 
 	private void UpdatePlaybackOrderMenuCheck()
 	{
-        SetMenuItemCheckedState(sequentialMenuItem, _config.PlaybackOrder == "顺序播放");
-        SetMenuItemCheckedState(loopMenuItem, _config.PlaybackOrder == "列表循环");
-        SetMenuItemCheckedState(loopOneMenuItem, _config.PlaybackOrder == "单曲循环");
-        SetMenuItemCheckedState(randomMenuItem, _config.PlaybackOrder == "随机播放");
+		var mode = _audioEngine?.PlayMode ?? ConfiguredPlaybackMode;
+		SetMenuItemCheckedState(sequentialMenuItem, mode == PlayMode.Sequential);
+		SetMenuItemCheckedState(loopMenuItem, mode == PlayMode.Loop);
+		SetMenuItemCheckedState(loopOneMenuItem, mode == PlayMode.LoopOne);
+		SetMenuItemCheckedState(randomMenuItem, mode == PlayMode.Random);
 	}
 
 	private void UpdateQualityMenuCheck()
@@ -10812,9 +10671,9 @@ private void searchTypeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 			SaveConfig();
 			UpdateQualityMenuCheck();
 			BassAudioEngine audioEngine = _audioEngine;
-			if (audioEngine != null && audioEngine.IsPlaying)
+			if (audioEngine?.CurrentSong != null)
 			{
-				RefreshNextSongPreload();
+				RefreshNextSongPreload(qualityChanged: true);
 			}
 			UpdateStatusBar(L.F($"Switched to {toolStripMenuItem.Text}"));
 			Debug.WriteLine("[Quality] 音质已从 " + defaultQuality + " 切换到 " + text + "，多音质缓存已保留，将重新预加载下一首");
@@ -11183,22 +11042,6 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		UpdateStatusBar(text);
 		Debug.WriteLine("[TTS] 控制栏隐藏: " + (_hideControlBar ? "开启" : "关闭"));
 		SaveConfig();
-	}
-
-	private void insertPlayMenuItem_Click(object sender, EventArgs e)
-	{
-		SongInfo selectedSongFromContextMenu = GetSelectedSongFromContextMenu(sender);
-		if (selectedSongFromContextMenu == null)
-		{
-			ShowContextSongMissingMessage(L.T("to play next"));
-			return;
-		}
-		_playbackQueue.SetPendingInjection(selectedSongFromContextMenu, _currentViewSource);
-		UpdateStatusBar(L.F($"Up next: {selectedSongFromContextMenu.Name} - {selectedSongFromContextMenu.Artist}"));
-		string text = (string.IsNullOrWhiteSpace(selectedSongFromContextMenu.Name) ? L.T("Unknown song") : selectedSongFromContextMenu.Name.Trim());
-		AnnounceUiMessage(L.F($"Up next: {text}"), interrupt: true);
-		Debug.WriteLine("[MainForm] 设置插播歌曲: " + selectedSongFromContextMenu.Name);
-		RefreshNextSongPreload();
 	}
 
 	private async Task<(PlaylistInfo Playlist, List<SongInfo> Songs, string StatusText)?> BuildPlaylistSkeletonViewDataAsync(Func<CancellationToken, Task<PlaylistInfo?>> playlistFactory, string operationName, CancellationToken cancellationToken)
@@ -12434,6 +12277,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			songContextMenu.Tag = CurrentPlayingMenuContextTag;
 		}
 		ResetSongContextMenuState();
+		ConfigureInsertionMenu(menuContextSnapshot);
 		bool showViewSection = false;
 		CommentTarget contextCommentTarget = null;
 		PodcastRadioInfo contextPodcastForEpisode = null;
@@ -12716,126 +12560,25 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
                 return 0;
         }
 
-        private bool EnsureRandomQueueReadyBeforeMove(bool isNext, bool isManual)
+        private void ExpandShuffleQueueFromCurrentView()
         {
-                if (_playbackQueue == null || (_audioEngine?.PlayMode ?? PlayMode.Loop) != PlayMode.Random)
+                // TrackCount and cached index maps can outlive removed tracks.
+                // Do not block playback on a count that may never be reached.
+                if (_currentSongs == null || _currentSongs.Count <= _playbackQueue.QueueCount ||
+                    _playbackQueue.HasPendingInjection || _playbackQueue.IsInInjection ||
+                    !string.Equals(_playbackQueue.QueueSource, _currentViewSource, StringComparison.OrdinalIgnoreCase)) return;
+
+                var queue = _playbackQueue.CurrentQueue;
+                if (queue.Count == 0 || queue.Count >= _currentSongs.Count) return;
+                for (int i = 0; i < queue.Count; i++)
                 {
-                        return true;
+                        if (_currentSongs[i]?.Id != queue[i].Id) return; // Not a continuation of this queue.
                 }
 
-                PlaybackSnapshot snapshot = _playbackQueue.CaptureSnapshot();
-                int queueCount = snapshot?.Queue?.Count ?? 0;
-                if (snapshot == null || queueCount <= 0)
-                {
-                        return true;
-                }
-
-                int expectedCount = ResolveExpectedRandomQueueCount(snapshot.QueueSource, queueCount);
-                if (expectedCount <= queueCount)
-                {
-                        return true;
-                }
-
-                bool syncAttempted = TrySyncQueueWithCurrentView(snapshot, expectedCount, "random-preflight");
-                if (syncAttempted)
-                {
-                        snapshot = _playbackQueue.CaptureSnapshot();
-                        queueCount = snapshot?.Queue?.Count ?? 0;
-                        if (queueCount >= expectedCount)
-                        {
-                                return true;
-                        }
-                }
-
-                string directionText = isNext ? L.T("Next song") : L.T("Previous song");
-                string statusText = L.F($"Preparing shuffle queue ({queueCount}/{expectedCount}). {directionText} will be available shortly.");
-                if (isManual)
-                {
-                        UpdateStatusBar(statusText);
-                }
-
-                Debug.WriteLine($"[MainForm][RandomGate] blocked move: direction={(isNext ? "next" : "previous")}, manual={isManual}, source={snapshot?.QueueSource}, queueCount={queueCount}, expectedCount={expectedCount}, currentView={_currentViewSource}, syncAttempted={syncAttempted}");
-                return false;
-        }
-
-        private int ResolveExpectedRandomQueueCount(string? queueSource, int fallbackCount)
-        {
-                int expectedCount = Math.Max(0, fallbackCount);
-                if (string.IsNullOrWhiteSpace(queueSource))
-                {
-                        return expectedCount;
-                }
-
-                if (TryGetCachedPlaylistTrackCount(queueSource, out int cachedCount))
-                {
-                        expectedCount = Math.Max(expectedCount, cachedCount);
-                }
-
-                if (string.Equals(queueSource, _currentViewSource, StringComparison.OrdinalIgnoreCase))
-                {
-                        if (_currentSongs != null && _currentSongs.Count > 0)
-                        {
-                                expectedCount = Math.Max(expectedCount, _currentSongs.Count);
-                        }
-
-                        if (queueSource.StartsWith("playlist:", StringComparison.OrdinalIgnoreCase) &&
-                                _currentPlaylist != null &&
-                                _currentPlaylist.TrackCount > 0)
-                        {
-                                expectedCount = Math.Max(expectedCount, _currentPlaylist.TrackCount);
-                        }
-                }
-
-                return expectedCount;
-        }
-
-        private bool TryGetCachedPlaylistTrackCount(string queueSource, out int trackCount)
-        {
-                trackCount = 0;
-                if (string.IsNullOrWhiteSpace(queueSource))
-                {
-                        return false;
-                }
-
-                if (TryGetCachedPlaylistTrackCountCore(queueSource, out trackCount))
-                {
-                        return true;
-                }
-
-                string normalizedQueueSource = StripOffsetSuffix(queueSource, out _);
-                if (!string.Equals(normalizedQueueSource, queueSource, StringComparison.OrdinalIgnoreCase))
-                {
-                        return TryGetCachedPlaylistTrackCountCore(normalizedQueueSource, out trackCount);
-                }
-
-                return false;
-        }
-
-        private bool TryGetCachedPlaylistTrackCountCore(string queueSource, out int trackCount)
-        {
-                trackCount = 0;
-                if (string.IsNullOrWhiteSpace(queueSource))
-                {
-                        return false;
-                }
-
-                if (_playlistTrackIdByIndexMapCache.TryGetValue(queueSource, out var reverseMap) &&
-                        reverseMap != null &&
-                        reverseMap.Count > 0)
-                {
-                        trackCount = reverseMap.Count;
-                        return true;
-                }
-
-                if (_playlistTrackIndexMapCache.TryGetValue(queueSource, out var indexMap) &&
-                        indexMap != null &&
-                        indexMap.Count > 0)
-                {
-                        trackCount = indexMap.Count;
-                        return true;
-                }
-
-                return false;
+                // Long-playlist placeholders are handled by EnsurePlaybackQueueCoversCurrentView.
+                var extra = _currentSongs.Skip(queue.Count).Where(song =>
+                        song != null && song.IsAvailable != false && !IsPlaceholderSong(song)).ToList();
+                _playbackQueue.TryAppendQueueSongs(extra, _currentViewSource);
         }
 
         private void CachePlaylistTrackIndexMap(string? viewSource, Dictionary<string, int> indexMap)
@@ -12995,10 +12738,10 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 
         private bool IsPersonalFmPlaybackActive(SongInfo? currentSong = null)
         {
-                PlaybackSnapshot snapshot = _playbackQueue?.CaptureSnapshot();
-                if (snapshot != null && !string.IsNullOrWhiteSpace(snapshot.QueueSource))
+                string? source = _playbackQueue?.QueueSource;
+                if (!string.IsNullOrWhiteSpace(source))
                 {
-                        return IsPersonalFmViewSource(snapshot.QueueSource);
+                        return IsPersonalFmViewSource(source);
                 }
                 if (currentSong != null && IsPersonalFmViewSource(currentSong.ViewSource))
                 {
@@ -13374,6 +13117,21 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
                         {
                                 return;
                         }
+                        // The FM cache can be ahead of a restored local queue. Consume
+                        // that continuation in order before requesting another batch.
+                        List<SongInfo>? cached = null;
+                        lock (_personalFmStateLock)
+                        {
+                                int tail = FindSongIndexInList(_personalFmSongsCache, snapshot.Queue[queueCount - 1]);
+                                if (tail >= 0 && tail + 1 < _personalFmSongsCache.Count)
+                                    cached = _personalFmSongsCache.Skip(tail + 1)
+                                        .Where(song => song.IsAvailable != false).Take(needAppend).ToList();
+                        }
+                        if (cached != null && _playbackQueue.TryAppendQueueSongs(cached, PersonalFmCategoryId))
+                        {
+                                needAppend -= cached.Count;
+                                if (needAppend <= 0) return;
+                        }
                         int appended = await AppendPersonalFmSongsToCacheAndQueueAsync(needAppend, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
                         if (appended > 0)
                         {
@@ -13391,6 +13149,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
         {
                 if (needAppendCount <= 0 || !IsUserLoggedIn() || Volatile.Read(ref _personalFmModeSwitchInFlight) != 0) return 0;
                 if (Interlocked.CompareExchange(ref _personalFmAppendInFlight, 1, 0) != 0) return 0;
+                var targetQueue = _playbackQueue;
                 var mode = CapturePersonalFmMode();
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, mode.Token);
                 cancellationToken = linked.Token;
@@ -13411,7 +13170,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
                         await ExecuteOnUiThreadAsync(() =>
                         {
                                 if (cancellationToken.IsCancellationRequested || mode.Generation != _personalFmModeGeneration) return;
-                                added = ApplyPersonalFmBatch(addedSongs);
+                                added = ApplyPersonalFmBatch(addedSongs, ReferenceEquals(targetQueue, _playbackQueue));
                         }).ConfigureAwait(false);
                         return added;
                 }
@@ -14323,7 +14082,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		return list;
 	}
 
-	private async Task<string?> ResolveSongAlbumIdAsync(SongInfo song)
+	private async Task<string?> ResolveSongAlbumIdAsync(SongInfo song, CancellationToken cancellationToken = default)
 	{
 		if (song == null)
 		{
@@ -14338,7 +14097,8 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		{
 			return null;
 		}
-		SongInfo detail = (await _apiClient.GetSongDetailAsync(new string[1] { text }))?.FirstOrDefault();
+		SongInfo detail = (await _apiClient.GetSongDetailAsync(new[] { text }, cancellationToken))?.FirstOrDefault();
+		cancellationToken.ThrowIfCancellationRequested();
 		if (detail != null)
 		{
 			song.AlbumId = detail.AlbumId;
@@ -15791,7 +15551,11 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 	{
 		if (userId > 0)
 		{
-			if (_loggedInUserId != userId) ResetPersonalFmSession();
+			if (_loggedInUserId != userId)
+			{
+				_userLikedPlaylist = null;
+				ResetPersonalFmSession();
+			}
 			_loggedInUserId = userId;
 		}
 	}
@@ -16513,7 +16277,10 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 				audioEngineToDispose.StateChanged -= OnAudioEngineStateChanged;
 				audioEngineToDispose.BufferingStateChanged -= OnBufferingStateChanged;
 				audioEngineToDispose.PositionChanged -= OnAudioPositionChanged;
-				audioEngineToDispose.PlaybackStopped -= AudioEngine_PlaybackStopped;
+				audioEngineToDispose.IsOnlyQueueSong = null;
+				audioEngineToDispose.CanRepeatCurrentSong = null;
+				audioEngineToDispose.TryAdvanceGaplessQueue = null;
+			audioEngineToDispose.PlaybackStopped -= AudioEngine_PlaybackStopped;
 				audioEngineToDispose.PlaybackEnded -= AudioEngine_PlaybackEnded;
 				audioEngineToDispose.GaplessTransitionCompleted -= AudioEngine_GaplessTransitionCompleted;
 			}
@@ -17905,6 +17672,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 	{
 		if (disposing)
 		{
+			CancelPendingInsertions();
 			DisposePersonalFmRequests();
 			_focusedResultTimer?.Dispose();
 			_desktopLyrics?.Dispose();
@@ -17913,9 +17681,6 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 			volumeTrackBar?.EndGesture(true);
 			_volumeSaveScheduler?.Dispose();
 			_controlTextToolTip?.Dispose();
-		}
-		if (disposing && components != null)
-		{
 			components.Dispose();
 		}
 		base.Dispose(disposing);
@@ -17976,7 +17741,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.searchButton = new YTPlayer.Forms.SearchButton();
                 this.backButton = new System.Windows.Forms.Button();
           this.searchTextBox = new SafeTextBox();
-		this.searchTextContextMenu = new System.Windows.Forms.ContextMenuStrip();
+		this.searchTextContextMenu = new System.Windows.Forms.ContextMenuStrip(this.components);
 		this.searchCopyMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 		this.searchCutMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 		this.searchPasteMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -17993,7 +17758,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.columnHeader5 = new System.Windows.Forms.ColumnHeader();
                 this.controlPanel = new YTPlayer.MainForm.AccessibleGroupPanel();
                 this.lyricsLabel = new System.Windows.Forms.Label();
-		this.songContextMenu = new System.Windows.Forms.ContextMenuStrip();
+		this.songContextMenu = new System.Windows.Forms.ContextMenuStrip(this.components);
 		this.insertPlayMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 		this.likeSongMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 		this.unlikeSongMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -18064,7 +17829,7 @@ private void AnnounceFocusedListViewItemAfterSequenceToggle()
 		this.batchDownloadMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 		this.downloadCategoryMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 		this.batchDownloadPlaylistsMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-		this.trayContextMenu = new System.Windows.Forms.ContextMenuStrip();
+		this.trayContextMenu = new System.Windows.Forms.ContextMenuStrip(this.components);
 		this.trayShowMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 		this.trayPlayPauseMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 		this.trayPrevMenuItem = new System.Windows.Forms.ToolStripMenuItem();

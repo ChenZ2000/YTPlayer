@@ -58,6 +58,7 @@ namespace YTPlayer.Core.Playback
                 }
                 prepared = new PreloadedData
                 {
+                    RequestedQuality = quality,
                     Url = nextSong.Url, Level = nextSong.Level, Size = nextSong.Size,
                     IsTrial = nextSong.IsTrial, TrialStart = nextSong.TrialStart, TrialEnd = nextSong.TrialEnd,
                     IsUnblocked = nextSong.IsUnblocked, UnblockSource = nextSong.UnblockSource ?? string.Empty,
@@ -83,7 +84,7 @@ namespace YTPlayer.Core.Playback
                     published = true;
                 }
                 if (replaced != null) ReleaseInBackground(new[] { replaced });
-                DebugLogger.Log(DebugLogger.LogLevel.Info, "Preload", $"Ready: song={nextSong.Id}");
+                DebugLogger.Log(DebugLogger.LogLevel.Info, "Preload", $"Ready: song={nextSong.Id}, requested={quality}, actual={prepared.Level}, trial={prepared.IsTrial}");
                 return true;
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { return false; }
@@ -183,6 +184,15 @@ namespace YTPlayer.Core.Playback
                 StreamHandle = 0;
             }
         }
+
+        // Level is what the service supplied. It can be lower than the quality
+        // selected when the stream was prepared.
+        internal QualityLevel? RequestedQuality { get; init; }
+
+        internal bool CanReuseFor(QualityLevel quality) =>
+            RequestedQuality == quality && IsReady && !IsTrial && !IsUnblocked &&
+            StreamHandle != 0 && StreamProvider != null && CacheManager is { IsDisposed: false } &&
+            !string.IsNullOrEmpty(Url);
 
         public string Url { get; set; } = string.Empty;
         public string Level { get; set; } = string.Empty;

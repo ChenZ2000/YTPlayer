@@ -44,6 +44,11 @@ internal static class PlaybackUiTests
         Program.Check(player.Events[^2] == "resume" && player.Presentation == (PlaybackState.Playing, 35.0),
             "resume and presentation occur after fresh seek");
 
+        player = new Player { State = PlaybackState.Playing };
+        await ListenTogetherPlaybackApplier.ApplyAsync(Snapshot(true, 182), player, () => { }, default, () => now);
+        Program.Check(player.Seeks.Count == 1 && player.Seeks[0] < 180 && player.Seeks[0] > 179.5,
+            "a late near-end seek leaves the decoder a playable tail instead of seeking past EOF");
+
         player = new Player { State = PlaybackState.Stopped };
         await ListenTogetherPlaybackApplier.ApplyAsync(Snapshot(false), player, () => { }, default, () => now);
         Program.Check(player.Events[0] == "load" && player.Presentation.State == PlaybackState.Paused,
@@ -123,6 +128,22 @@ internal static class PlaybackUiTests
             health.Observe(466000, playback, network) == null, "sustained transport failure reported only once");
         Program.Check(health.Observe(468000, playback) == null && health.NextDelayMs == 2000 && health.WarningActive,
             "backoff clears before a warning is re-armed");
+        health.Observe(468150, playback);
+        health.Observe(468300, playback);
+        Program.Check(health.WarningActive && health.Observe(468450, playback, network) == null,
+            "a burst of local changes cannot re-arm a speech warning");
+        Program.Check(health.IsBackingOff && health.DelayFor(true) == 4000 && health.DelayFor(true, true) == 4000,
+            "even waiting for the next track cannot bypass backoff");
+        for (int i = 0; i < 5; i++) health.Observe(473000 + i * 1000, playback);
+        Program.Check(!health.WarningActive && health.DelayFor(true) == 1000 && health.DelayFor(false) == 2000 &&
+            health.DelayFor(true, true) == 400 && health.DelayFor(false, true) == 2000,
+            "four seconds of healthy samples restore fast paired and quiet idle cadence");
+        int reports = 0;
+        for (int i = 0; i < 240; i++)
+        {
+            if (health.Observe(480000 + i * 150, playback, i % 8 == 0 ? network : null) != null) reports++;
+        }
+        Program.Check(reports == 0 && !health.WarningActive, "fast key bursts and intermittent network errors stay silent");
     }
 
     private static async Task ExpectFailure(Func<Task> operation)

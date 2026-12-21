@@ -16,4 +16,7 @@
   <Target Name="BuildPlayerForTests" BeforeTargets="ResolveAssemblyReferences">
     <MSBuild Projects="..\..\YTPlayer.csproj" Targets="Build" Properties="Configuration=Debug;Platform=x64" />
   </Target>
+  <Target Name="CopyAudioRuntime" AfterTargets="Build">
+    <Copy SourceFiles="..\..\bin\Debug\libs\bass.dll;..\..\bin\Debug\libs\bassflac.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

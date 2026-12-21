@@ -2132,31 +2132,6 @@ public partial class MainForm
 		}
 	}
 
-	private async Task<List<PodcastEpisodeInfo>> FetchAllPodcastEpisodesAsync(long podcastId)
-	{
-		List<PodcastEpisodeInfo> result = new List<PodcastEpisodeInfo>();
-		if (podcastId <= 0)
-		{
-			return result;
-		}
-		int offset = 0;
-		bool hasMore;
-		int totalCount;
-		do
-		{
-			List<PodcastEpisodeInfo> episodes;
-			(episodes, hasMore, totalCount) = await _apiClient.GetPodcastEpisodesAsync(podcastId, 100, offset);
-			if (episodes == null || episodes.Count == 0)
-			{
-				break;
-			}
-			result.AddRange(episodes);
-			offset = checked(offset + episodes.Count);
-		}
-		while (hasMore && offset < totalCount);
-		return result;
-	}
-
 	private void ConfigureListViewDefault()
 	{
 		DisableVirtualSongList();

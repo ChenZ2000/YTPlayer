@@ -153,8 +153,8 @@ namespace YTPlayer
             nextMenuItem.Text = L.T("Next track");
             jumpToPositionMenuItem.Text = L.T("&Jump to time…");
             _lyricOutputMenu.Text = L.T("Lyrics") + "\tF11";
-            _inAppLyricsMenu.Text = L.T("In-app lyrics (read only in YTPlayer)");
-            _lyricsOffMenu.Text = L.T("Lyrics off");
+            _inAppLyricsMenu.Text = LyricModeCaption(LyricOutputMode.InApp);
+            _lyricsOffMenu.Text = LyricModeCaption(LyricOutputMode.Off);
             focusFollowPlaybackMenuItem.Text = L.T("Follow the current track");
             preventSleepDuringPlaybackMenuItem.Text = L.T("Keep the PC and screen awake during playback");
             hideSequenceMenuItem.Text = L.T("Row numbers");
@@ -171,7 +171,7 @@ namespace YTPlayer
             aboutMenuItem.Text = L.T("&About…");
             _downloadNameMenuItem.Text = L.T("Customize download file&names");
             _languageMenu.Text = L.T("Language");
-            _desktopLyricsMenu.Text = L.T("Desktop lyrics (read anywhere)");
+            _desktopLyricsMenu.Text = LyricModeCaption(LyricOutputMode.Desktop);
             _desktopLyricsSettings.Text = L.T("Desktop lyrics settings");
             _desktopLyricsPin.Text = L.T("Always on top");
             _desktopLyricsOriginal.Text = L.T("Original");
@@ -195,7 +195,7 @@ namespace YTPlayer
 
             similarMenuItem.Text = L.T("&More like this");
             viewSourceMenuItem.Text = L.T("Go to source");
-            insertPlayMenuItem.Text = L.T("Play next (&I)");
+            insertPlayMenuItem.Text = InsertionCaption(insertPlayMenuItem.Tag);
             likeSongMenuItem.Text = L.T("&Like song");
             unlikeSongMenuItem.Text = L.T("&Unlike song");
             dislikeSongMenuItem.Text = L.T("Not intereste&d");

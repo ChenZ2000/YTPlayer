@@ -176,13 +176,13 @@ public partial class MainForm
 
     // Commit on the UI thread as one operation. Old-mode replies cannot leave cache-only rows
     // behind or append to a new visit after cancellation.
-    private int ApplyPersonalFmBatch(IEnumerable<SongInfo> songs)
+    private int ApplyPersonalFmBatch(IEnumerable<SongInfo> songs, bool appendToQueue = true)
     {
         var added = new List<(SongInfo Song, int Index)>();
         foreach (SongInfo song in songs)
             if (TryAppendPersonalFmSongToCache(song, out int index)) added.Add((song, index));
         if (added.Count == 0) return 0;
-        _playbackQueue?.TryAppendQueueSongs(added.Select(item => item.Song).ToList(), PersonalFmCategoryId);
+        if (appendToQueue) _playbackQueue?.TryAppendQueueSongs(added.Select(item => item.Song).ToList(), PersonalFmCategoryId);
         if (IsPersonalFmViewSource(_currentViewSource) && resultListView != null)
         {
             // An empty/error row is replaced; an existing FM list keeps its selection and focus.

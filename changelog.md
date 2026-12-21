@@ -1,3 +1,17 @@
+# 一起听同步与插播改进，修复私人 FM 续播
+v2.9.2
+
+**一起听建议双方都升级到 2.9.2。** 在“帮助 → 检查更新”中即可升级。
+
+- **一起听跟随播放发起方**　房主和加入方都可以按回车开始播放。谁发起当前队列，双方就按谁选择的次序播放。顺序播放到末尾时双方一起停止。退出房间会恢复各自进房前的队列和播放次序，当前歌曲继续播放。
+- **插播后接回原队列**　选中歌曲、歌单、专辑、播客或单期节目，按 `Ctrl+I` 即可插播。主页的“喜欢的音乐”和歌曲菜单中的“专辑 → 插播专辑”也支持此操作。一起听时，双方都可以追加插播。当前曲播完后按插播顺序播放，结束后接回原队列。单曲循环会回到原曲继续循环。
+- **切歌与进度同步**　修复插播后拖到曲尾，一端停止而另一端继续循环原曲的问题。加快播放、暂停、拖动进度和切歌时的同步，减少短暂网络波动引起的重复读屏提示。
+- **私人 FM 与播放队列**　修复连接一起听后私人 FM 可能无法继续播放、下一首预加载失效，以及播放次序选项缺失的问题。
+- **歌词和菜单**　`F11` 切换时的提示统一为“桌面歌词（全局朗读）”“应用歌词（前台朗读）”和“关闭歌词”。修复打开上下文菜单后退出程序时偶发的窗口句柄异常。
+- **Windows 用户配置**　修复升级后可能沿用其他 Windows 用户配置路径的问题，安装到当前用户时使用各自的个人目录。
+
+**English**　For Listen Together, update both players to 2.9.2. Both listeners follow the playback order chosen by whoever started the queue. Press `Ctrl+I` to play a song, playlist, album, podcast or episode next. After the inserted tracks, playback returns to the original queue or resumes the repeated song. This release also fixes Personal FM playback, synchronization near the end of a track and Windows profile selection after an update.
+
 # 首次启动跟随系统语言，精简便携包目录
 v2.9.1
 
